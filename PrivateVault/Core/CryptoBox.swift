@@ -79,7 +79,7 @@ enum CryptoBox {
         guard !data.isEmpty else { return }
         data.withUnsafeMutableBytes { buf in
             guard let base = buf.baseAddress else { return }
-            memset_s(base, buf.count, 0, buf.count)
+            base.initializeMemory(as: UInt8.self, repeating: 0, count: buf.count)
         }
         data.removeAll(keepingCapacity: false)
     }

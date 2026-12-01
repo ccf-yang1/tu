@@ -445,11 +445,13 @@ actor VaultStore {
                                 detail: rootValues?.isExcludedFromBackup == true ? "保险库目录不会进入 iCloud 备份" : "目录仍可能被备份，请重新解锁一次"))
 
         // 2. 数据保护等级
+        // attributesOfItem 返回的是字符串，不是 FileProtectionType 枚举 —— 转错会永远判为失败
         let attrs = try? fm.attributesOfItem(atPath: root.path)
-        let protection = attrs?[.protectionKey] as? FileProtectionType
+        let protection = attrs?[.protectionKey] as? String
+        let isComplete = (protection == FileProtectionType.complete.rawValue)
         items.append(HealthItem(title: "数据保护：完整保护",
-                                ok: protection == .complete,
-                                detail: protection == .complete ? "锁屏状态下文件由系统加密" : "当前为 \(protection?.rawValue ?? "未知")"))
+                                ok: isComplete,
+                                detail: isComplete ? "锁屏状态下文件由系统加密" : "当前为 \(protection ?? "未知")"))
 
         // 3. 密钥可用
         items.append(HealthItem(title: "密钥可正常解开",

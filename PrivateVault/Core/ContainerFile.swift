@@ -243,7 +243,7 @@ enum ContainerFile {
                     throw VaultError.corrupted
                 }
                 let isFinal = (i == header.chunkCount - 1)
-                let plain = try CryptoBox.openChunk(sealed, key: key, index: UInt64(i),
+                var plain = try CryptoBox.openChunk(sealed, key: key, index: UInt64(i),
                                                     aad: aad(headerBytes: headerBytes, index: i, isFinal: isFinal))
                 try output.write(contentsOf: plain)
                 CryptoBox.wipe(&plain)

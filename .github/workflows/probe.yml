@@ -3,11 +3,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  linux:
-    runs-on: ubuntu-latest
+  mac13:
+    runs-on: macos-13
     steps:
-      - run: echo "linux runner ok"; sw_vers || uname -a
-  mac:
+      - run: echo mac13 ok
+  mac15:
+    runs-on: macos-15
+    steps:
+      - run: echo mac15 ok
+  mac14:
     runs-on: macos-14
     steps:
-      - run: echo "mac runner ok"; xcodebuild -version
+      - run: echo mac14 ok
