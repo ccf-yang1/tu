@@ -243,6 +243,8 @@ struct MainView: View {
     // MARK: 导入
 
     private func handlePicked(_ results: [PHPickerResult]) {
+        // 必须先收起选择器：用户点「取消」时也要关掉，否则会卡在 sheet 上
+        showPicker = false
         guard !results.isEmpty else { return }
         importing = true
         Task {

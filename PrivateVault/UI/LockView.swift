@@ -10,12 +10,14 @@ struct LockView: View {
     @State private var errorText: String?
     @State private var errorFlash = false
     @State private var lockUntil: Date?
+    @State private var now = Date()
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
+    /// 依赖 @State now 而不是 Date()，否则计时器触发时不会重绘，数字会卡住不动
     private var countdown: Int {
         guard let lockUntil else { return 0 }
-        return max(0, Int(lockUntil.timeIntervalSinceNow.rounded(.up)))
+        return max(0, Int(lockUntil.timeIntervalSince(now).rounded(.up)))
     }
 
     var body: some View {
@@ -87,7 +89,8 @@ struct LockView: View {
             }
         }
         .onReceive(ticker) { _ in
-            if let lockUntil, lockUntil.timeIntervalSinceNow <= 0 {
+            now = Date()
+            if let lockUntil, lockUntil <= now {
                 self.lockUntil = nil
             }
         }
