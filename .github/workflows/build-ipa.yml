@@ -1,0 +1,76 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install tools
+        run: |
+          brew install xcodegen ldid
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PrivateVault.xcodeproj \
+            -scheme PrivateVault \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO \
+            ARCHS=arm64 \
+            build 2>&1 | tee build.log | tail -n 120
+
+      - name: Package IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/PrivateVault.app"
+          test -d "$APP_PATH"
+          rm -rf Payload PrivateVault.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          # 给 TrollStore 用的伪签名：未签名 ipa 也能装，但带上 entitlements 更稳
+          if command -v ldid >/dev/null 2>&1 && [ -f Packaging/entitlements.plist ]; then
+            ldid -SPackaging/entitlements.plist "Payload/PrivateVault.app/PrivateVault" || true
+          fi
+          zip -qry PrivateVault.ipa Payload
+          ls -lh PrivateVault.ipa
+          shasum -a 256 PrivateVault.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrivateVault-ipa
+          path: PrivateVault.ipa
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
