@@ -10,6 +10,7 @@
 | App | 说明 | Bundle ID | 最低系统 | 构建入口 |
 |---|---|---|---|---|
 | [PrivateVault](apps/PrivateVault/README.md) | 本地加密的私密相册 | `com.privatevault.app` | iOS 16.0 | Actions → **Build PrivateVault** |
+| [GitDesk](apps/GitDesk/README.md) | 管 GitHub 账号、仓库与令牌 | `com.gitdesk.app` | iOS 16.0 | Actions → **Build GitDesk** |
 
 ## 目录结构
 
