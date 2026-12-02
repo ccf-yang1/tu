@@ -151,7 +151,13 @@ struct GitHubAPI {
 
     func contents(owner: String, repo: String, path: String, ref: String?) async throws -> [RepoEntry] {
         let query = ref.map { [URLQueryItem(name: "ref", value: $0)] } ?? []
-        let data = try await send("GET", "/repos/\(owner)/\(repo)/contents/\(encodedPath(path))", query: query)
+        let data: Data
+        do {
+            data = try await send("GET", "/repos/\(owner)/\(repo)/contents/\(encodedPath(path))", query: query)
+        } catch GitHubError.http(404, _) where path.isEmpty {
+            // 空仓库调 /contents 会 404，这里当作空目录
+            return []
+        }
         // 目录返回数组，文件返回对象；这里只接受数组
         if let entries = try? Self.decoder.decode([RepoEntry].self, from: data) {
             return entries.sorted { a, b in
@@ -229,6 +235,19 @@ struct GitHubAPI {
             .split(separator: "/", omittingEmptySubsequences: true)
             .map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }
             .joined(separator: "/")
+    }
+
+    /// 空仓库没有任何提交，第一次写入时不能带 branch 参数
+    func hasCommits(owner: String, repo: String) async throws -> Bool {
+        do {
+            _ = try await send("GET", "/repos/\(owner)/\(repo)/commits",
+                               query: [URLQueryItem(name: "per_page", value: "1")])
+            return true
+        } catch GitHubError.http(409, _) {
+            return false
+        } catch GitHubError.http(404, _) {
+            return false
+        }
     }
 
     struct RepoAccess: Decodable {

@@ -280,6 +280,8 @@ struct UploadView: View {
         Task {
             do {
                 let api = try model.api()
+                let hasCommits = (try? await api.hasCommits(owner: repo.owner, repo: repo.name)) ?? true
+                let branch: String? = hasCommits ? repo.defaultBranch : nil
                 var lastSHA = ""
                 for (index, file) in files.enumerated() {
                     let scoped = file.url.startAccessingSecurityScopedResource()
@@ -294,7 +296,7 @@ struct UploadView: View {
                                                        path: p,
                                                        data: data,
                                                        message: message.isEmpty ? "upload: \(file.name)" : message,
-                                                       branch: repo.defaultBranch,
+                                                       branch: branch,
                                                        sha: existing[p])
                     lastSHA = result.commit.shortSHA
                     if index == 0, let tokenID = model.activeToken?.id {

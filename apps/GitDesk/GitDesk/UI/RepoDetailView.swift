@@ -54,6 +54,9 @@ struct RepoDetailView: View {
         .sheet(isPresented: $showUpload) {
             UploadView(repo: repo, directory: path)
         }
+        .onChange(of: showUpload) { presented in
+            if !presented { Task { await load() } }
+        }
     }
 
     // MARK: 头部
