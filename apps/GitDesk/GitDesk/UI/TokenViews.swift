@@ -418,6 +418,13 @@ struct TokenPasteView: View {
                         checkRow("有效期", value: "\(draft.days) 天", ok: true)
                     }
 
+                    if let current = model.activeAccount?.login, result.login != current {
+                        Banner(kind: .warn,
+                               icon: "person.crop.circle.badge.exclamationmark",
+                               title: "令牌不属于当前账号",
+                               message: "这串令牌属于 \(result.login)，不是 \(current)。保存后它仍会挂在当前账号下，建议先切号再新建。")
+                    }
+
                     if !result.canPush {
                         Banner(kind: .error,
                                icon: "exclamationmark.triangle",

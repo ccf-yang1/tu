@@ -43,7 +43,7 @@ struct UploadView: View {
     }
 
     private var canSubmit: Bool {
-        !files.isEmpty && !uploading && !checking && !targetPrefix.isEmpty
+        !files.isEmpty && !uploading && !checking
     }
 
     var body: some View {
@@ -133,7 +133,7 @@ struct UploadView: View {
                 .padding(.bottom, 30)
             }
             .background(DS.bg.ignoresSafeArea())
-            .navTitle("上传 \(files.count) 个文件")
+            .navTitle(files.isEmpty ? "上传" : "上传 \(files.count) 个文件")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
