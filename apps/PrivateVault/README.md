@@ -30,7 +30,7 @@ PrivateVault/
   Core/                     加密、容器格式、索引、导入导出
   UI/                       全部界面
 Packaging/entitlements.plist TrollStore 伪签名用
-.github/workflows/          自动构建 ipa
+../../.github/workflows/   共享构建（根目录，手动触发）
 tools/vault_tool.py         电脑端紧急解密工具（Python）
 ```
 
@@ -46,7 +46,20 @@ open PrivateVault.xcodeproj
 
 ## 自动构建 ipa
 
-推送到 `main` 会自动跑 `.github/workflows/build-ipa.yml`，产物在 Actions 的 Artifacts 里（`PrivateVault-ipa`）。
+本 App 在 monorepo 的 `apps/PrivateVault/` 下，构建定义在仓库根：
+
+- `.github/workflows/_build-ios-app.yml` 公共构建流程
+- `.github/workflows/build-PrivateVault.yml` 本 App 入口
+
+触发方式：Actions → **Build PrivateVault** → Run workflow。
+产物在该次 run 的 Artifacts 里（`PrivateVault-ipa`）。
+
+命令行：
+
+```bash
+python3 ~/.codebuddy/skills/ios-app-pipeline/scripts/push_build.py \
+  --app PrivateVault --token-file ~/.gh_token --wait
+```
 
 本地手动构建：
 

@@ -8,6 +8,7 @@
 **/*.dSYM.zip
 **/*.dSYM
 **/__pycache__/
+dist/
 **/.DS_Store
 
 # XcodeGen 生成物：由 project.yml 现场生成，不入库
