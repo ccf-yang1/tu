@@ -25,7 +25,7 @@ struct SettingsView: View {
                     Hairline()
 
                     NavigationLink {
-                        TokenListView()
+                        TokenListView(embedded: true)
                     } label: {
                         ValueRow(title: "令牌管理", value: "\(model.activeTokens.count) 个")
                     }

@@ -19,6 +19,9 @@ struct TokenListView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showCreate = false
 
+    /// 从设置里推进来时传 true：不要覆盖导航栏左侧的返回按钮
+    var embedded = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -78,8 +81,10 @@ struct TokenListView: View {
         .background(DS.bg.ignoresSafeArea())
         .navTitle("令牌")
         .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                AvatarView(login: model.activeAccount?.login ?? "?", size: 30)
+            if !embedded {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    AvatarView(login: model.activeAccount?.login ?? "?", size: 30)
+                }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
