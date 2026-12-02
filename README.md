@@ -1,102 +1,73 @@
-# PrivateVault（私密相册）
+# 自用 iOS App 仓库
 
-一个**只把照片存在本机、逐张加密**的 iOS App。用来防的不是"别人翻你手机"，而是"云服务被攻破后相册整包泄漏"。
+一个仓库放多个 App。每个 App 一个目录，**手动触发**只构建指定的那个，互不影响。
 
-- 原生 Swift / SwiftUI，iOS 16+
-- 不联网、不申请相册权限、不进 iCloud 备份
-- 密码 + 图案双解锁，图案绑定本机钥匙串
-- 导出的是加密 `.vault` 包，导出密码与库密码分离
-- 为 TrollStore（巨魔）自用构建，输出未签名 `.ipa`
+所有产物都是未签名 `.ipa`，用 TrollStore 安装。
 
-## 它解决什么问题
+## 应用
 
-iCloud 照片是**同步**，不是只做备份。只要原图还在系统相册、iCloud 照片还开着，这些照片早就已经上传了。
-
-所以真正的安全流程是：
-
-```
-选图导入 → 加密写入本地 → 校验 → 到系统相册删除原图
-```
-
-App 只负责前半段并持续提醒后半段。**原图不删，加密收益接近零** —— 这一点在 App 里会被反复提示，而不是藏在小字里。
+| App | 说明 | Bundle ID | 最低系统 | 构建入口 |
+|---|---|---|---|---|
+| [PrivateVault](apps/PrivateVault/README.md) | 本地加密的私密相册 | `com.privatevault.app` | iOS 16.0 | Actions → **Build PrivateVault** |
 
 ## 目录结构
 
 ```
-project.yml                 XcodeGen 工程定义（不提交 .xcodeproj）
-Vendor/argon2/              Argon2id 官方参考实现（C，已验证与 Python 输出一致）
-PrivateVault/
-  App/                      入口、状态机
-  Core/                     加密、容器格式、索引、导入导出
-  UI/                       全部界面
-Packaging/entitlements.plist TrollStore 伪签名用
-.github/workflows/          自动构建 ipa
-tools/vault_tool.py         电脑端紧急解密工具（Python）
+apps/
+  <AppName>/
+    app.json               元数据（显示名 / bundle id / 最低系统 / scheme）
+    project.yml            XcodeGen 工程定义（.xcodeproj 不入库）
+    Packaging/             entitlements
+    <AppName>/             App / Core / UI / Resources
+    docs/                  界面设计稿
+    README.md
+.github/workflows/
+  _build-ios-app.yml       公共构建流程（workflow_call，不要手动跑）
+  build-<AppName>.yml      每个 App 一个入口，9 行
+  probe.yml                runner 可用性探针
 ```
 
-## 本地构建
+## 构建某一个 App
+
+**方式一：网页手动触发（推荐）**
+
+Actions → 左侧选 `Build <AppName>` → `Run workflow` → 选分支 → 运行。
+完成后在该次 run 页面底部下载 `Artifacts` 里的 `<AppName>-ipa`。
+
+**方式二：命令行触发并自动取回**
 
 ```bash
+python3 ~/.codebuddy/skills/ios-app-pipeline/scripts/push_build.py \
+  --app PrivateVault --dir apps/PrivateVault --wait
+```
+
+会自动推送、按本次 commit 找到对应 run、失败拉日志、成功下载到 `dist/PrivateVault/` 并校验。
+
+**方式三：本地构建**
+
+```bash
+cd apps/PrivateVault
 brew install xcodegen
 xcodegen generate
-open PrivateVault.xcodeproj
-```
-
-真机运行需要你自己的签名；只想出 ipa 的话直接看下面的 CI。
-
-## 自动构建 ipa
-
-推送到 `main` 会自动跑 `.github/workflows/build-ipa.yml`，产物在 Actions 的 Artifacts 里（`PrivateVault-ipa`）。
-
-本地手动构建：
-
-```bash
 xcodebuild -project PrivateVault.xcodeproj -scheme PrivateVault \
   -configuration Release -sdk iphoneos -derivedDataPath build \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ARCHS=arm64 build
-mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/PrivateVault.app Payload/
-zip -qry PrivateVault.ipa Payload
 ```
+
+## 新增一个 App
+
+1. `apps/` 下建目录，放入 `project.yml`、`app.json`、`Packaging/entitlements.plist` 和源码
+   （或直接用 `ios-app-pipeline` 技能的 `bootstrap_ios_project.py --monorepo`）
+2. 复制 `.github/workflows/build-PrivateVault.yml` 为 `build-<新名字>.yml`，把两处 `PrivateVault` 改成新名字
+3. 在本文件的表格里加一行
+4. 推上去，手动触发一次 `Build <新名字>`
+
+不需要动 `_build-ios-app.yml`，它是所有 App 共用的。
 
 ## 安装（TrollStore）
 
-1. 把 `PrivateVault.ipa` 传到手机（AirDrop / 文件 App 均可）
-2. TrollStore → 右上角 `+` → Install IPA File → 选中它
-3. 首次打开设置主密码
+1. 把 `.ipa` 传到手机
+2. TrollStore → `+` → Install IPA File
+3. 首次打开按引导初始化
 
-> **升级时务必覆盖安装，不要卸载。** TrollStore 卸载会连同容器一起删除，照片和密钥都会没。唯一保险是定期导出 `.vault` 备份。
-
-## 安全设计
-
-| 层 | 做法 |
-|---|---|
-| 系统 | 目录标记 `isExcludedFromBackup`，文件 `completeFileProtection`（锁屏即加密） |
-| 文件 | 每张图 AES-256-GCM 分块加密，逐文件独立子密钥 `HKDF(DEK, fileID)` |
-| 完整性 | 每块 AAD 绑定「文件头 + 块序号 + 是否末块」，重排/截断/拼接都会校验失败 |
-| 密钥 | 密码 → Argon2id(64MiB, t=3) → HKDF → KEK，KEK 用 AES-GCM 包裹 DEK |
-| 图案 | 图案 → Argon2id(96MiB, t=5) → 与 Keychain `ThisDeviceOnly` 随机密钥合并 HKDF → KEK |
-| 元数据 | 索引整体加密（文件名、时间、尺寸都在里面），缩略图同样加密 |
-| 导出 | 独立 salt + 独立 Argon2 参数，导出密码只保护那一个备份文件 |
-
-**为什么图案要绑 Keychain**：3×3 图案 4 点的有效组合只有约 1624 种，光靠 Argon2 是挡不住离线枚举的。混入一枚只存在于本机钥匙串的随机密钥后，攻击者拿到整个保险库文件也无法重建图案槽。代价是换机/重装后图案失效，用密码即可恢复。
-
-**密码框为什么设成 `oneTimeCode`**：防止 iOS 弹出"存储到 iCloud 钥匙串"。库密码被同步上云，和整个产品目的正好相反。
-
-## 电脑端紧急解密
-
-见 `tools/vault_tool.py`。当你打不开 App、但还留着备份或整机文件时，可以用它在电脑上把照片解出来：
-
-```bash
-pip3 install argon2-cffi cryptography
-python3 tools/vault_tool.py info    /path/to/Vault
-python3 tools/vault_tool.py decrypt /path/to/Vault --password '你的密码' --out ./photos
-```
-
-它读的是同一套格式，因此**格式一旦改动，两边必须同步**。
-
-## 已知限制
-
-- 密码或图案全丢 = 数据永久丢失，没有找回通道
-- 图案锁不跨设备，换机后只能用密码
-- 回收站 7 天后自动清除，不可恢复
-- 只支持图片，不做视频与 Live Photo
+> **升级必须覆盖安装，不要卸载。** TrollStore 卸载会连同 App 容器一起删除，数据不可恢复。

@@ -1,19 +1,21 @@
-# Xcode / build
-build/
-DerivedData/
-*.xcuserstate
-xcuserdata/
-*.hmap
-*.ipa
-*.dSYM.zip
+# 构建产物（每个 app 目录下都会出现）
+**/build/
+**/DerivedData/
+**/*.xcuserstate
+**/xcuserdata/
+**/*.hmap
+**/*.ipa
+**/*.dSYM.zip
+**/*.dSYM
+**/__pycache__/
+**/.DS_Store
 
-# XcodeGen 生成物（每次构建由 project.yml 重新生成）
-PrivateVault.xcodeproj/
+# XcodeGen 生成物：由 project.yml 现场生成，不入库
+**/*.xcodeproj/
+**/Info.plist
 
-# macOS
-.DS_Store
-
-# 本地凭据，绝不入库
-.pv_token
+# 凭据，绝不入库
+.gh_token
 *.p12
 *.mobileprovision
+*.cer

@@ -1,0 +1,8 @@
+{
+  "name": "PrivateVault",
+  "displayName": "私密相册",
+  "bundleId": "com.privatevault.app",
+  "minIOS": "16.0",
+  "scheme": "PrivateVault",
+  "summary": "本地加密的私密相册，TrollStore 自用"
+}

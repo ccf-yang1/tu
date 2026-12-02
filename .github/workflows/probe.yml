@@ -1,0 +1,12 @@
+name: Probe
+
+# 换新账号/新仓库时先跑一次，确认 macos-15 runner 能启动
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - run: xcodebuild -version
+      - run: echo "runner ok"
