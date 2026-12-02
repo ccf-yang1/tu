@@ -3,7 +3,8 @@ import UniformTypeIdentifiers
 
 struct PickedFile: Identifiable {
     let id = UUID()
-    var url: URL
+    /// App 沙盒里的副本。原始 URL 的安全作用域在挑选回调结束后就失效了，不能留到提交时再用。
+    var stagedURL: URL
     var name: String
     var size: Int
 }
@@ -23,6 +24,23 @@ struct UploadView: View {
     @State private var error: String?
     @State private var existing: [String: String] = [:]
     @State private var checking = false
+    @State private var staging = false
+
+    private static let maxBytes = 100 * 1024 * 1024
+
+    /// 每次打开上传页清空一次，避免上次中断留下的副本堆积
+    private static let stagingRoot: URL = {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GitDeskUpload", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
+
+    static func clearStaging() {
+        try? FileManager.default.removeItem(at: stagingRoot)
+        try? FileManager.default.createDirectory(at: stagingRoot, withIntermediateDirectories: true)
+    }
 
     init(repo: RepoSummary, directory: String) {
         self.repo = repo
@@ -43,7 +61,7 @@ struct UploadView: View {
     }
 
     private var canSubmit: Bool {
-        !files.isEmpty && !uploading && !checking
+        !files.isEmpty && !uploading && !checking && !staging
     }
 
     var body: some View {
@@ -118,6 +136,16 @@ struct UploadView: View {
                     }
                     .foregroundColor(DS.text3)
 
+                    if staging {
+                        HStack(spacing: 8) {
+                            ProgressView().tint(DS.accent).scaleEffect(0.85)
+                            Text("正在读取文件…")
+                                .font(.system(size: 12.5))
+                                .foregroundColor(DS.text2)
+                        }
+                        .padding(.top, 4)
+                    }
+
                     if uploading {
                         HStack(spacing: 8) {
                             ProgressView().tint(DS.accent).scaleEffect(0.85)
@@ -156,6 +184,7 @@ struct UploadView: View {
             }
         }
         .tint(DS.accent)
+        .onDisappear { Self.clearStaging() }
     }
 
     private var fileChips: some View {
@@ -193,6 +222,7 @@ struct UploadView: View {
                             }
                             Spacer(minLength: 8)
                             Button {
+                                try? FileManager.default.removeItem(at: file.stagedURL)
                                 files.removeAll { $0.id == file.id }
                                 refreshMessage()
                             } label: {
@@ -217,23 +247,102 @@ struct UploadView: View {
     private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
-            var picked: [PickedFile] = []
-            for url in urls {
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
-                if size > 100 * 1024 * 1024 {
-                    error = "\(url.lastPathComponent) 超过 100 MB，GitHub 的接口传不了"
-                    continue
-                }
-                picked.append(PickedFile(url: url, name: url.lastPathComponent, size: size))
-            }
-            files = picked
+            staging = true
             error = nil
-            refreshMessage()
-            Task { await checkExisting() }
+            // iCloud 文件要先下载，不能在主线程同步读，否则整个界面卡住
+            Task {
+                let outcome = await Task.detached(priority: .userInitiated) { () -> ([PickedFile], [String]) in
+                    var picked: [PickedFile] = []
+                    var problems: [String] = []
+                    for url in urls {
+                        do {
+                            picked.append(try UploadView.stage(url))
+                        } catch {
+                            problems.append(UploadView.describe(error, for: url))
+                        }
+                    }
+                    return (picked, problems)
+                }.value
+
+                let (picked, problems) = outcome
+                apply(picked: picked, problems: problems)
+            }
         case .failure(let err):
             error = err.localizedDescription
+        }
+    }
+
+    private func apply(picked: [PickedFile], problems: [String]) {
+        staging = false
+        // 重新挑选时旧副本一起清掉，避免 tmp 里越堆越多
+        for old in files { try? FileManager.default.removeItem(at: old.stagedURL) }
+        files = picked
+        if !problems.isEmpty {
+            error = problems.joined(separator: "\n")
+        }
+        refreshMessage()
+        if !picked.isEmpty { Task { await checkExisting() } }
+    }
+
+    /// 把外部文件复制进沙盒。必须在这里做完——安全作用域离开回调就作废。
+    private static func stage(_ url: URL) throws -> PickedFile {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        let base = stagingRoot.appendingPathComponent(UUID().uuidString)
+        let destination = url.pathExtension.isEmpty
+            ? base
+            : base.appendingPathExtension(url.pathExtension)
+
+        var coordError: NSError?
+        var thrown: Error?
+        var written = 0
+
+        // NSFileCoordinator 会顺带触发 iCloud 文件下载，直接读 Data 则可能拿到 257
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { readable in
+            do {
+                let values = try readable.resourceValues(forKeys: [.fileSizeKey])
+                if let expected = values.fileSize, expected > maxBytes {
+                    throw GitHubError.message("\(url.lastPathComponent) 超过 100 MB")
+                }
+                let data = try Data(contentsOf: readable)
+                guard data.count <= maxBytes else {
+                    throw GitHubError.message("\(url.lastPathComponent) 超过 100 MB")
+                }
+                try data.write(to: destination, options: [.atomic])
+                written = data.count
+            } catch {
+                thrown = error
+            }
+        }
+
+        if let thrown { throw thrown }
+        if let coordError { throw coordError }
+        guard written > 0 || FileManager.default.fileExists(atPath: destination.path) else {
+            throw GitHubError.message("\(url.lastPathComponent) 读取后是空的")
+        }
+
+        return PickedFile(stagedURL: destination,
+                          name: url.lastPathComponent,
+                          size: written)
+    }
+
+    /// 把系统错误翻译成能看懂的一句话，而不是直接抛 NSFileReadNoPermissionError
+    private static func describe(_ error: Error, for url: URL) -> String {
+        let name = url.lastPathComponent
+        if let gh = error as? GitHubError {
+            return "\(name)：\(gh.localizedDescription)"
+        }
+        let ns = error as NSError
+        switch ns.code {
+        case NSFileReadNoPermissionError:
+            return "\(name)：系统没给读权限。如果它在 iCloud 云盘里，先在「文件」里点开下载到本机再选。"
+        case NSFileNoSuchFileError:
+            return "\(name)：文件不存在或已被移走。"
+        case NSFileReadUnknownError, NSFileReadCorruptFileError:
+            return "\(name)：读取失败，文件可能还没下载完。"
+        default:
+            return "\(name)：\(error.localizedDescription)"
         }
     }
 
@@ -284,10 +393,8 @@ struct UploadView: View {
                 let branch: String? = hasCommits ? repo.defaultBranch : nil
                 var lastSHA = ""
                 for (index, file) in files.enumerated() {
-                    let scoped = file.url.startAccessingSecurityScopedResource()
-                    defer { if scoped { file.url.stopAccessingSecurityScopedResource() } }
-                    let data = try Data(contentsOf: file.url)
-                    if data.count > 100 * 1024 * 1024 {
+                    let data = try Data(contentsOf: file.stagedURL)
+                    if data.count > Self.maxBytes {
                         throw GitHubError.message("\(file.name) 超过 100 MB")
                     }
                     let p = path(for: file)
@@ -304,6 +411,8 @@ struct UploadView: View {
                     }
                 }
                 await model.persist()
+                Self.clearStaging()
+                files.removeAll()
                 uploading = false
                 dismiss()
                 model.show("已提交 \(lastSHA)")
