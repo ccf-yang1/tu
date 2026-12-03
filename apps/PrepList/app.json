@@ -1,0 +1,8 @@
+{
+  "name": "PrepList",
+  "displayName": "孕育清单",
+  "bundleId": "com.preplist.app",
+  "minIOS": "16.0",
+  "scheme": "PrepList",
+  "summary": ""
+}

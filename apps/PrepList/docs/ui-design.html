@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>孕育清单 · 界面设计稿</title>
+<style>
+:root{
+  --bg:#FAF6F0; --card:#FFFFFF; --card2:#F5EEE5; --card3:#FBF3EA;
+  --text:#2B211B; --text-2:#6F6157; --text-3:#A6978B;
+  --line:#EDE3D7; --line-2:#E3D5C5;
+  --accent:#D9663D; --accent-2:#E98A5F; --accent-soft:#FBEADF;
+  --ok:#4F8F6B; --ok-soft:#E9F2EC;
+  --danger:#BF4F3C; --danger-soft:#FBEAE6;
+  --warn:#A9761F; --warn-soft:#FBF0D6;
+  --r-s:10px; --r-m:16px; --r-l:22px;
+  --phone-w:390px; --phone-h:844px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:
+    radial-gradient(900px 520px at 8% -12%, #FBEDE0 0%, transparent 62%),
+    radial-gradient(760px 460px at 100% 6%, #F3EEE2 0%, transparent 58%),
+    var(--bg);
+  color:var(--text);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  min-height:100vh;
+}
+.top{max-width:1180px;margin:0 auto;padding:44px 32px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.top h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+.top p{margin:0;color:var(--text-2);font-size:13px;max-width:660px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--text-2);font-size:12px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 32px 96px;display:grid;grid-template-columns:440px 1fr;gap:64px;align-items:start}
+@media (max-width:980px){.wrap{grid-template-columns:1fr;gap:32px}.stage{position:static!important}}
+
+/* 手机 */
+.stage{position:sticky;top:32px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.phone{
+  width:var(--phone-w);height:var(--phone-h);position:relative;background:#0F0D0B;
+  border:10px solid #1B1714;border-radius:56px;
+  box-shadow:0 0 0 2px #332C26 inset,0 40px 80px -20px rgba(60,40,25,.45),0 0 0 1px #0A0806;
+  overflow:hidden;
+}
+.island{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:118px;height:34px;background:#000;border-radius:20px;z-index:60}
+.statusbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:20px 30px 0;font-size:13px;font-weight:600;letter-spacing:.2px;color:#2B211B;pointer-events:none}
+.statusbar .right{display:flex;align-items:center;gap:5px}
+.statusbar svg{width:16px;height:11px;fill:#2B211B}
+.screens{position:absolute;inset:0;background:var(--bg)}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg);color:var(--text)}
+.screen.active{display:flex}
+
+/* 导航 */
+.nav{height:88px;padding:54px 14px 0;display:flex;align-items:center;gap:6px;flex:0 0 auto;background:rgba(250,246,240,.9);backdrop-filter:blur(18px);position:relative;z-index:20}
+.nav h2{font-size:17px;font-weight:650;margin:0;position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+.nav .lead,.nav .trail{display:flex;align-items:center;gap:6px;z-index:1;color:var(--text)}
+.nav .trail{margin-left:auto}
+.nav button{background:none;border:0;color:inherit;font:inherit;padding:6px;display:flex;align-items:center;cursor:pointer}
+.nav .big-title{font-size:22px;font-weight:750;letter-spacing:.2px;padding-left:4px}
+.icon-btn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--text-2)}
+.icon-btn:active{background:#0000000a}
+.icon-btn svg{width:21px;height:21px}
+
+/* 内容 */
+.body{flex:1;overflow:auto;padding:8px 16px 104px;overscroll-behavior:contain}
+.body::-webkit-scrollbar{width:0}
+.body.nopad{padding:0 0 0}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:84px;z-index:30;display:flex;align-items:flex-start;padding-top:10px;background:rgba(255,253,250,.94);backdrop-filter:blur(22px);border-top:.5px solid var(--line)}
+.tabbar .home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#2B211B;opacity:.7}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:var(--text-3);font-size:10.5px;cursor:pointer}
+.tab svg{width:23px;height:23px}
+.tab.on{color:var(--accent)}
+
+/* 通用 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 20px;border-radius:14px;border:0;background:var(--accent);color:#fff;font:650 15px/1 inherit;cursor:pointer;width:100%;transition:transform .12s ease,filter .12s ease}
+.btn:active{transform:scale(.975);filter:brightness(.94)}
+.btn.ghost{background:#fff;color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
+.btn.subtle{background:transparent;color:var(--accent);height:42px}
+.btn.danger{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px #EBC9C1;height:44px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:18px}
+.hint{font-size:12px;color:var(--text-3);line-height:1.6}
+.label{font-size:12px;color:var(--text-2);margin:0 0 8px 2px;letter-spacing:.02em}
+.title-lg{font-size:25px;font-weight:750;margin:0 0 8px;letter-spacing:.2px;line-height:1.3}
+
+/* 孕期卡 */
+.preg{background:linear-gradient(140deg,#FCE9DC 0%,#FDF5EC 70%);border:1px solid #F2DAC8;border-radius:20px;padding:15px 16px 14px;margin:2px 0 14px}
+.preg .row1{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.preg .wk{font-size:19px;font-weight:750;letter-spacing:.2px}
+.preg .wk small{font-size:12.5px;font-weight:500;color:var(--text-2);margin-left:5px}
+.preg .left{font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:#F0DFD0;margin-top:11px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-2),var(--accent))}
+.preg .meta{display:flex;justify-content:space-between;margin-top:7px;font-size:10.5px;color:var(--text-3)}
+
+/* chips */
+.chips{display:flex;gap:8px;overflow:auto;padding:2px 0 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{height:33px;padding:0 13px;border-radius:999px;background:#fff;border:1px solid var(--line-2);font-size:12.5px;color:var(--text-2);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer;flex:0 0 auto}
+.chip b{font-weight:600;color:var(--text-3);font-size:11px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.on b{color:#ffffffcc}
+
+/* 分组 */
+.group{display:flex;align-items:baseline;gap:8px;padding:10px 4px 8px;position:sticky;top:-8px;background:linear-gradient(var(--bg) 72%,transparent);z-index:5}
+.group h3{margin:0;font-size:13px;font-weight:700;letter-spacing:.02em}
+.group span{font-size:11px;color:var(--text-3)}
+.group .cnt{margin-left:auto;font-size:11px;color:var(--text-3)}
+
+/* 清单行 */
+.item{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:7px;position:relative}
+.item .check{width:22px;height:22px;border-radius:50%;border:1.7px solid #D9CCBE;flex:0 0 auto;margin-top:1px;display:grid;place-items:center;color:#fff;background:#fff}
+.item .check svg{width:13px;height:13px;opacity:0}
+.item.done .check{background:var(--ok);border-color:var(--ok)}
+.item.done .check svg{opacity:1}
+.item .grow{flex:1;min-width:0}
+.item .t{font-size:14.5px;font-weight:600;line-height:1.4;letter-spacing:.01em}
+.item .s{font-size:11.5px;color:var(--text-3);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.item .s .sep{width:2px;height:2px;border-radius:50%;background:var(--text-3);opacity:.7}
+.item.done .t{color:var(--text-3);text-decoration:line-through;text-decoration-thickness:1px}
+.item.done .s{opacity:.75}
+.item .qty{font-size:12px;color:var(--text-2);background:var(--card2);border-radius:8px;padding:3px 8px;white-space:nowrap;flex:0 0 auto;margin-top:1px;font-weight:600}
+.item .qty.done{background:var(--ok-soft);color:var(--ok)}
+.item .chev{color:#CFC1B3;flex:0 0 auto;margin-top:2px}
+.item .chev svg{width:16px;height:16px}
+.item .star{position:absolute;right:11px;top:11px}
+
+/* 注意事项 */
+.note{display:flex;gap:10px;padding:12px 13px;background:var(--warn-soft);border:1px solid #F0E0BE;border-radius:16px;margin-bottom:7px}
+.note .grow{flex:1;min-width:0}
+.note .tagline{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--warn);margin-bottom:3px}
+.note .grow p{margin:0;font-size:13px;line-height:1.55;color:#5C4B33}
+.note svg.lead{width:17px;height:17px;color:var(--warn);flex:0 0 auto;margin-top:2px}
+
+/* 悬浮 + */
+.fab{position:absolute;right:18px;bottom:102px;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -6px rgba(217,102,61,.55),0 2px 6px rgba(0,0,0,.08);z-index:28;cursor:pointer}
+.fab svg{width:26px;height:26px}
+
+/* 空态 */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:420px;gap:12px;color:var(--text-2);padding:20px 0 40px}
+.empty .glyph{width:78px;height:78px;border-radius:24px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);margin-bottom:4px}
+.empty .glyph svg{width:34px;height:34px}
+.empty h3{margin:0;font-size:17px;color:var(--text)}
+.empty p{margin:0;font-size:13px;max-width:250px;line-height:1.65}
+.empty .btn{width:auto;padding:0 22px;margin-top:6px;height:44px}
+
+/* 遮罩 / sheet / alert */
+.mask{position:absolute;inset:0;background:rgba(43,33,27,.34);backdrop-filter:blur(1.5px);z-index:70}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:80;background:#fff;border-radius:26px 26px 0 0;padding:10px 18px 36px;box-shadow:0 -20px 50px rgba(60,40,25,.18);max-height:78%;overflow:auto}
+.sheet::-webkit-scrollbar{display:none}
+.grab{width:38px;height:5px;border-radius:3px;background:#E4D8CA;margin:2px auto 12px}
+.sheet h4{margin:0 0 4px;font-size:18px;font-weight:700}
+.sheet .sub{margin:0 0 16px;font-size:12px;color:var(--text-3)}
+.sheet .acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.sheet .two{display:flex;gap:9px;margin-top:16px}
+.sheet .two .btn{flex:1}
+.alert{position:absolute;width:276px;left:50%;top:44%;transform:translate(-50%,-50%);background:#fff;border-radius:22px;padding:22px 20px 16px;z-index:90;text-align:center;box-shadow:0 24px 60px rgba(50,30,20,.25)}
+.alert .glyph{width:50px;height:50px;border-radius:16px;background:var(--danger-soft);color:var(--danger);display:grid;place-items:center;margin:0 auto 12px}
+.alert .glyph svg{width:24px;height:24px}
+.alert h4{margin:0 0 6px;font-size:16.5px}
+.alert p{margin:0 0 16px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+.alert .acts{display:flex;gap:8px}
+.alert .acts .btn{height:44px;font-size:14.5px}
+
+/* 表单 */
+.field{height:50px;border-radius:14px;background:var(--card);border:1px solid var(--line-2);display:flex;align-items:center;padding:0 13px;gap:9px;margin-bottom:12px}
+.field input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:16px/1 inherit}
+.field input::placeholder{color:var(--text-3)}
+.field .ro{flex:1;font-size:15.5px}
+.field .unit{font-size:12px;color:var(--text-3);white-space:nowrap}
+.field.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,102,61,.13)}
+.seg{display:flex;background:var(--card2);border-radius:12px;padding:3px;margin-bottom:16px}
+.seg button{flex:1;height:34px;border:0;border-radius:9px;background:transparent;font:600 13px/1 inherit;color:var(--text-2);cursor:pointer}
+.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(60,40,25,.1)}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}
+.frow .k{font-size:13px;color:var(--text-2);flex:0 0 auto}
+.frow .v{font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px}
+.frow .v.muted{color:var(--text-3);font-weight:500}
+.frow .v svg{width:15px;height:15px;color:var(--text-3)}
+
+/* 长按菜单 */
+.ctx{position:absolute;width:196px;background:#fff;border-radius:16px;box-shadow:0 18px 44px rgba(50,30,20,.2),0 0 0 .5px rgba(0,0,0,.05);z-index:85;padding:6px;overflow:hidden}
+.ctx button{display:flex;align-items:center;gap:11px;width:100%;height:44px;padding:0 12px;border:0;background:none;font:14px/1 inherit;color:var(--text);border-radius:11px;cursor:pointer;text-align:left}
+.ctx button svg{width:18px;height:18px;color:var(--text-2)}
+.ctx button.danger{color:var(--danger)}
+.ctx button.danger svg{color:var(--danger)}
+.ctx .split{height:1px;background:var(--line);margin:5px 8px}
+
+/* 批量条 */
+.batchbar{position:absolute;left:0;right:0;bottom:0;z-index:35;background:#fff;border-top:.5px solid var(--line);padding:10px 16px 26px;display:flex;gap:9px;box-shadow:0 -12px 30px rgba(60,40,25,.06)}
+.batchbar .btn{height:46px;font-size:14px}
+
+/* 统计 */
+.rings{display:flex;gap:10px;margin-bottom:14px}
+.ringcard{flex:1;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px 12px;text-align:center}
+.ring{width:96px;height:96px;border-radius:50%;margin:2px auto 10px;display:grid;place-items:center;position:relative}
+.ring.m{background:conic-gradient(var(--accent) 0 66%,#F2E5D8 66% 100%)}
+.ring.b{background:conic-gradient(var(--ok) 0 24%,#E8EFE9 24% 100%)}
+.ring::before{content:"";position:absolute;width:74px;height:74px;border-radius:50%;background:#fff}
+.ring .n{position:relative;font-size:18px;font-weight:750;letter-spacing:-.3px;padding-top:5px}
+.ring .n small{font-size:10px;color:var(--text-3);font-weight:500;display:block;margin-top:-2px;letter-spacing:0}
+.ringcard h4{margin:0 0 2px;font-size:13px}
+.ringcard p{margin:0;font-size:11px;color:var(--text-3)}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:20px 2px 9px}
+.sec h3{margin:0;font-size:15px;font-weight:700}
+.sec a{font-size:11.5px;color:var(--accent);text-decoration:none}
+.catrow{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:7px}
+.catrow .top{display:flex;align-items:center;gap:8px;font-size:13px}
+.catrow .top b{margin-left:auto;font-size:12px;color:var(--text-2);font-weight:600}
+.catrow .mini{height:5px;border-radius:3px;background:var(--card2);margin-top:8px;overflow:hidden}
+.catrow .mini i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.catrow .mini i.ok{background:var(--ok)}
+.alertline{display:flex;gap:9px;align-items:flex-start;background:var(--danger-soft);border:1px solid #F0D2CA;color:#8E3B2B;border-radius:14px;padding:11px 12px;font-size:12.5px;line-height:1.55;margin-bottom:10px}
+.alertline svg{width:16px;height:16px;flex:0 0 auto;margin-top:1px}
+
+/* 设置 */
+.sgroup{background:#fff;border:1px solid var(--line);border-radius:18px;margin-bottom:14px;overflow:hidden}
+.sgroup .stitle{font-size:11.5px;color:var(--text-3);padding:0 4px 7px;letter-spacing:.04em}
+.srow{display:flex;align-items:center;gap:11px;padding:14px 15px;border-bottom:1px solid var(--line);font-size:14.5px}
+.srow:last-child{border-bottom:0}
+.srow .ic{width:27px;height:27px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto}
+.srow .ic svg{width:16px;height:16px}
+.srow .grow{flex:1;min-width:0}
+.srow .val{font-size:12.5px;color:var(--text-3);white-space:nowrap}
+.srow .chev{color:#D2C4B6}
+.srow .chev svg{width:15px;height:15px}
+.srow.danger{color:var(--danger)}
+.srow.danger .ic{background:var(--danger-soft);color:var(--danger)}
+.srow .ic.orange{background:var(--accent-soft);color:var(--accent)}
+.srow .ic.green{background:var(--ok-soft);color:var(--ok)}
+.srow .ic.gray{background:var(--card2);color:var(--text-2)}
+.warnstrip{display:flex;gap:9px;align-items:center;background:var(--warn-soft);border:1px solid #EFDFB9;color:#7A5A1A;border-radius:14px;padding:10px 12px;font-size:12px;margin:0 0 14px}
+.warnstrip svg{width:16px;height:16px;flex:0 0 auto}
+
+/* 键盘 */
+.kb{position:absolute;left:0;right:0;bottom:0;height:296px;background:#E9E1D6;z-index:95;padding:8px 5px 0}
+.kb .krow{display:flex;justify-content:center;gap:5px;margin-bottom:8px}
+.kb .k{width:31px;height:44px;background:#fff;border-radius:6px;display:grid;place-items:center;font-size:14px;color:#2B211B;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.kb .k.wide{width:64px;background:#DCD3C7}
+.kb .k.space{width:150px}
+.kb .k.ret{width:78px;background:#DCD3C7;font-size:12px}
+
+/* 标注 */
+.specs{display:flex;flex-direction:column;gap:16px;padding-top:4px}
+.spec{border:1px solid var(--line);border-radius:var(--r-l);background:rgba(255,255,255,.72);padding:20px 22px;cursor:pointer;transition:border-color .15s ease,transform .15s ease,background .15s}
+.spec:hover{border-color:#DCC9B6;transform:translateY(-1px);background:#fff}
+.spec.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;background:#fff}
+.spec header{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.spec .no{font:650 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);letter-spacing:.06em}
+.spec h3{margin:0;font-size:16px}
+.spec .tags{margin-left:auto;display:flex;gap:6px}
+.tag{font-size:11px;padding:3px 9px;border-radius:999px;background:#F2EAE0;color:var(--text-2);border:1px solid var(--line)}
+.tag.warn{color:var(--warn);border-color:#EBD9AF;background:var(--warn-soft)}
+.tag.danger{color:var(--danger);border-color:#EFD0C8;background:var(--danger-soft)}
+.tag.ok{color:var(--ok);border-color:#CFE4D7;background:var(--ok-soft)}
+.spec dl{margin:0;display:grid;grid-template-columns:62px 1fr;gap:7px 14px;font-size:13px}
+.spec dt{color:var(--text-3)}
+.spec dd{margin:0;color:var(--text-2);line-height:1.65}
+.spec dd b{color:var(--text);font-weight:650}
+.kbd{font:12px/1 ui-monospace,Menlo,monospace;background:#F4ECE2;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--text-2)}
+.foot{max-width:1180px;margin:0 auto;padding:0 32px 60px;color:var(--text-3);font-size:12px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 16l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="ic-filter" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="ic-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-edit" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20s-7.6-4.6-7.6-9.6A4.2 4.2 0 0112 7.6a4.2 4.2 0 017.6 2.8C19.6 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-baby" viewBox="0 0 24 24"><circle cx="12" cy="8.4" r="4.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.6 20.2c.5-4 3.6-6.4 7.4-6.4s6.9 2.4 7.4 6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.7" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="ic-warn" viewBox="0 0 24 24"><path d="M12 4l8.5 15h-17L12 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.4" r="1" fill="currentColor"/></symbol>
+  <symbol id="ic-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M12 16V5M8 9l4-4 4 4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H3a2 2 0 110-4h.1a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.6 1.6 0 001.8.3H9a1.6 1.6 0 001-1.5V3a2 2 0 114 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8V9a1.6 1.6 0 001.5 1H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-drag" viewBox="0 0 24 24"><path d="M8 8h.01M8 12h.01M8 16h.01M16 8h.01M16 12h.01M16 16h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 5.8A2.8 2.8 0 0012.2 3H7a4 4 0 00-4 4v5.2A2.8 2.8 0 005.8 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="ic-tag" viewBox="0 0 24 24"><path d="M11.4 3.6H20v8.6l-8.6 8.6a1.7 1.7 0 01-2.4 0l-6.2-6.2a1.7 1.7 0 010-2.4l8.6-8.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="16.2" cy="7.8" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></symbol>
+  <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="ic-wifi" viewBox="0 0 24 16"><path fill="currentColor" d="M12 12.6a1.6 1.6 0 110 3.2 1.6 1.6 0 010-3.2zm0-4.4c1.7 0 3.2.6 4.4 1.7l-1.5 1.6A4.6 4.6 0 0012 10.3c-1.1 0-2.1.4-2.9 1.2l-1.5-1.6A6.5 6.5 0 0112 8.2zm0-4.6c3 0 5.8 1.1 7.9 3l-1.5 1.6A9.4 9.4 0 0012 5.6c-2.5 0-4.7.9-6.4 2.6L4.1 6.6a11.3 11.3 0 017.9-3z"/></symbol>
+  <symbol id="ic-batt" viewBox="0 0 28 14"><rect x="1" y="1" width="22" height="12" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="3" y="3" width="15" height="8" rx="2" fill="currentColor"/><path fill="currentColor" opacity=".45" d="M25 4.4c1.3.4 2 1.4 2 2.6s-.7 2.2-2 2.6V4.4z"/></symbol>
+</svg>
+
+<header class="top">
+  <div>
+    <h1>孕育清单 · 界面设计稿</h1>
+    <p>15 屏，左边可以直接点。孕妇清单、宝宝清单、概览三个 tab，含筛选、长按菜单、批量选择、空态与二次确认。图标全部内联，断网可看。</p>
+  </div>
+  <span class="badge"><i class="dot"></i> 01 / 15</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="right"><svg><use href="#ic-wifi"/></svg><svg><use href="#ic-batt"/></svg></span>
+      </div>
+
+      <div class="screens" id="live">
+
+      <!-- ================= S01 欢迎 / 设预产期 ================= -->
+      <section class="screen active" id="s01">
+        <div class="body" style="display:flex;flex-direction:column;padding:86px 24px 30px">
+          <div style="width:74px;height:74px;border-radius:24px;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent);margin-bottom:22px">
+            <svg style="width:36px;height:36px"><use href="#ic-heart"/></svg>
+          </div>
+          <h2 class="title-lg">从待产到一岁，<br>该买的都在这儿</h2>
+          <p class="hint" style="font-size:13.5px;margin:0 0 30px;color:var(--text-2);line-height:1.65">按预产期排好时间轴。要买什么、什么时候买、买几件，一眼看到。</p>
+
+          <p class="label">预产期</p>
+          <div class="field" style="height:56px;margin-bottom:8px">
+            <svg style="width:19px;height:19px;color:var(--accent)"><use href="#ic-calendar"/></svg>
+            <span class="ro" style="font-size:17px;font-weight:650">2026 年 12 月 31 日</span>
+            <svg style="width:16px;height:16px;color:var(--text-3)"><use href="#ic-chev"/></svg>
+          </div>
+          <p class="hint" style="margin:0 0 26px">不确定也可以跳过，之后在设置里补。</p>
+
+          <button class="btn" data-go="s02">开始整理</button>
+          <button class="btn subtle" style="margin-top:4px" data-go="s02">先随便看看</button>
+
+          <div style="margin-top:auto;display:flex;gap:9px;align-items:flex-start;padding:12px 13px;background:#fff;border:1px solid var(--line);border-radius:14px">
+            <svg style="width:16px;height:16px;color:var(--ok);flex:0 0 auto;margin-top:2px"><use href="#ic-check"/></svg>
+            <p class="hint" style="margin:0;font-size:11.5px">数据只在这台手机上，不联网、不上传。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= S02 孕妇清单 ================= -->
+      <section class="screen" id="s02">
+        <div class="nav">
+          <div class="lead"><span class="big-title">清单</span></div>
+          <div class="trail">
+            <button class="icon-btn" data-go="s10"><svg><use href="#ic-search"/></svg></button>
+            <button class="icon-btn" data-go="s03"><svg><use href="#ic-filter"/></svg></button>
+          </div>
+        </div>
+        <div class="body">
+          <div class="preg">
+            <div class="row1">
+              <div class="wk">孕 36 周<small>+ 0 天</small></div>
+              <div class="left">还有 28 天</div>
+            </div>
+            <div class="bar"><i style="width:90%"></i></div>
+            <div class="meta"><span>预产期 12 月 31 日</span><span>已买 42 / 64 件</span></div>
+          </div>
+
+          <div class="chips">
+            <button class="chip on">全部 <b>64</b></button>
+            <button class="chip">产房物资 <b>12</b></button>
+            <button class="chip">妈妈住院 <b>9</b></button>
+            <button class="chip">证件资料 <b>4</b></button>
+            <button class="chip">居家调养 <b>11</b></button>
+            <button class="chip">调养食谱 <b>8</b></button>
+          </div>
+
+          <div class="group"><h3>孕 36 周</h3><span>12月3日 – 12月9日</span><span class="cnt">6 件</span></div>
+
+          <div class="item" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">产褥垫 90×60cm</div>
+              <div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div>
+            </div>
+            <div class="qty">2 包</div>
+          </div>
+
+          <div class="item" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">刀纸（医用级）</div>
+              <div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div>
+            </div>
+            <div class="qty">3 包</div>
+          </div>
+
+          <div class="item done" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">吸管杯（弯头）</div>
+              <div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div>
+            </div>
+            <div class="qty done">1 个</div>
+          </div>
+
+          <div class="item" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">夫妻身份证 + 复印件</div>
+              <div class="s"><span>证件资料</span><i class="sep"></i><span>明天</span></div>
+            </div>
+            <div class="qty">2 份</div>
+          </div>
+
+          <div class="item" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">胎心监护带</div>
+              <div class="s"><span>产房物资</span><i class="sep"></i><span>12月6日</span></div>
+            </div>
+            <div class="qty">1 对</div>
+          </div>
+
+          <div class="group"><h3>产后第 1 周</h3><span>1月7日 – 1月13日</span><span class="cnt">4 件</span></div>
+
+          <div class="item" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">收腹带（透气可调）</div>
+              <div class="s"><span>居家调养</span><i class="sep"></i><span>1月7日</span></div>
+            </div>
+            <div class="qty">1 条</div>
+          </div>
+
+          <div class="item done" data-go="s06">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow">
+              <div class="t">一次性内裤</div>
+              <div class="s"><span>妈妈住院</span><i class="sep"></i><span>1月7日</span></div>
+            </div>
+            <div class="qty done">20 条</div>
+          </div>
+        </div>
+        <div class="fab" data-go="s05"><svg><use href="#ic-plus"/></svg></div>
+        <nav class="tabbar">
+          <button class="tab on"><svg><use href="#ic-heart"/></svg>清单</button>
+          <button class="tab" data-go="s09"><svg><use href="#ic-baby"/></svg>宝宝</button>
+          <button class="tab" data-go="s11"><svg><use href="#ic-chart"/></svg>概览</button>
+          <div class="home"></div>
+        </nav>
+      </section>
+
+      <!-- ================= S03 筛选面板 ================= -->
+      <section class="screen" id="s03">
+        <div class="nav">
+          <div class="lead"><span class="big-title">清单</span></div>
+          <div class="trail">
+            <button class="icon-btn"><svg><use href="#ic-search"/></svg></button>
+            <button class="icon-btn"><svg><use href="#ic-filter"/></svg></button>
+          </div>
+        </div>
+        <div class="body">
+          <div class="preg">
+            <div class="row1"><div class="wk">孕 36 周<small>+ 0 天</small></div><div class="left">还有 28 天</div></div>
+            <div class="bar"><i style="width:90%"></i></div>
+          </div>
+          <div class="chips">
+            <button class="chip on">全部 <b>64</b></button><button class="chip">产房物资 <b>12</b></button><button class="chip">妈妈住院 <b>9</b></button>
+          </div>
+          <div class="group"><h3>孕 36 周</h3><span>12月3日 – 12月9日</span></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">产褥垫 90×60cm</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty">2 包</div></div>
+          <div class="item done"><div class="check"><svg><use href="#ic-check"/></svg></div><div class="grow"><div class="t">吸管杯（弯头）</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty done">1 个</div></div>
+        </div>
+        <div class="mask"></div>
+        <div class="sheet" style="max-height:74%">
+          <div class="grab"></div>
+          <h4>筛选</h4>
+          <p class="sub">条件可以叠加，底部按钮显示实时结果数</p>
+
+          <p class="label">时间</p>
+          <div class="chips" style="flex-wrap:wrap;overflow:visible;padding-bottom:10px">
+            <button class="chip">全部</button>
+            <button class="chip on">本周</button>
+            <button class="chip">未来 7 天</button>
+            <button class="chip">本月</button>
+            <button class="chip">产前 1 个月</button>
+            <button class="chip">产后 3 个月</button>
+          </div>
+          <div class="field" style="height:44px;margin-bottom:16px">
+            <svg style="width:16px;height:16px;color:var(--text-3)"><use href="#ic-calendar"/></svg>
+            <span class="ro" style="font-size:13.5px">自定义：12月3日 – 12月9日</span>
+            <svg style="width:14px;height:14px;color:var(--text-3)"><use href="#ic-chev"/></svg>
+          </div>
+
+          <p class="label">分类</p>
+          <div class="chips" style="flex-wrap:wrap;overflow:visible;padding-bottom:10px">
+            <button class="chip on">产房物资</button>
+            <button class="chip on">证件资料</button>
+            <button class="chip">妈妈住院</button>
+            <button class="chip">妈妈护理</button>
+            <button class="chip">居家调养</button>
+            <button class="chip">调养食谱</button>
+          </div>
+
+          <p class="label" style="margin-top:6px">状态</p>
+          <div class="seg"><button class="on">全部</button><button>未买</button><button>已买</button></div>
+
+          <div class="two">
+            <button class="btn ghost" style="flex:0 0 96px">重置</button>
+            <button class="btn" data-go="s02">查看 23 件</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= S04 筛选无结果 ================= -->
+      <section class="screen" id="s04">
+        <div class="nav">
+          <div class="lead"><span class="big-title">清单</span></div>
+          <div class="trail">
+            <button class="icon-btn"><svg><use href="#ic-search"/></svg></button>
+            <button class="icon-btn" data-go="s03"><svg><use href="#ic-filter"/></svg></button>
+          </div>
+        </div>
+        <div class="body">
+          <div class="chips" style="padding-top:4px">
+            <button class="chip on">未来 3 天 <b>·</b> 调养食谱 <b>×</b></button>
+            <button class="chip">清除条件</button>
+          </div>
+          <div class="empty" style="min-height:520px">
+            <div class="glyph"><svg><use href="#ic-calendar"/></svg></div>
+            <h3>这 3 天没有要买的东西</h3>
+            <p>调养食谱大多排在产后第 1–4 周。把时间放宽，或者只看「产房物资」。</p>
+            <button class="btn ghost" data-go="s02">清除筛选</button>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <button class="tab on"><svg><use href="#ic-heart"/></svg>清单</button>
+          <button class="tab" data-go="s09"><svg><use href="#ic-baby"/></svg>宝宝</button>
+          <button class="tab" data-go="s11"><svg><use href="#ic-chart"/></svg>概览</button>
+          <div class="home"></div>
+        </nav>
+      </section>
+
+      <!-- ================= S05 新增条目 ================= -->
+      <section class="screen" id="s05">
+        <div class="nav">
+          <div class="lead"><span class="big-title">清单</span></div>
+          <div class="trail"><button class="icon-btn"><svg><use href="#ic-search"/></svg></button></div>
+        </div>
+        <div class="body" style="opacity:.45">
+          <div class="preg"><div class="row1"><div class="wk">孕 36 周<small>+ 0 天</small></div><div class="left">还有 28 天</div></div><div class="bar"><i style="width:90%"></i></div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">产褥垫 90×60cm</div><div class="s"><span>产房物资</span></div></div><div class="qty">2 包</div></div>
+        </div>
+        <div class="mask" style="background:rgba(43,33,27,.28)"></div>
+        <div class="sheet" style="top:60px;max-height:none;border-radius:26px 26px 0 0;padding-bottom:306px">
+          <div class="grab"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <h4 style="margin:0">新增</h4>
+            <button class="icon-btn" data-go="s02" style="background:#F1E8DC;color:var(--text-2)"><svg style="width:15px;height:15px"><use href="#ic-close"/></svg></button>
+          </div>
+
+          <div class="seg"><button class="on">物资</button><button>注意事项</button></div>
+
+          <div class="field focus">
+            <input value="吸奶器" readonly>
+          </div>
+
+          <p class="label">分类</p>
+          <div class="chips" style="padding-bottom:10px">
+            <button class="chip">产房物资</button>
+            <button class="chip on">居家调养</button>
+            <button class="chip">妈妈护理</button>
+            <button class="chip">调养食谱</button>
+          </div>
+
+          <p class="label">什么时候要</p>
+          <div class="field">
+            <svg style="width:16px;height:16px;color:var(--accent)"><use href="#ic-clock"/></svg>
+            <span class="ro" style="font-size:14.5px">产后第 2 周 · 1月14日</span>
+            <svg style="width:14px;height:14px;color:var(--text-3)"><use href="#ic-chev"/></svg>
+          </div>
+
+          <div style="display:flex;gap:9px;margin-bottom:12px">
+            <div class="field" style="flex:0 0 112px;margin-bottom:0;justify-content:center">
+              <span style="font-size:16px;font-weight:650">1</span>
+            </div>
+            <div class="field" style="flex:1;margin-bottom:0">
+              <span style="font-size:14px;color:var(--text-2)">单位</span>
+              <span style="flex:1"></span>
+              <span style="font-size:15px;font-weight:600">个</span>
+              <svg style="width:14px;height:14px;color:var(--text-3)"><use href="#ic-chev"/></svg>
+            </div>
+          </div>
+
+          <p class="label">备注（可选）</p>
+          <div class="field" style="height:44px;margin-bottom:0">
+            <span class="ro" style="font-size:14px;color:var(--text-3)">比如：先借一个，出院再买</span>
+          </div>
+        </div>
+        <div class="kb">
+          <div class="krow"><span class="k">Q</span><span class="k">W</span><span class="k">E</span><span class="k">R</span><span class="k">T</span><span class="k">Y</span><span class="k">U</span><span class="k">I</span><span class="k">O</span><span class="k">P</span></div>
+          <div class="krow" style="padding:0 16px"><span class="k">A</span><span class="k">S</span><span class="k">D</span><span class="k">F</span><span class="k">G</span><span class="k">H</span><span class="k">J</span><span class="k">K</span><span class="k">L</span></div>
+          <div class="krow"><span class="k wide">⇧</span><span class="k">Z</span><span class="k">X</span><span class="k">C</span><span class="k">V</span><span class="k">B</span><span class="k">N</span><span class="k">M</span><span class="k wide">⌫</span></div>
+          <div class="krow"><span class="k wide">123</span><span class="k space">空格</span><span class="k ret">换行</span></div>
+          <div style="height:26px;display:flex;justify-content:center;align-items:flex-end"><div style="width:130px;height:5px;border-radius:3px;background:#2B211B;opacity:.75"></div></div>
+        </div>
+      </section>
+
+      <!-- ================= S06 长按菜单 ================= -->
+      <section class="screen" id="s06">
+        <div class="nav">
+          <div class="lead"><span class="big-title">清单</span></div>
+          <div class="trail"><button class="icon-btn"><svg><use href="#ic-search"/></svg></button><button class="icon-btn" data-go="s03"><svg><use href="#ic-filter"/></svg></button></div>
+        </div>
+        <div class="body">
+          <div class="group"><h3>孕 36 周</h3><span>12月3日 – 12月9日</span></div>
+          <div class="item" style="border-color:#E4C9B4;box-shadow:0 8px 20px rgba(150,100,60,.1);position:relative;z-index:80">
+            <div class="check"></div>
+            <div class="grow"><div class="t">产褥垫 90×60cm</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div>
+            <div class="qty">2 包</div>
+          </div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">刀纸（医用级）</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty">3 包</div></div>
+          <div class="item done"><div class="check"><svg><use href="#ic-check"/></svg></div><div class="grow"><div class="t">吸管杯（弯头）</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty done">1 个</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">胎心监护带</div><div class="s"><span>产房物资</span><i class="sep"></i><span>12月6日</span></div></div><div class="qty">1 对</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">巧克力（≥70%）</div><div class="s"><span>产房物资</span><i class="sep"></i><span>12月6日</span></div></div><div class="qty">2 块</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">弯头吸管</div><div class="s"><span>产房物资</span><i class="sep"></i><span>12月7日</span></div></div><div class="qty">10 根</div></div>
+        </div>
+        <div class="mask" style="background:rgba(43,33,27,.10);backdrop-filter:none"></div>
+        <div class="ctx" style="left:52px;top:268px">
+          <button><svg><use href="#ic-edit"/></svg>编辑</button>
+          <button><svg><use href="#ic-check"/></svg>标记为已买</button>
+          <button><svg><use href="#ic-copy"/></svg>复制一条</button>
+          <div class="split"></div>
+          <button class="danger" data-go="s07"><svg><use href="#ic-trash"/></svg>删除</button>
+        </div>
+        <nav class="tabbar">
+          <button class="tab on"><svg><use href="#ic-heart"/></svg>清单</button>
+          <button class="tab" data-go="s09"><svg><use href="#ic-baby"/></svg>宝宝</button>
+          <button class="tab" data-go="s11"><svg><use href="#ic-chart"/></svg>概览</button>
+          <div class="home"></div>
+        </nav>
+      </section>
+
+      <!-- ================= S07 删除确认 ================= -->
+      <section class="screen" id="s07">
+        <div class="nav">
+          <div class="lead"><span class="big-title">清单</span></div>
+          <div class="trail"><button class="icon-btn"><svg><use href="#ic-filter"/></svg></button></div>
+        </div>
+        <div class="body" style="opacity:.5">
+          <div class="group"><h3>孕 36 周</h3><span>12月3日 – 12月9日</span></div>
+          <div class="item" style="border-color:#EBC9C1"><div class="check"></div><div class="grow"><div class="t">产褥垫 90×60cm</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty">2 包</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">刀纸（医用级）</div><div class="s"><span>产房物资</span></div></div><div class="qty">3 包</div></div>
+        </div>
+        <div class="mask"></div>
+        <div class="alert">
+          <div class="glyph"><svg><use href="#ic-trash"/></svg></div>
+          <h4>删除「产褥垫」？</h4>
+          <p>这条会从清单里移除。内置清单删掉后不会自动恢复，需要的话可以重新新增。</p>
+          <div class="acts">
+            <button class="btn ghost" data-go="s06">取消</button>
+            <button class="btn danger" style="background:var(--danger);color:#fff;box-shadow:none" data-go="s02">删除</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= S08 批量选择 ================= -->
+      <section class="screen" id="s08">
+        <div class="nav">
+          <div class="lead"><button class="icon-btn" style="width:auto;padding:0 4px;font-size:14px;color:var(--text-2)" data-go="s02">取消</button></div>
+          <h2 style="font-size:15px">已选 12 条</h2>
+          <div class="trail"><button class="icon-btn" style="width:auto;padding:0 4px;font-size:13.5px;color:var(--accent)">全选</button></div>
+        </div>
+        <div class="body" style="padding-bottom:96px">
+          <div class="group"><h3>孕 36 周</h3><span>12月3日 – 12月9日</span><span class="cnt">已选 6</span></div>
+          <div class="item"><div class="check" style="background:var(--accent);border-color:var(--accent)"><svg style="opacity:1"><use href="#ic-check"/></svg></div><div class="grow"><div class="t">产褥垫 90×60cm</div><div class="s"><span>产房物资</span></div></div><div class="qty">2 包</div></div>
+          <div class="item"><div class="check" style="background:var(--accent);border-color:var(--accent)"><svg style="opacity:1"><use href="#ic-check"/></svg></div><div class="grow"><div class="t">刀纸（医用级）</div><div class="s"><span>产房物资</span></div></div><div class="qty">3 包</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">吸管杯（弯头）</div><div class="s"><span>产房物资 · 已买</span></div></div><div class="qty done">1 个</div></div>
+          <div class="item"><div class="check" style="background:var(--accent);border-color:var(--accent)"><svg style="opacity:1"><use href="#ic-check"/></svg></div><div class="grow"><div class="t">胎心监护带</div><div class="s"><span>产房物资</span></div></div><div class="qty">1 对</div></div>
+          <div class="item"><div class="check" style="background:var(--accent);border-color:var(--accent)"><svg style="opacity:1"><use href="#ic-check"/></svg></div><div class="grow"><div class="t">巧克力（≥70%）</div><div class="s"><span>产房物资</span></div></div><div class="qty">2 块</div></div>
+          <div class="group"><h3>产后第 1 周</h3><span>1月7日 – 1月13日</span><span class="cnt">已选 6</span></div>
+          <div class="item"><div class="check" style="background:var(--accent);border-color:var(--accent)"><svg style="opacity:1"><use href="#ic-check"/></svg></div><div class="grow"><div class="t">收腹带（透气可调）</div><div class="s"><span>居家调养</span></div></div><div class="qty">1 条</div></div>
+          <div class="item"><div class="check" style="background:var(--accent);border-color:var(--accent)"><svg style="opacity:1"><use href="#ic-check"/></svg></div><div class="grow"><div class="t">一次性内裤</div><div class="s"><span>妈妈住院</span></div></div><div class="qty">20 条</div></div>
+        </div>
+        <div class="batchbar">
+          <button class="btn ghost" style="flex:1">标记已买</button>
+          <button class="btn danger" style="flex:1;height:46px">删除 12 条</button>
+        </div>
+      </section>
+
+      <!-- ================= S09 宝宝清单 ================= -->
+      <section class="screen" id="s09">
+        <div class="nav">
+          <div class="lead"><span class="big-title">宝宝</span></div>
+          <div class="trail"><button class="icon-btn" data-go="s10"><svg><use href="#ic-search"/></svg></button><button class="icon-btn" data-go="s03"><svg><use href="#ic-filter"/></svg></button></div>
+        </div>
+        <div class="body">
+          <div class="preg" style="background:linear-gradient(140deg,#E8F1E9 0%,#F6FAF4 75%);border-color:#D5E4D8">
+            <div class="row1"><div class="wk">宝宝 3 个月<small>+ 12 天</small></div><div class="left" style="color:#3D7A57">距 1 岁还有 8 个月</div></div>
+            <div class="bar" style="background:#DDEBE0"><i style="width:27%;background:linear-gradient(90deg,#7FB695,var(--ok))"></i></div>
+            <div class="meta"><span>出生 2026 年 12 月 31 日</span><span>已买 18 / 74 件</span></div>
+          </div>
+
+          <div class="chips">
+            <button class="chip on">全部 <b>74</b></button>
+            <button class="chip">喂养 <b>14</b></button>
+            <button class="chip">睡眠 <b>8</b></button>
+            <button class="chip">洗护 <b>11</b></button>
+            <button class="chip">辅食 <b>9</b></button>
+            <button class="chip">大件 <b>6</b></button>
+          </div>
+
+          <div class="group"><h3>4–6 个月</h3><span>练翻身，准备第一口辅食</span><span class="cnt">5 件</span></div>
+
+          <div class="item">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow"><div class="t">高铁米粉（原味）</div><div class="s"><span>辅食</span><i class="sep"></i><span>5月1日</span></div></div>
+            <div class="qty">1 罐</div>
+          </div>
+          <div class="item">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow"><div class="t">硅胶软勺</div><div class="s"><span>辅食</span><i class="sep"></i><span>5月1日</span></div></div>
+            <div class="qty">2 个</div>
+          </div>
+
+          <div class="note">
+            <svg class="lead"><use href="#ic-info"/></svg>
+            <div class="grow">
+              <div class="tagline">注意事项</div>
+              <p>第一口辅食选高铁米粉，不要先给米汤或蛋黄。每次只加一种，连续 3 天观察过敏。</p>
+            </div>
+          </div>
+
+          <div class="item done">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow"><div class="t">防水围兜</div><div class="s"><span>辅食</span><i class="sep"></i><span>5月2日</span></div></div>
+            <div class="qty done">2 个</div>
+          </div>
+          <div class="item">
+            <div class="check"><svg><use href="#ic-check"/></svg></div>
+            <div class="grow"><div class="t">分腿式睡袋（薄款）</div><div class="s"><span>睡眠</span><i class="sep"></i><span>5月5日</span></div></div>
+            <div class="qty">1 件</div>
+          </div>
+        </div>
+        <div class="fab" style="background:var(--ok);box-shadow:0 10px 24px -6px rgba(79,143,107,.5)" data-go="s05"><svg><use href="#ic-plus"/></svg></div>
+        <nav class="tabbar">
+          <button class="tab" data-go="s02"><svg><use href="#ic-heart"/></svg>清单</button>
+          <button class="tab on"><svg><use href="#ic-baby"/></svg>宝宝</button>
+          <button class="tab" data-go="s11"><svg><use href="#ic-chart"/></svg>概览</button>
+          <div class="home"></div>
+        </nav>
+      </section>
+
+      <!-- ================= S10 搜索无结果 ================= -->
+      <section class="screen" id="s10">
+        <div class="nav" style="gap:10px">
+          <div class="lead" style="flex:1;display:flex">
+            <div class="field" style="height:40px;margin:0;flex:1;border-radius:12px;padding:0 11px">
+              <svg style="width:16px;height:16px;color:var(--text-3)"><use href="#ic-search"/></svg>
+              <input value="尿不湿" readonly style="font-size:14.5px">
+              <svg style="width:14px;height:14px;color:var(--text-3)"><use href="#ic-close"/></svg>
+            </div>
+          </div>
+          <div class="trail"><button style="font-size:14px;color:var(--accent);padding:0 2px" data-go="s02">取消</button></div>
+        </div>
+        <div class="body">
+          <div class="empty" style="min-height:400px">
+            <div class="glyph"><svg><use href="#ic-search"/></svg></div>
+            <h3>没有找到「尿不湿」</h3>
+            <p>清单里写的是「纸尿裤」。试试「尿裤」「NB」，或者换个更短的关键词。</p>
+          </div>
+          <p class="label" style="margin-top:4px">试试这些</p>
+          <div class="chips" style="flex-wrap:wrap;overflow:visible">
+            <button class="chip">吸奶器</button><button class="chip">纸尿裤</button><button class="chip">待产包</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= S11 概览 ================= -->
+      <section class="screen" id="s11">
+        <div class="nav">
+          <div class="lead"><span class="big-title">概览</span></div>
+          <div class="trail"><button class="icon-btn" data-go="s13"><svg><use href="#ic-gear"/></svg></button></div>
+        </div>
+        <div class="body">
+          <p class="hint" style="margin:0 2px 12px">距预产期 28 天 · 已买 60 / 138 件</p>
+
+          <div class="rings">
+            <div class="ringcard" data-go="s02">
+              <div class="ring m"><div class="n">42<small>/ 64 件</small></div></div>
+              <h4>妈妈清单</h4><p>产前 1 个月 – 产后 3 个月</p>
+            </div>
+            <div class="ringcard" data-go="s09">
+              <div class="ring b"><div class="n" style="color:var(--ok)">18<small>/ 74 件</small></div></div>
+              <h4>宝宝清单</h4><p>出生 – 1 岁</p>
+            </div>
+          </div>
+
+          <div class="alertline">
+            <svg><use href="#ic-warn"/></svg>
+            <span>孕 35 周的 2 件还没买：待产包收纳袋、一次性马桶垫。</span>
+          </div>
+
+          <div class="sec"><h3>未来 7 天要买</h3><a href="#" data-go="s03">查看 8 件</a></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">产褥垫 90×60cm</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty">2 包</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">刀纸（医用级）</div><div class="s"><span>产房物资</span><i class="sep"></i><span>今天</span></div></div><div class="qty">3 包</div></div>
+          <div class="item"><div class="check"></div><div class="grow"><div class="t">胎心监护带</div><div class="s"><span>产房物资</span><i class="sep"></i><span>12月6日</span></div></div><div class="qty">1 对</div></div>
+
+          <div class="sec"><h3>分类完成度</h3><a href="#" data-go="s12">管理分类</a></div>
+          <div class="catrow"><div class="top"><span>产房物资</span><b>6 / 12</b></div><div class="mini"><i style="width:50%"></i></div></div>
+          <div class="catrow"><div class="top"><span>证件资料</span><b>3 / 4</b></div><div class="mini"><i style="width:75%"></i></div></div>
+          <div class="catrow"><div class="top"><span>居家调养</span><b>2 / 11</b></div><div class="mini"><i style="width:18%"></i></div></div>
+          <div class="catrow"><div class="top"><span>调养食谱</span><b style="color:var(--danger)">0 / 8</b></div><div class="mini"><i style="width:2%;background:var(--danger)"></i></div></div>
+        </div>
+        <nav class="tabbar">
+          <button class="tab" data-go="s02"><svg><use href="#ic-heart"/></svg>清单</button>
+          <button class="tab" data-go="s09"><svg><use href="#ic-baby"/></svg>宝宝</button>
+          <button class="tab on"><svg><use href="#ic-chart"/></svg>概览</button>
+          <div class="home"></div>
+        </nav>
+      </section>
+
+      <!-- ================= S12 分类管理 ================= -->
+      <section class="screen" id="s12">
+        <div class="nav">
+          <div class="lead"><button class="icon-btn" data-go="s11"><svg><use href="#ic-back"/></svg></button></div>
+          <h2>分类管理</h2>
+          <div class="trail"><button style="font-size:14px;color:var(--accent);padding:0 4px">新增</button></div>
+        </div>
+        <div class="body">
+          <p class="label">妈妈清单</p>
+          <div class="sgroup" style="margin-bottom:12px">
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow">产房物资</div><span class="val">12 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow">证件资料</div><span class="val">4 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow">妈妈住院</div><span class="val">9 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow">妈妈护理</div><span class="val">7 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow">居家调养</div><span class="val">11 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow">调养食谱</div><span class="val">8 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic orange"><svg><use href="#ic-tag"/></svg></span><div class="grow" style="display:flex;align-items:center;gap:7px">待产零食<span style="font-size:10px;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-weight:400">自定义</span></div><span class="val">5 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+          </div>
+
+          <p class="label">宝宝清单</p>
+          <div class="sgroup">
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic green"><svg><use href="#ic-tag"/></svg></span><div class="grow">喂养</div><span class="val">14 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic green"><svg><use href="#ic-tag"/></svg></span><div class="grow">睡眠</div><span class="val">8 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span style="color:#BFB0A0"><svg style="width:17px;height:17px"><use href="#ic-drag"/></svg></span><span class="ic green"><svg><use href="#ic-tag"/></svg></span><div class="grow">辅食</div><span class="val">9 条</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+          </div>
+
+          <p class="hint" style="margin:12px 4px 0">删除分类不会删除条目，它们会进入「未分类」，之后可以再归类。</p>
+        </div>
+      </section>
+
+      <!-- ================= S13 设置 ================= -->
+      <section class="screen" id="s13">
+        <div class="nav">
+          <div class="lead"><button class="icon-btn" data-go="s11"><svg><use href="#ic-back"/></svg></button></div>
+          <h2>设置</h2>
+        </div>
+        <div class="body">
+          <div class="warnstrip">
+            <svg><use href="#ic-warn"/></svg>
+            <span>已经 14 天没备份了。数据只在这台手机上，卸载会一起删除。</span>
+          </div>
+
+          <p class="label">时间</p>
+          <div class="sgroup" style="margin-bottom:16px">
+            <div class="srow"><span class="ic orange"><svg><use href="#ic-calendar"/></svg></span><div class="grow">预产期</div><span class="val">2026年12月31日</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span class="ic orange"><svg><use href="#ic-baby"/></svg></span><div class="grow">宝宝生日</div><span class="val">未设置</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+          </div>
+
+          <p class="label">数据</p>
+          <div class="sgroup" style="margin-bottom:16px">
+            <div class="srow" data-go="s15"><span class="ic gray"><svg><use href="#ic-clock"/></svg></span><div class="grow">备份恢复</div><span class="val">昨天 21:10</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow" data-go="s14"><span class="ic gray"><svg><use href="#ic-upload"/></svg></span><div class="grow">导出</div><span class="val">JSON / CSV</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow"><span class="ic gray"><svg><use href="#ic-download"/></svg></span><div class="grow">导入备份</div><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow" data-go="s12"><span class="ic gray"><svg><use href="#ic-tag"/></svg></span><div class="grow">分类管理</div><span class="val">17 个</span><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+            <div class="srow danger"><span class="ic"><svg><use href="#ic-trash"/></svg></span><div class="grow">清空所有数据</div><span class="chev"><svg><use href="#ic-chev"/></svg></span></div>
+          </div>
+
+          <p class="label">关于</p>
+          <div class="sgroup" style="margin-bottom:12px">
+            <div class="srow"><span class="ic gray"><svg><use href="#ic-info"/></svg></span><div class="grow">版本</div><span class="val">1.0 (1)</span></div>
+            <div class="srow"><div class="grow" style="font-size:13px;color:var(--text-2);line-height:1.6">清单内容整理自公开的待产包与育儿资料，仅供准备物资参考，不构成医疗建议。具体情况请遵医嘱。</div></div>
+          </div>
+
+          <p class="hint" style="text-align:center;margin-top:18px">数据只存在这台手机上 · 不联网 · 不上传</p>
+        </div>
+      </section>
+
+      <!-- ================= S14 导出 ================= -->
+      <section class="screen" id="s14">
+        <div class="nav">
+          <div class="lead"><button class="icon-btn" data-go="s13"><svg><use href="#ic-back"/></svg></button></div>
+          <h2>设置</h2>
+        </div>
+        <div class="body" style="opacity:.4">
+          <div class="sgroup"><div class="srow"><div class="grow">备份恢复</div></div><div class="srow"><div class="grow">导出</div></div><div class="srow"><div class="grow">导入备份</div></div></div>
+        </div>
+        <div class="mask"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>导出</h4>
+          <p class="sub">导出的文件是明文，发给别人前请想一下</p>
+
+          <p class="label">格式</p>
+          <div class="sgroup" style="border-color:var(--accent);margin-bottom:12px">
+            <div class="srow" style="padding:13px 14px">
+              <span class="ic orange"><svg><use href="#ic-download"/></svg></span>
+              <div class="grow"><div style="font-weight:600">JSON 完整备份</div><div class="hint" style="margin-top:2px">含全部条目、分类、已买状态，可再导入</div></div>
+              <span style="width:20px;height:20px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:#fff"><svg style="width:12px;height:12px"><use href="#ic-check"/></svg></span>
+            </div>
+          </div>
+          <div class="sgroup" style="margin-bottom:14px">
+            <div class="srow" style="padding:13px 14px">
+              <span class="ic gray"><svg><use href="#ic-tag"/></svg></span>
+              <div class="grow"><div style="font-weight:600">CSV 表格</div><div class="hint" style="margin-top:2px">方便在 Excel /  Numbers 里看，不能再导入</div></div>
+              <span style="width:20px;height:20px;border-radius:50%;border:1.6px solid #D9CCBE"></span>
+            </div>
+          </div>
+
+          <p class="label">范围</p>
+          <div class="seg"><button class="on">全部 138 条</button><button>仅妈妈</button><button>仅宝宝</button></div>
+
+          <div class="acts">
+            <button class="btn" data-go="s13"><svg style="width:18px;height:18px"><use href="#ic-upload"/></svg>导出并分享</button>
+            <button class="btn ghost" data-go="s13">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= S15 备份恢复 ================= -->
+      <section class="screen" id="s15">
+        <div class="nav">
+          <div class="lead"><button class="icon-btn" data-go="s13"><svg><use href="#ic-back"/></svg></button></div>
+          <h2>备份恢复</h2>
+        </div>
+        <div class="body">
+          <p class="hint" style="margin:0 2px 12px">每天第一次改动时自动存一份，保留最近 7 天。恢复会覆盖当前数据。</p>
+
+          <div class="sgroup">
+            <div class="srow"><span class="ic green"><svg><use href="#ic-check"/></svg></span><div class="grow"><div style="font-weight:600">今天 09:38</div><div class="hint" style="margin-top:2px">138 条 · 17 个分类</div></div><button style="border:0;background:var(--card2);color:var(--text-2);font:600 12px/1 inherit;padding:8px 12px;border-radius:9px">恢复</button></div>
+            <div class="srow"><span class="ic gray"><svg><use href="#ic-clock"/></svg></span><div class="grow"><div>昨天 21:10</div><div class="hint" style="margin-top:2px">136 条</div></div><button style="border:0;background:var(--card2);color:var(--text-2);font:600 12px/1 inherit;padding:8px 12px;border-radius:9px">恢复</button></div>
+            <div class="srow"><span class="ic gray"><svg><use href="#ic-clock"/></svg></span><div class="grow"><div>12月1日 20:02</div><div class="hint" style="margin-top:2px">131 条</div></div><button style="border:0;background:var(--card2);color:var(--text-2);font:600 12px/1 inherit;padding:8px 12px;border-radius:9px">恢复</button></div>
+            <div class="srow"><span class="ic gray"><svg><use href="#ic-clock"/></svg></span><div class="grow"><div>11月30日 19:44</div><div class="hint" style="margin-top:2px">128 条</div></div><button style="border:0;background:var(--card2);color:var(--text-2);font:600 12px/1 inherit;padding:8px 12px;border-radius:9px">恢复</button></div>
+            <div class="srow"><span class="ic gray"><svg><use href="#ic-clock"/></svg></span><div class="grow"><div>11月29日 22:15</div><div class="hint" style="margin-top:2px">120 条</div></div><button style="border:0;background:var(--card2);color:var(--text-2);font:600 12px/1 inherit;padding:8px 12px;border-radius:9px">恢复</button></div>
+          </div>
+
+          <div class="alertline" style="margin-top:14px;background:#FBF3E5;border-color:#EFDFB9;color:#7A5A1A">
+            <svg><use href="#ic-warn"/></svg>
+            <span>恢复前会自动备份当前数据，选错还能退回。</span>
+          </div>
+        </div>
+      </section>
+
+      </div>
+    </div>
+    <p class="hint" style="text-align:center">点右侧标注卡片可以跳到对应屏幕</p>
+  </div>
+
+  <!-- ================= 标注 ================= -->
+  <div class="specs">
+    <article class="spec" data-screen-link="s01">
+      <header><span class="no">S01</span><h3>欢迎 / 设预产期</h3><span class="tags"><span class="tag">首次启动</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>图标、定位文案、预产期选择器、主按钮「开始整理」、次按钮「先随便看看」、隐私说明</dd>
+        <dt>状态</dt><dd>未选日期时主按钮仍可点，点了默认按今天 + 280 天；日期早于今天 300 天或晚于今天 320 天时提示「确认一下预产期」</dd>
+        <dt>交互</dt><dd>点日期弹系统 DatePicker（轮盘）。「先随便看看」直接进入，预产期留空，日期列显示孕周</dd>
+        <dt>注意</dt><dd>这一屏必须讲清「数据只在本机」，否则用户会以为有云备份，卸载后才发现丢了</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s02">
+      <header><span class="no">S02</span><h3>妈妈清单 · 正常态</h3><span class="tags"><span class="tag">主界面</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>大标题、搜索、筛选、孕期卡（周数 + 倒计时 + 进度条 + 已买数）、分类 chip、日期分组、条目行（勾选 / 标题 / 分类 / 日期 / 数量）</dd>
+        <dt>状态</dt><dd>已买条目整行降饱和、标题加删除线；数量胶囊变绿；分组头吸顶；列表底部留 104px 防 tabbar 遮挡</dd>
+        <dt>交互</dt><dd>点圆圈直接标已买（不弹窗，带 0.2s 回弹）；点行任意位置进编辑；长按出行内菜单；右下角 + 新增</dd>
+        <dt>注意</dt><dd>数量是独立胶囊，不与标题挤在一行；标题最多两行，超出省略，避免长名称把数量挤出去</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s03">
+      <header><span class="no">S03</span><h3>筛选面板</h3><span class="tags"><span class="tag">核心</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>时间（6 个快捷项 + 自定义区间）、分类多选 chip、状态三段、重置、实时结果按钮</dd>
+        <dt>状态</dt><dd>条件叠加时按钮文案变「查看 23 件」；结果为 0 时按钮禁用并显示「没有符合条件的条目」</dd>
+        <dt>交互</dt><dd>面板内改动即时计算，不点按钮也更新数字；下滑关闭等同取消；「重置」只清条件不关面板</dd>
+        <dt>注意</dt><dd>自定义区间与快捷项互斥：选自定义时快捷项自动取消高亮，避免出现两个「已选」</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s04">
+      <header><span class="no">S04</span><h3>筛选无结果</h3><span class="tags"><span class="tag">空态</span><span class="tag warn">易漏</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>已选条件胶囊（可直接删单个条件）、插画、说明、清除按钮</dd>
+        <dt>状态</dt><dd>与「清单本来就空」区分：这里必须显示当前条件，并给出放宽建议</dd>
+        <dt>交互</dt><dd>点条件胶囊上的 × 只移除该条件；「清除筛选」回到全部</dd>
+        <dt>注意</dt><dd>文案里点名具体分类（调养食谱），比「没有结果」有用得多</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s05">
+      <header><span class="no">S05</span><h3>新增 / 编辑条目</h3><span class="tags"><span class="tag">表单</span><span class="tag warn">键盘</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>物资 / 注意事项分段、名称输入、分类 chip、时间行、数量 + 单位、备注</dd>
+        <dt>状态</dt><dd>名称为空时保存禁用；切到「注意事项」后数量与单位整块隐藏；时间默认取当前筛选区间的中点</dd>
+        <dt>交互</dt><dd>时间行弹「孕周轮盘 + 换算日期」，也可切到直接选日期；保存后回到原滚动位置，不跳顶</dd>
+        <dt>注意</dt><dd>键盘弹出时表单要整体上移，数量行不能被遮；名称输入框设 <code class="kbd">textContentType=nil</code></dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s06">
+      <header><span class="no">S06</span><h3>长按菜单</h3><span class="tags"><span class="tag">交互</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>浮起的目标行 + 上下文菜单：编辑 / 标记已买 / 复制一条 / 删除</dd>
+        <dt>状态</dt><dd>已买条目第二项文案变「标记为未买」；菜单贴近行尾，超出屏幕时自动翻转方向</dd>
+        <dt>交互</dt><dd>长按 0.35s 触发轻震动；点菜单外任意处关闭；删除进二次确认</dd>
+        <dt>注意</dt><dd>用 <code class="kbd">UIContextMenuInteraction</code> 原生长按，不要自己写 LongPressGesture，否则与列表滚动冲突</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s07">
+      <header><span class="no">S07</span><h3>删除确认</h3><span class="tags"><span class="tag danger">破坏性</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>居中卡片、图标、标题带条目名、说明、取消（左）/ 删除（右，红）</dd>
+        <dt>状态</dt><dd>批量删除时标题变「删除这 12 条？」，说明里写「不可撤销」</dd>
+        <dt>交互</dt><dd>默认焦点在取消；点遮罩等同取消；删除后列表就地收起，不整页刷新</dd>
+        <dt>注意</dt><dd>红色只用在「删除」这一个按钮上，取消保持白底描边，避免两个按钮同权重</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s08">
+      <header><span class="no">S08</span><h3>批量选择</h3><span class="tags"><span class="tag">多条目</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>顶部取消 / 已选计数 / 全选、行内多选框、底部操作条（标记已买、删除）</dd>
+        <dt>状态</dt><dd>0 选中时底部两个按钮禁用；「全选」只选当前筛选结果，不是全库</dd>
+        <dt>交互</dt><dd>进入方式：清单右上「选择」，或长按菜单里「选择多条」；点行即切换选中</dd>
+        <dt>注意</dt><dd>「已选 12 条」里的数字要随点选实时变；删除后退出批量模式并回到列表</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s09">
+      <header><span class="no">S09</span><h3>宝宝清单 · 正常态</h3><span class="tags"><span class="tag">主界面</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>月龄卡（绿色系，与妈妈页区分）、分类 chip、月龄分组、物资行、注意事项卡</dd>
+        <dt>状态</dt><dd>注意事项无勾选框、不计数；已买进度只统计物资；月龄按生日实时算，未设生日时按预产期</dd>
+        <dt>交互</dt><dd>与妈妈清单一致：点圆圈已买、点行进编辑、长按出菜单、右下 + 新增</dd>
+        <dt>注意</dt><dd>两个 tab 的悬浮按钮同色系但不同色（妈妈橙 / 宝宝绿），避免切 tab 后误以为没切</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s10">
+      <header><span class="no">S10</span><h3>搜索 · 无结果</h3><span class="tags"><span class="tag">空态</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>搜索框（带清除）、取消、无结果说明、最近搜索词</dd>
+        <dt>状态</dt><dd>有结果时直接复用清单行样式，命中词高亮；空输入时显示最近搜索</dd>
+        <dt>交互</dt><dd>点搜索图标后键盘自动弹起；搜范围含标题、备注、分类名</dd>
+        <dt>注意</dt><dd>「尿不湿」搜不到「纸尿裤」是真实痛点，空态里直接给出同义词建议</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s11">
+      <header><span class="no">S11</span><h3>概览统计</h3><span class="tags"><span class="tag">第三个 Tab</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>总进度、两个进度环、逾期提醒、未来 7 天、分类完成度</dd>
+        <dt>状态</dt><dd>分类 0 条已买时数字与进度条变红；无逾期时提醒条整块隐藏，不留空位</dd>
+        <dt>交互</dt><dd>点进度环进对应清单；点「查看 8 件」带着时间条件进筛选结果；右上齿轮进设置</dd>
+        <dt>注意</dt><dd>环用 <code class="kbd">Circle().trim</code> 画，不要用图片；数字必须与清单勾选数同源，避免两处统计口径不一致</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s12">
+      <header><span class="no">S12</span><h3>分类管理</h3><span class="tags"><span class="tag">自定义</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>按清单分组、拖拽手柄、图标、名称、条目数、自定义标记、新增按钮、底部说明</dd>
+        <dt>状态</dt><dd>内置分类可改名换图标但不可删；自定义分类左滑出现删除</dd>
+        <dt>交互</dt><dd>拖拽排序即时保存；点行改名称与图标；删除时弹窗说明「条目会进未分类」</dd>
+        <dt>注意</dt><dd>分类 id 与名称分离，改名不能让已有条目的 categoryID 失效</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s13">
+      <header><span class="no">S13</span><h3>设置</h3><span class="tags"><span class="tag">入口在概览</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>备份提醒条、预产期、宝宝生日、备份恢复、导出、导入、分类管理、清空、版本与免责说明</dd>
+        <dt>状态</dt><dd>超过 14 天未备份显示黄条；宝宝生日未设置时显示「未设置」而不是空白</dd>
+        <dt>交互</dt><dd>改预产期立即重算全部日期，弹一次「所有条目日期已平移」的轻提示</dd>
+        <dt>注意</dt><dd>「清空所有数据」用红字行而非红色大按钮，降低误触；点它仍要输入「清空」二次确认</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s14">
+      <header><span class="no">S14</span><h3>导出</h3><span class="tags"><span class="tag">面板</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>格式二选一（JSON / CSV）、范围三段、导出并分享、取消</dd>
+        <dt>状态</dt><dd>CSV 选中时底部说明变「仅用于查看，不能再导入」；导出中按钮转圈且禁用</dd>
+        <dt>交互</dt><dd>点导出走系统分享面板，可直接存「文件」或发微信；完成后记录备份时间</dd>
+        <dt>注意</dt><dd>面板副标题必须写「导出文件是明文」，这是唯一的隐私提醒位置</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s15">
+      <header><span class="no">S15</span><h3>备份恢复</h3><span class="tags"><span class="tag">兜底</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>说明、备份列表（时间 / 条目数 / 恢复按钮）、黄色提示</dd>
+        <dt>状态</dt><dd>列表为空时显示「还没有自动备份」；超过 7 天的最旧一条标灰</dd>
+        <dt>交互</dt><dd>点恢复先弹确认，确认后自动把当前数据另存一份再覆盖</dd>
+        <dt>注意</dt><dd>恢复过程不能被杀进程打断：先写临时文件、校验条目数、再原子替换</dd>
+      </dl>
+    </article>
+  </div>
+</div>
+
+<p class="foot">单文件设计稿 · 无外部依赖 · 图标为内联 SVG · 15 屏</p>
+
+<script>
+const live = document.getElementById('live');
+function show(id){
+  const target = document.getElementById(id);
+  if(!target) return;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('[data-screen-link]').forEach(el => el.classList.toggle('on', el.dataset.screenLink === id));
+  live.scrollTop = 0;
+  const badge = document.querySelector('.badge');
+  const all = document.querySelectorAll('.screen');
+  const idx = [...all].findIndex(s => s.id === id) + 1;
+  badge.innerHTML = '<i class="dot"></i> ' + String(idx).padStart(2,'0') + ' / ' + all.length;
+}
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { show(go.dataset.go); return; }
+  const link = e.target.closest('[data-screen-link]');
+  if (link) { show(link.dataset.screenLink); return; }
+});
+</script>
+</body>
+</html>

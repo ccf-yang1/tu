@@ -11,6 +11,7 @@
 |---|---|---|---|---|
 | [PrivateVault](apps/PrivateVault/README.md) | 本地加密的私密相册 | `com.privatevault.app` | iOS 16.0 | Actions → **Build PrivateVault** |
 | [GitDesk](apps/GitDesk/README.md) | 管 GitHub 账号、仓库与令牌 | `com.gitdesk.app` | iOS 16.0 | Actions → **Build GitDesk** |
+| [PrepList](apps/PrepList/README.md) | 孕育清单 | `com.preplist.app` | iOS 16.0 | Actions → **Build PrepList** |
 
 ## 目录结构
 

@@ -1,0 +1,79 @@
+name: PrepList
+options:
+  bundleIdPrefix: com.preplist
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "16.0"
+  groupSortPosition: top
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # 自用项目不要开严格并发，否则 actor/闭包到处报错
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+targets:
+  PrepList:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: PrepList
+        excludes:
+          - "Info.plist"
+          - "PrepList-Bridging-Header.h"
+      # 需要编译 C 源码时取消注释
+      # - path: Vendor/mylib/src
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.preplist.app
+        PRODUCT_NAME: PrepList
+        INFOPLIST_FILE: PrepList/Info.plist
+        # SWIFT_OBJC_BRIDGING_HEADER: PrepList/PrepList-Bridging-Header.h
+        # HEADER_SEARCH_PATHS:
+        #   - "$(SRCROOT)/Vendor/mylib/include"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        # 无签名构建（TrollStore 自己签）
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: ""
+        ENABLE_BITCODE: NO
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        ONLY_ACTIVE_ARCH: NO
+    info:
+      path: PrepList/Info.plist
+      properties:
+        CFBundleDisplayName: 孕育清单
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        # 没有 UILaunchScreen 会以兼容模式运行（黑边、小分辨率）
+        UILaunchScreen:
+          UIColorName: ""
+        UIViewControllerBasedStatusBarAppearance: true
+        UIStatusBarStyle: UIStatusBarStyleDarkContent
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIRequiresFullScreen: true
+        # 沙盒内容不出现在「文件」App / Finder
+        UIFileSharingEnabled: false
+        LSSupportsOpeningDocumentsInPlace: false
+        ITSAppUsesNonExemptEncryption: false
+
+schemes:
+  PrepList:
+    build:
+      targets:
+        PrepList: all
+    run:
+      config: Debug
+    archive:
+      config: Release
