@@ -51,7 +51,7 @@ struct FilterState: Equatable {
         case .next30:
             return t ... (t + 30)
         case .phaseA:
-            return (reference > today ? -30 : -30) ... 3
+            return -30 ... 3
         case .phaseB:
             return 0 ... 120
         case .custom:

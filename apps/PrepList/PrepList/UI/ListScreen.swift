@@ -737,6 +737,14 @@ struct ItemRow: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 5) {
+                    if side == .mom {
+                        Text(phaseLabel)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundColor(PV.accent)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(RoundedRectangle(cornerRadius: 3.5).fill(PV.accentSoft))
+                    }
                     Text(app.categoryName(item.categoryID))
                     Text("·")
                     Text(dateText)
@@ -763,12 +771,6 @@ struct ItemRow: View {
                     .padding(.top, 1)
             }
 
-            if selecting {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundColor(isSelected ? PV.tint(side) : PV.line2)
-                    .padding(.top, 1)
-            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -802,6 +804,12 @@ struct ItemRow: View {
                 Label("删除", systemImage: "trash")
             }
         }
+    }
+
+    private var phaseLabel: String {
+        if item.offsetDays < 0 { return "产前" }
+        if item.offsetDays <= 3 { return "待产" }
+        return "产后"
     }
 
     @ViewBuilder

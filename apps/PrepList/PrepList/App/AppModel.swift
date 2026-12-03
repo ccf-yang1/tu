@@ -113,7 +113,7 @@ final class AppModel: ObservableObject {
 
     func setBought(_ ids: Set<String>, bought: Bool) {
         guard !ids.isEmpty else { return }
-        for i in doc.items.indices where ids.contains(doc.items[i].id) {
+        for i in doc.items.indices where ids.contains(doc.items[i].id) && doc.items[i].kind == .supply {
             doc.items[i].isBought = bought
             doc.items[i].boughtAt = bought ? Date() : nil
             doc.items[i].updatedAt = Date()
@@ -235,7 +235,10 @@ final class AppModel: ObservableObject {
     func clearAll() async {
         _ = await Store.shared.backup(doc, force: true)
         await Store.shared.wipeData()
-        doc = Doc(categories: Seed.categories(), items: Seed.items())
+        doc = Doc(dueDate: doc.dueDate,
+                  birthDate: doc.birthDate,
+                  categories: Seed.categories(),
+                  items: Seed.items())
         try? await Store.shared.save(doc)
         toast = "已清空，可从备份恢复"
     }
