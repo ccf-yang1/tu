@@ -460,18 +460,17 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
                 return
             }
             if dragAxis == .undecided {
-                // 水平位移更大就交给翻页，全程不再接管
-                if abs(translation.x) > 10 && abs(translation.x) >= abs(translation.y) * 0.9 {
+                // 水平明显占优才让给翻页；其余都按「下滑退出」处理，起步更快
+                if abs(translation.x) > 10 && abs(translation.x) > abs(translation.y) * 1.2 {
                     dragAxis = .horizontal
-                } else if translation.y > 18 && translation.y > abs(translation.x) * 1.2 {
+                } else if translation.y > 10 {
                     dragAxis = .vertical
                 }
             }
             guard dragAxis == .vertical else { return }
-            // 只跟手向下拉；向上拉不动，避免和系统手势混淆
+            // 完全跟手，不做阻尼：拉多少走多少，松手即判定
             let pulled = max(0, translation.y)
-            let damped = pulled < 180 ? pulled : 180 + (pulled - 180) * 0.4
-            applyDrag(damped)
+            applyDrag(pulled)
 
         case .ended, .cancelled, .failed:
             guard dragAxis == .vertical else {
@@ -480,7 +479,8 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
             }
             let velocity = gesture.velocity(in: superview).y
             dragAxis = .undecided
-            if dragOffset > 120 || velocity > 900 {
+            // 阈值压到 60pt / 400pt·s⁻¹：轻轻一甩就退出，不用拖到屏幕中段
+            if dragOffset > 60 || velocity > 400 {
                 finishDismiss()
             } else {
                 resetDrag(animated: true)
@@ -493,17 +493,17 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
 
     private func applyDrag(_ offset: CGFloat) {
         dragOffset = offset
-        let scale = max(0.9, 1 - offset / 2600)
+        let scale = max(0.94, 1 - offset / 5200)
         transform = CGAffineTransform(translationX: 0, y: offset).scaledBy(x: scale, y: scale)
-        alpha = max(0.4, 1 - offset / 800)
+        alpha = max(0.55, 1 - offset / 1200)
     }
 
     private func resetDrag(animated: Bool) {
         dragOffset = 0
         guard transform != .identity || alpha < 1 else { return }
         if animated {
-            UIView.animate(withDuration: 0.26, delay: 0, usingSpringWithDamping: 0.86,
-                           initialSpringVelocity: 0.4, options: [.allowUserInteraction]) {
+            UIView.animate(withDuration: 0.2, delay: 0, usingSpringWithDamping: 0.9,
+                           initialSpringVelocity: 0.2, options: [.allowUserInteraction]) {
                 self.transform = .identity
                 self.alpha = 1
             }
@@ -514,13 +514,9 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
     }
 
     private func finishDismiss() {
-        let target = bounds.height + 80
-        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn], animations: {
-            self.transform = CGAffineTransform(translationX: 0, y: target)
-            self.alpha = 0
-        }, completion: { _ in
-            self.onDismissRequest?()
-        })
+        // 不再自己补一段「滑出去」的动画：那会和外层的关闭动画叠成两次位移。
+        // 松手即交给系统把整个查看器带走，画面只有一次连续的下落。
+        onDismissRequest?()
     }
 
     // MARK: 页管理

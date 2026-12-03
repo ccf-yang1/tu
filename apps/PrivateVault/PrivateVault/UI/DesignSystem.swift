@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 色板
 
@@ -479,5 +480,70 @@ struct PVNavBar<Trailing: View>: View {
 extension PVNavBar where Trailing == EmptyView {
     init(title: String, backTitle: String = "返回", onBack: @escaping () -> Void) {
         self.init(title: title, backTitle: backTitle, onBack: onBack) { EmptyView() }
+    }
+}
+
+// MARK: - 左滑返回
+
+/// 隐藏系统导航栏后，`interactivePopGestureRecognizer` 会被系统一并禁用，
+/// 二级页的「左滑返回」随之失效。这里把它的 delegate 换成一个
+/// 「栈深 > 1 才放行」的实现：手势恢复，同时不会在根页面误触发（那会让界面卡死）。
+final class PVPopGestureDelegate: NSObject, UIGestureRecognizerDelegate {
+    static let shared = PVPopGestureDelegate()
+    weak var navigation: UINavigationController?
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        (navigation?.viewControllers.count ?? 0) > 1
+    }
+}
+
+/// 挂在页面上即可恢复左滑返回。每进入一个页面重新挂一次，
+/// 是为了抵消 SwiftUI 每次 push 后对导航栏状态的刷新。
+struct SwipeBackEnabler: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Helper { Helper() }
+    func updateUIViewController(_ vc: Helper, context: Context) { vc.apply() }
+
+    final class Helper: UIViewController {
+        override func loadView() {
+            let v = UIView()
+            v.backgroundColor = .clear
+            v.isUserInteractionEnabled = false
+            view = v
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let nav = self.findNavigation() else { return }
+                guard let gesture = nav.interactivePopGestureRecognizer else { return }
+                PVPopGestureDelegate.shared.navigation = nav
+                gesture.delegate = PVPopGestureDelegate.shared
+                gesture.isEnabled = nav.viewControllers.count > 1
+            }
+        }
+
+        private func findNavigation() -> UINavigationController? {
+            if let nav = navigationController { return nav }
+            var current: UIViewController? = self
+            while let vc = current {
+                if let nav = vc as? UINavigationController { return nav }
+                current = vc.parent
+            }
+            return nil
+        }
+    }
+}
+
+extension View {
+    func pvSwipeBack() -> some View {
+        overlay(alignment: .topLeading) {
+            SwipeBackEnabler()
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+        }
     }
 }

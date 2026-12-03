@@ -54,6 +54,7 @@ struct MainView: View {
                 if importing { importingOverlay }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .pvSwipeBack()
             .navigationDestination(for: Route.self) { route in
                 destination(route)
             }
@@ -301,11 +302,11 @@ struct MainView: View {
     // MARK: 路由目标
 
     /// 二级页统一隐藏系统导航栏：返回按钮只保留 PVNavBar 里那一个。
-    /// 之前在设置等页面会同时出现系统返回和自绘返回两层。
+    /// 同时挂上 pvSwipeBack()，隐藏导航栏后系统会禁用左滑返回，需要手动恢复。
     private func destination(_ route: Route) -> some View {
         routeContent(route)
-            .navigationBarBackButtonHidden(true)
             .toolbar(.hidden, for: .navigationBar)
+            .pvSwipeBack()
     }
 
     @ViewBuilder
