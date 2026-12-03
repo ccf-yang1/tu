@@ -33,7 +33,7 @@ struct MainView: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showPicker = false
     @State private var importing = false
-    @State private var finishedBatch: ImportBatch?
+    @State private var finishedReport: ImportReport?
     @State private var viewerStart: PhotoRecord?
 
     var body: some View {
@@ -64,9 +64,9 @@ struct MainView: View {
                 handlePicked(results)
             }
         }
-        .fullScreenCover(item: $finishedBatch) { batch in
-            ImportResultView(batch: batch) {
-                finishedBatch = nil
+        .fullScreenCover(item: $finishedReport) { report in
+            ImportResultView(report: report) {
+                finishedReport = nil
             }
         }
         .fullScreenCover(item: $viewerStart) { photo in
@@ -248,16 +248,20 @@ struct MainView: View {
         guard !results.isEmpty else { return }
         importing = true
         Task {
-            let sources = await PhotoImporter.collect(results)
-            if sources.isEmpty {
+            let outcome = await PhotoImporter.collect(results)
+            guard !outcome.sources.isEmpty else {
                 importing = false
-                app.errorMessage = "未能读取所选照片，请重试"
+                app.errorMessage = """
+                这 \(max(outcome.failed, results.count)) 张照片没能读取。
+                如果原图还在 iCloud 里没下载完，请先在「照片」中打开一次，或连上 Wi-Fi 等下载完成后再导入。
+                """
                 return
             }
-            let batch = await app.importPhotos(sources)
+            let report = await app.importPhotos(outcome.sources)
             importing = false
-            if let batch {
-                finishedBatch = batch
+            if let report {
+                finishedReport = ImportReport(batch: report.batch,
+                                              failed: report.failed + outcome.failed)
             }
         }
     }
@@ -296,8 +300,16 @@ struct MainView: View {
 
     // MARK: 路由目标
 
-    @ViewBuilder
+    /// 二级页统一隐藏系统导航栏：返回按钮只保留 PVNavBar 里那一个。
+    /// 之前在设置等页面会同时出现系统返回和自绘返回两层。
     private func destination(_ route: Route) -> some View {
+        routeContent(route)
+            .navigationBarBackButtonHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private func routeContent(_ route: Route) -> some View {
         switch route {
         case .categories:
             CategoriesView(path: $path)

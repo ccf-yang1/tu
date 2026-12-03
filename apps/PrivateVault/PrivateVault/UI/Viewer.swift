@@ -35,6 +35,7 @@ struct ViewerScreen: View {
                 photos: photos,
                 selection: $selection,
                 onSingleTap: { toggleChrome() },
+                onDismissRequest: { dismiss() },
                 loader: { id in await app.fullImage(for: id) }
             )
             .ignoresSafeArea()
@@ -42,6 +43,10 @@ struct ViewerScreen: View {
             VStack(spacing: 0) {
                 topBar
                 Spacer(minLength: 0)
+                if photos.count > 1 {
+                    filmstrip
+                        .padding(.bottom, 8)
+                }
                 bottomBar
             }
             .opacity(showChrome ? 1 : 0)
@@ -53,12 +58,7 @@ struct ViewerScreen: View {
             if let current { PhotoInfoSheet(photo: current) }
         }
         .confirmationDialog("删除这张照片？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
-                Task {
-                    await app.delete([selection])
-                    dismiss()
-                }
-            }
+            Button("删除", role: .destructive) { deleteCurrent() }
             Button("取消", role: .cancel) {}
         } message: {
             Text("会移入加密回收站，保留 7 天。系统相册里的原图不受影响。")
@@ -75,6 +75,23 @@ struct ViewerScreen: View {
                 }
             }
             Button("取消", role: .cancel) {}
+        }
+    }
+
+    /// 删除后不要退出查看器：直接落到下一张，连续清理才顺手。
+    private func deleteCurrent() {
+        guard let cur = current else { return }
+        let ids = photos.map(\.id)
+        let at = ids.firstIndex(of: cur.id) ?? 0
+        let remaining = photos.filter { $0.id != cur.id }
+
+        Task {
+            await app.delete([cur.id])
+            if remaining.isEmpty {
+                dismiss()
+            } else {
+                selection = remaining[min(at, remaining.count - 1)].id
+            }
         }
     }
 
@@ -133,6 +150,44 @@ struct ViewerScreen: View {
         )
     }
 
+    // MARK: 缩略图条（多图快速跳转）
+
+    private var filmstrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 3) {
+                    ForEach(photos) { p in
+                        FilmCell(photo: p, selected: p.id == selection)
+                            .frame(width: 42, height: 42)
+                            .onTapGesture {
+                                guard p.id != selection else { return }
+                                selection = p.id
+                            }
+                            .id(p.id)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+            }
+            .frame(height: 56)
+            .background(
+                LinearGradient(colors: [.clear, Color.black.opacity(0.55)],
+                               startPoint: .top, endPoint: .bottom)
+            )
+            .onAppear {
+                let id = selection
+                DispatchQueue.main.async {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
+            .onChange(of: selection) { id in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
+        }
+    }
+
     // MARK: 底栏
 
     private var bottomBar: some View {
@@ -187,20 +242,53 @@ struct ViewerScreen: View {
     }
 }
 
+// MARK: - 缩略图单元
+
+private struct FilmCell: View {
+    let photo: PhotoRecord
+    let selected: Bool
+    @EnvironmentObject private var app: AppModel
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(Color.white.opacity(0.08))
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(selected ? PV.gold : Color.clear, lineWidth: 2)
+        )
+        .opacity(selected ? 1 : 0.62)
+        .contentShape(Rectangle())
+        .task(id: photo.id) {
+            if image == nil {
+                image = await app.thumbnail(for: photo.id)
+            }
+        }
+    }
+}
+
 // MARK: - 分页容器
 
 /// 用 UIKit 做分页，是因为 SwiftUI 的 TabView 没法协调「放大后平移」和「左右翻页」
 /// 这两套单指手势：放大时拖动会误触发翻页。这里让外层管翻页、内层管缩放，明确分权：
 /// 放大时外层 isScrollEnabled = false，缩回 1 倍再把翻页交还。
+/// 另外在外层的手势上挂了「下滑退出」：1 倍状态下垂直拖动跟手，过阈值即关闭。
 struct PhotoPager: UIViewRepresentable {
     let photos: [PhotoRecord]
     @Binding var selection: String
     let onSingleTap: () -> Void
+    let onDismissRequest: () -> Void
     let loader: @MainActor (String) async -> UIImage?
 
     func makeUIView(context: Context) -> PagerScrollView {
         let view = PagerScrollView()
-        view.setup(photos: photos, startID: selection, loader: loader, onSingleTap: onSingleTap)
+        view.setup(photos: photos, startID: selection, loader: loader,
+                   onSingleTap: onSingleTap, onDismissRequest: onDismissRequest)
         view.onPageChanged = makePageHandler()
         return view
     }
@@ -208,6 +296,7 @@ struct PhotoPager: UIViewRepresentable {
     func updateUIView(_ view: PagerScrollView, context: Context) {
         view.loader = loader
         view.onSingleTap = onSingleTap
+        view.onDismissRequest = onDismissRequest
         view.onPageChanged = makePageHandler()
         view.update(photos: photos, selection: selection)
     }
@@ -231,8 +320,14 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
     private var didSetup = false
     private var lastWidth: CGFloat = 0
 
+    // 下滑退出
+    private enum DragAxis { case undecided, horizontal, vertical }
+    private var dragAxis: DragAxis = .undecided
+    private var dragOffset: CGFloat = 0
+
     var onPageChanged: ((Int) -> Void)?
     var onSingleTap: (() -> Void)?
+    var onDismissRequest: (() -> Void)?
     var loader: (@MainActor (String) async -> UIImage?)?
 
     override init(frame: CGRect) {
@@ -248,6 +343,7 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
         canCancelContentTouches = true
         decelerationRate = .fast
         delegate = self
+        panGestureRecognizer.addTarget(self, action: #selector(handleVerticalDrag(_:)))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -255,31 +351,41 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
     func setup(photos: [PhotoRecord],
                startID: String,
                loader: @escaping @MainActor (String) async -> UIImage?,
-               onSingleTap: @escaping () -> Void) {
+               onSingleTap: @escaping () -> Void,
+               onDismissRequest: @escaping () -> Void) {
         self.photos = photos
         self.loader = loader
         self.onSingleTap = onSingleTap
+        self.onDismissRequest = onDismissRequest
         currentIndex = photos.firstIndex { $0.id == startID } ?? 0
         didSetup = false
         setNeedsLayout()
     }
 
     func update(photos: [PhotoRecord], selection: String) {
-        if photos.map(\.id) != self.photos.map(\.id) {
+        let changed = photos.map(\.id) != self.photos.map(\.id)
+        if changed {
             self.photos = photos
+            // 删除一张后索引会整体前移，旧页面上的图不再对应同一个 id，必须整批重建
+            for (_, page) in pages { page.removeFromSuperview() }
+            pages.removeAll()
             if currentIndex >= photos.count { currentIndex = max(0, photos.count - 1) }
-            let stale = pages.keys.filter { $0 >= photos.count }
-            for index in stale {
-                pages.removeValue(forKey: index)?.removeFromSuperview()
-            }
             setNeedsLayout()
         }
-        guard let target = photos.firstIndex(where: { $0.id == selection }),
-              target != currentIndex else { return }
-        currentIndex = target
-        isScrollEnabled = true
-        if bounds.width > 0 {
-            setContentOffset(CGPoint(x: CGFloat(target) * bounds.width, y: 0), animated: false)
+
+        guard !photos.isEmpty else { return }
+
+        if let target = photos.firstIndex(where: { $0.id == selection }) {
+            if target != currentIndex {
+                currentIndex = target
+                isScrollEnabled = true
+                resetDrag(animated: false)
+                if bounds.width > 0 {
+                    setContentOffset(CGPoint(x: CGFloat(target) * bounds.width, y: 0), animated: false)
+                }
+            } else if changed, bounds.width > 0 {
+                setContentOffset(CGPoint(x: CGFloat(currentIndex) * bounds.width, y: 0), animated: false)
+            }
         }
         loadAroundCurrent()
     }
@@ -320,8 +426,101 @@ final class PagerScrollView: UIScrollView, UIScrollViewDelegate {
         pages[currentIndex]?.resetZoom()
         currentIndex = index
         isScrollEnabled = true
+        resetDrag(animated: false)
         onPageChanged?(index)
         loadAroundCurrent()
+    }
+
+    // MARK: 下滑退出
+
+    /// 复查当前页是否处于放大状态（放大时拖动用于平移图片，不触发退出）
+    private var currentPageZoomed: Bool {
+        guard let page = pages[currentIndex] else { return false }
+        return page.zoomScale > 1.001
+    }
+
+    /// 双指缩放期间不要接管单指拖动，否则缩放手感会被下拉退出抢走
+    private var isPinching: Bool {
+        guard let pinch = pages[currentIndex]?.pinchGestureRecognizer else { return false }
+        return pinch.state == .began || pinch.state == .changed
+    }
+
+    @objc private func handleVerticalDrag(_ gesture: UIPanGestureRecognizer) {
+        guard !photos.isEmpty, !currentPageZoomed, !isPinching else { return }
+        let translation = gesture.translation(in: superview)
+
+        switch gesture.state {
+        case .began:
+            dragAxis = .undecided
+
+        case .changed:
+            guard gesture.numberOfTouches <= 1 else {
+                if dragOffset > 0 { resetDrag(animated: true) }
+                dragAxis = .horizontal
+                return
+            }
+            if dragAxis == .undecided {
+                // 水平位移更大就交给翻页，全程不再接管
+                if abs(translation.x) > 10 && abs(translation.x) >= abs(translation.y) * 0.9 {
+                    dragAxis = .horizontal
+                } else if translation.y > 18 && translation.y > abs(translation.x) * 1.2 {
+                    dragAxis = .vertical
+                }
+            }
+            guard dragAxis == .vertical else { return }
+            // 只跟手向下拉；向上拉不动，避免和系统手势混淆
+            let pulled = max(0, translation.y)
+            let damped = pulled < 180 ? pulled : 180 + (pulled - 180) * 0.4
+            applyDrag(damped)
+
+        case .ended, .cancelled, .failed:
+            guard dragAxis == .vertical else {
+                dragAxis = .undecided
+                return
+            }
+            let velocity = gesture.velocity(in: superview).y
+            dragAxis = .undecided
+            if dragOffset > 120 || velocity > 900 {
+                finishDismiss()
+            } else {
+                resetDrag(animated: true)
+            }
+
+        default:
+            break
+        }
+    }
+
+    private func applyDrag(_ offset: CGFloat) {
+        dragOffset = offset
+        let scale = max(0.9, 1 - offset / 2600)
+        transform = CGAffineTransform(translationX: 0, y: offset).scaledBy(x: scale, y: scale)
+        alpha = max(0.4, 1 - offset / 800)
+    }
+
+    private func resetDrag(animated: Bool) {
+        dragOffset = 0
+        guard transform != .identity || alpha < 1 else { return }
+        if animated {
+            UIView.animate(withDuration: 0.26, delay: 0, usingSpringWithDamping: 0.86,
+                           initialSpringVelocity: 0.4, options: [.allowUserInteraction]) {
+                self.transform = .identity
+                self.alpha = 1
+            }
+        } else {
+            transform = .identity
+            alpha = 1
+        }
+    }
+
+    private func finishDismiss() {
+        let target = bounds.height + 80
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn], animations: {
+            self.transform = CGAffineTransform(translationX: 0, y: target)
+            self.alpha = 0
+        }, completion: { _ in
+            self.onDismissRequest?()
+        })
     }
 
     // MARK: 页管理

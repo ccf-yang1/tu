@@ -248,8 +248,10 @@ actor VaultStore {
 
     // MARK: - 导入
 
+    /// 单张失败不会拖垮整批：能读几张就入库几张，失败数一起返回给界面提示。
+    /// 只有「全军覆没」时才抛错，让用户看到明确原因。
     func importPhotos(_ sources: [ImportSource],
-                      progress: @Sendable (ImportProgress) -> Void) throws -> ImportBatch {
+                      progress: @Sendable (ImportProgress) -> Void) throws -> (batch: ImportBatch, failed: Int) {
         guard let dek, let idx = index else { throw VaultError.locked }
         guard !sources.isEmpty else { throw VaultError.notFound }
 
@@ -263,6 +265,7 @@ actor VaultStore {
         let batchID = UUID().uuidString
         var writtenPaths: [String] = []
         var records: [PhotoRecord] = []
+        var failed = 0
 
         do {
             for (i, s) in sources.enumerated() {
@@ -270,28 +273,38 @@ actor VaultStore {
                 let mediaURL = mediaDir.appendingPathComponent("\(id).pvlt")
                 let thumbURL = thumbDir.appendingPathComponent("\(id).pvlt")
 
-                let thumb = try Thumbnailer.make(from: s.url)
+                do {
+                    let thumb = try Thumbnailer.make(from: s.url)
 
-                try ContainerFile.seal(fileAt: s.url, to: mediaURL, dek: dek)
-                writtenPaths.append(mediaURL.path)
+                    try ContainerFile.seal(fileAt: s.url, to: mediaURL, dek: dek)
+                    try ContainerFile.seal(data: thumb.jpeg, to: thumbURL, dek: dek)
+                    writtenPaths.append(mediaURL.path)
+                    writtenPaths.append(thumbURL.path)
 
-                try ContainerFile.seal(data: thumb.jpeg, to: thumbURL, dek: dek)
-                writtenPaths.append(thumbURL.path)
+                    let attrs = try? fm.attributesOfItem(atPath: s.url.path)
+                    let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
 
-                let attrs = try? fm.attributesOfItem(atPath: s.url.path)
-                let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
-
-                records.append(PhotoRecord(
-                    id: id, byteSize: size,
-                    pixelWidth: thumb.pixelWidth, pixelHeight: thumb.pixelHeight,
-                    importedAt: Date(), batchID: batchID, categoryID: nil,
-                    deletedAt: nil, originalName: s.name
-                ))
+                    records.append(PhotoRecord(
+                        id: id, byteSize: size,
+                        pixelWidth: thumb.pixelWidth, pixelHeight: thumb.pixelHeight,
+                        importedAt: Date(), batchID: batchID, categoryID: nil,
+                        deletedAt: nil, originalName: s.name
+                    ))
+                } catch {
+                    // 这一张坏了就跳过，别让其余照片白导一遍
+                    failed += 1
+                    try? fm.removeItem(at: mediaURL)
+                    try? fm.removeItem(at: thumbURL)
+                }
 
                 // 系统给我们的明文副本，用完立刻抹掉，不留窗口
                 try? fm.removeItem(at: s.url)
 
                 progress(ImportProgress(done: i + 1, total: sources.count, currentName: s.name))
+            }
+
+            guard !records.isEmpty else {
+                throw VaultError.ioFailed("所选的 \(sources.count) 张照片都无法识别，可能尚未从 iCloud 下载完成")
             }
 
             let batch = ImportBatch(id: batchID, createdAt: Date(), count: records.count,
@@ -301,9 +314,9 @@ actor VaultStore {
             newIndex.batches.append(batch)
             newIndex.updatedAt = Date()
             try commit(newIndex)
-            return batch
+            return (batch, failed)
         } catch {
-            // 整批回滚：宁可一张都不入库，也不要留下半批
+            // 索引写入失败才整批回滚：宁可一张都不入库，也不要留下半批
             for p in writtenPaths { try? fm.removeItem(atPath: p) }
             throw error
         }

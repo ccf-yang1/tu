@@ -10,6 +10,8 @@ struct CleanupRoot: View {
     var onOpenBatch: (String) -> Void
     var embedded: Bool = false
 
+    @State private var showConfirmAll = false
+
     private var batches: [ImportBatch] { app.index?.pendingBatches ?? [] }
     private var totalCount: Int { app.pendingCleanupCount }
 
@@ -18,9 +20,13 @@ struct CleanupRoot: View {
             PV.bg.ignoresSafeArea()
             VStack(spacing: 0) {
                 if embedded {
-                    PVHeader(title: "待清理", subtitle: "导入后原图仍需你手动删除")
+                    PVHeader(title: "待清理", subtitle: "导入后原图仍需你手动删除") {
+                        if !batches.isEmpty { confirmAllAction }
+                    }
                 } else {
-                    PVNavBar(title: "待清理", backTitle: "相册", onBack: { dismiss() })
+                    PVNavBar(title: "待清理", backTitle: "相册", onBack: { dismiss() }) {
+                        if !batches.isEmpty { confirmAllAction }
+                    }
                 }
 
                 if batches.isEmpty {
@@ -46,6 +52,11 @@ struct CleanupRoot: View {
                                     .foregroundColor(PV.fg3)
                                     .lineSpacing(2)
                                     .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            // 多批时不必一个个点进去：确认全部已删除，一次清空列表
+                            PVButton(title: "全部标记为已删除", icon: "checkmark.circle", style: .soft) {
+                                showConfirmAll = true
                             }
 
                             ForEach(batches) { batch in
@@ -88,6 +99,27 @@ struct CleanupRoot: View {
                 }
             }
         }
+        .confirmationDialog("全部标记为已删除？", isPresented: $showConfirmAll, titleVisibility: .visible) {
+            Button("全部确认（\(batches.count) 个批次 · \(totalCount) 张）", role: .destructive) {
+                Task { await app.confirmAllCleanup() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("请确认系统相册里对应的原图都已经删掉。这里只清空待清理列表，不会删除 App 里的照片。")
+        }
+    }
+
+    private var confirmAllAction: some View {
+        Button { showConfirmAll = true } label: {
+            Text("全部确认")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(PV.gold)
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .background(PV.goldSoft)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func previewIDs(_ batch: ImportBatch) -> [String] {
@@ -194,8 +226,10 @@ struct CleanupBatchView: View {
 // MARK: - 导入完成
 
 struct ImportResultView: View {
-    let batch: ImportBatch
+    let report: ImportReport
     let onClose: () -> Void
+
+    private var batch: ImportBatch { report.batch }
 
     var body: some View {
         ZStack {
@@ -204,10 +238,15 @@ struct ImportResultView: View {
                 Spacer(minLength: 30)
 
                 ZStack {
-                    Circle().fill(PV.greenSoft).frame(width: 74, height: 74)
-                    Circle().stroke(PV.green.opacity(0.32), lineWidth: 1).frame(width: 74, height: 74)
-                    Image(systemName: "checkmark").font(.system(size: 32, weight: .semibold))
-                        .foregroundColor(PV.green)
+                    Circle()
+                        .fill(report.failed > 0 ? PV.goldSoft : PV.greenSoft)
+                        .frame(width: 74, height: 74)
+                    Circle()
+                        .stroke((report.failed > 0 ? PV.gold : PV.green).opacity(0.32), lineWidth: 1)
+                        .frame(width: 74, height: 74)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 32, weight: .semibold))
+                        .foregroundColor(report.failed > 0 ? PV.gold : PV.green)
                 }
                 .padding(.bottom, 16)
 
@@ -219,7 +258,13 @@ struct ImportResultView: View {
                 Text("已加密 · 未上传 · 原图未改动")
                     .font(.system(size: 12.5))
                     .foregroundColor(PV.fg2)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, report.failed > 0 ? 12 : 24)
+
+                if report.failed > 0 {
+                    PVCallout(kind: .warn,
+                              text: "另有 \(report.failed) 张没能导入。多数是原图还在 iCloud 里没下载完：先在「照片」中打开它们，再重新导入即可。")
+                        .padding(.bottom, 12)
+                }
 
                 PVCallout(kind: .warn,
                           text: "相册里还有 \(batch.count) 张原图未删除。在删除之前，这些照片仍然会同步到 iCloud。")

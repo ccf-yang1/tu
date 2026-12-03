@@ -1,6 +1,13 @@
 import SwiftUI
 import Combine
 
+/// 一次导入的最终结果：入库的批次 + 失败的张数（含读取失败与解码失败）
+struct ImportReport: Identifiable {
+    let id = UUID()
+    let batch: ImportBatch
+    let failed: Int
+}
+
 /// 界面状态的唯一来源。所有耗时操作都 await 到 VaultStore（actor）里执行，
 /// 主线程只负责渲染与动画。
 @MainActor
@@ -175,16 +182,16 @@ final class AppModel: ObservableObject {
 
     // MARK: - 导入
 
-    func importPhotos(_ sources: [ImportSource]) async -> ImportBatch? {
+    func importPhotos(_ sources: [ImportSource]) async -> ImportReport? {
         guard !sources.isEmpty else { return nil }
         importProgress = ImportProgress(done: 0, total: sources.count, currentName: "")
         do {
-            let batch = try await VaultStore.shared.importPhotos(sources) { [weak self] p in
+            let result = try await VaultStore.shared.importPhotos(sources) { [weak self] p in
                 Task { @MainActor in self?.importProgress = p }
             }
             importProgress = nil
             await refresh()
-            return batch
+            return ImportReport(batch: result.batch, failed: result.failed)
         } catch {
             importProgress = nil
             errorMessage = describe(error)
@@ -232,6 +239,15 @@ final class AppModel: ObservableObject {
         do {
             try await VaultStore.shared.confirmCleanup(batchID: batchID)
             await refresh()
+        } catch { errorMessage = describe(error) }
+    }
+
+    /// 一键把全部待清理批次标记为已删除。零权限下无法验证，只记录用户确认。
+    func confirmAllCleanup() async {
+        do {
+            try await VaultStore.shared.confirmAllCleanup()
+            await refresh()
+            toast = "已全部标记，待清理已清空"
         } catch { errorMessage = describe(error) }
     }
 
