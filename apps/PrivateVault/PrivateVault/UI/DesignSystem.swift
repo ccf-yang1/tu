@@ -518,11 +518,26 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
 
         func apply() {
             DispatchQueue.main.async { [weak self] in
-                guard let self, let nav = self.findNavigation() else { return }
-                guard let gesture = nav.interactivePopGestureRecognizer else { return }
-                PVPopGestureDelegate.shared.navigation = nav
+                self?.install()
+                // 转场结束后系统可能又按自己的规则把手势关掉，补一次
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    self?.install()
+                }
+            }
+        }
+
+        private func install() {
+            guard let nav = findNavigation() else { return }
+            guard let gesture = nav.interactivePopGestureRecognizer else { return }
+            // 转场进行中不要动它，否则会在动画中途插进一次 pop
+            guard nav.transitionCoordinator == nil else { return }
+            PVPopGestureDelegate.shared.navigation = nav
+            if gesture.delegate !== PVPopGestureDelegate.shared {
                 gesture.delegate = PVPopGestureDelegate.shared
-                gesture.isEnabled = nav.viewControllers.count > 1
+            }
+            let shouldEnable = nav.viewControllers.count > 1
+            if gesture.isEnabled != shouldEnable {
+                gesture.isEnabled = shouldEnable
             }
         }
 
