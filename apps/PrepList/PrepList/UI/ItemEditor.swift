@@ -18,6 +18,7 @@ struct ItemEditor: View {
     @State private var categoryID: String
     @State private var date: Date
     @State private var quantity: Double
+    @State private var qtyText: String
     @State private var unit: String
     @State private var isBought: Bool
     @State private var showDelete = false
@@ -46,6 +47,7 @@ struct ItemEditor: View {
         _date = State(initialValue: item.map { reference.adding(days: $0.offsetDays) }
                       ?? reference.adding(days: defaultOffset))
         _quantity = State(initialValue: item?.quantity ?? 1)
+        _qtyText = State(initialValue: ItemEditor.formatQty(item?.quantity ?? 1))
         _unit = State(initialValue: item?.unit ?? "个")
         _isBought = State(initialValue: item?.isBought ?? false)
     }
@@ -147,17 +149,15 @@ struct ItemEditor: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(PV.text3)
                             PVCard(padding: 12) {
-                                HStack(spacing: 12) {
-                                    stepButton("minus") {
-                                        quantity = max(1, quantity - 1)
-                                    }
-                                    Text(displayQuantity)
+                                HStack(spacing: 10) {
+                                    stepButton("minus") { bump(-1) }
+                                    TextField("1", text: $qtyText)
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(.center)
                                         .font(.system(size: 20, weight: .semibold))
                                         .foregroundColor(PV.text)
-                                        .frame(minWidth: 54)
-                                    stepButton("plus") {
-                                        quantity = min(999, quantity + 1)
-                                    }
+                                        .frame(width: 62)
+                                    stepButton("plus") { bump(1) }
 
                                     Spacer()
 
@@ -249,9 +249,16 @@ struct ItemEditor: View {
         }
     }
 
-    private var displayQuantity: String {
-        let r = quantity.rounded()
-        return abs(quantity - r) < 0.01 ? "\(Int(r))" : String(format: "%.1f", quantity)
+    static func formatQty(_ value: Double) -> String {
+        let r = value.rounded()
+        return abs(value - r) < 0.01 ? "\(Int(r))" : String(format: "%.1f", value)
+    }
+
+    private func bump(_ delta: Double) {
+        let current = Double(qtyText) ?? quantity
+        let next = min(9999, max(1, current + delta))
+        quantity = next
+        qtyText = Self.formatQty(next)
     }
 
     private func stepButton(_ icon: String, action: @escaping () -> Void) -> some View {
@@ -277,7 +284,8 @@ struct ItemEditor: View {
         result.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         result.categoryID = categoryID
         result.offsetDays = offset
-        result.quantity = kind == .supply ? quantity : 0
+        let parsed = Double(qtyText) ?? quantity
+        result.quantity = kind == .supply ? max(0, min(9999, parsed)) : 0
         result.unit = kind == .supply ? unit : ""
         if result.isBought != isBought {
             result.isBought = isBought
