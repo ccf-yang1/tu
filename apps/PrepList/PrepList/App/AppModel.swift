@@ -37,7 +37,7 @@ final class AppModel: ObservableObject {
     func categories(_ side: Side) -> [Category] { doc.categories(of: side) }
 
     func categoryName(_ id: String) -> String {
-        doc.category(id: id)?.name ?? "未分类"
+        doc.category(id)?.name ?? "未分类"
     }
 
     // MARK: 启动
@@ -59,7 +59,8 @@ final class AppModel: ObservableObject {
         ready = true
 
         // 每天最多自动存一份，保留 7 份
-        if await Store.shared.backup(doc) != nil {
+        let made = await Store.shared.backup(doc)
+        if made != nil {
             doc.lastBackupAt = Date()
             try? await Store.shared.save(doc)
         }
