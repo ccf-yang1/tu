@@ -96,10 +96,15 @@ final class LocalAssetSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
-        let response = URLResponse(url: url,
-                                   mimeType: Self.mimeType(for: file.pathExtension),
-                                   expectedContentLength: data.count,
-                                   textEncodingName: "utf-8")
+        let mime = Self.mimeType(for: file.pathExtension)
+        let response = HTTPURLResponse(url: url,
+                                       statusCode: 200,
+                                       httpVersion: "HTTP/1.1",
+                                       headerFields: [
+                                        "Content-Type": mime,
+                                        "Content-Length": String(data.count),
+                                        "Cache-Control": "no-store",
+                                       ])!
         urlSchemeTask.didReceive(response)
         urlSchemeTask.didReceive(data)
         urlSchemeTask.didFinish()
