@@ -127,7 +127,7 @@ struct Feature: Identifiable, Hashable {
         .init(id: "attention", title: "Attention 3D",
               subtitle: "把 Q/K/V、分组共享、打分矩阵与加权求和摊开成立体结构，看清 GQA 到底省在哪里。",
               symbol: "square.stack.3d.up", group: .structure,
-              tags: ["GQA", "MHA/MQA"], status: .planned, tint: 0xc678dd),
+              tags: ["GQA", "MHA/MQA"], status: .ready, tint: 0xc678dd),
 
         .init(id: "transformer", title: "请求生命周期 3D",
               subtitle: "上层楼 Prefill、下层楼 Decode 循环，两份完整目标层各自展开：Attention + MoE + TP/EP/DP 并行，含投机解码。",
