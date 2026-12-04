@@ -130,12 +130,12 @@ struct Feature: Identifiable, Hashable {
               tags: ["GQA", "MHA/MQA"], status: .ready, tint: 0xc678dd),
 
         .init(id: "transformer", title: "请求生命周期 3D",
-              subtitle: "上层楼 Prefill、下层楼 Decode 循环，两份完整目标层各自展开：Attention + MoE + TP/EP/DP 并行，含投机解码。",
+              subtitle: "上层 Prefill 一次并行吃完整段 prompt，下层 Decode 逐 token 循环，右侧 KV 缓存随上下文长高，含 MoE 路由与投机解码。",
               symbol: "building.2", group: .structure,
               tags: ["投机", "MoE", "TP/EP/DP"], status: .ready, tint: 0x4ea1ff),
 
         .init(id: "structure", title: "模型结构 3D",
-              subtitle: "48 层混合注意力主干以层塔呈现，256 专家 top-8 MoE，右侧把 8 卡部署展开成 3D，可改并行度实时重建。",
+              subtitle: "48 层主干以层塔呈现，只有 9 层做全注意力；256 专家按 top-8 点亮；右下是 8 卡部署拓扑。",
               symbol: "cube.transparent", group: .structure,
               tags: ["MiMo-V2.5", "MoE"], status: .ready, tint: 0xf0a44a),
     ]

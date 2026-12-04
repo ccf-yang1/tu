@@ -20,7 +20,10 @@ struct CollectiveView: View {
             Group {
                 if landscape {
                     ZStack(alignment: .bottom) {
-                        scene
+                        VStack(spacing: 0) {
+                            scene
+                            Color.clear.frame(height: 84)
+                        }
                         landscapeBar
                             .padding(.horizontal, 12)
                             .padding(.bottom, 8)

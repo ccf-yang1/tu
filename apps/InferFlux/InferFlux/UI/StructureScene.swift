@@ -135,7 +135,7 @@ struct StructureSceneView: UIViewRepresentable {
                 let geo = SCNBox(width: 2.5, height: 0.105, length: 2.5, chamferRadius: 0.04)
                 let mat = SCNMaterial()
                 mat.lightingModel = .lambert
-                mat.diffuse.contents = Self.color(isFull ? 0x4ea1ff : 0x27405c)
+                mat.diffuse.contents = Self.color(isFull ? 0x4ea1ff : 0x2f4a6b)
                 mat.emission.contents = UIColor.black
                 geo.materials = [mat]
 
@@ -177,7 +177,7 @@ struct StructureSceneView: UIViewRepresentable {
                     let geo = SCNBox(width: cell, height: cell, length: cell, chamferRadius: 0.04)
                     let mat = SCNMaterial()
                     mat.lightingModel = .lambert
-                    mat.diffuse.contents = Self.color(0x2f7a44)
+                    mat.diffuse.contents = Self.color(0x3a8a52)
                     mat.emission.contents = UIColor.black
                     geo.materials = [mat]
                     let n = SCNNode(geometry: geo)
@@ -282,7 +282,7 @@ struct StructureSceneView: UIViewRepresentable {
             let moeOn = focus.contains("EXPERTS") || focus.contains("MOE")
             for (i, cell) in expertCells.enumerated() {
                 let picked = moeOn && (i % 7 == 0 || i % 11 == 0)
-                cell.opacity = moeOn ? (picked ? 1 : 0.42) : 0.12
+                cell.opacity = moeOn ? (picked ? 1 : 0.5) : 0.34
                 setEmission(cell, picked ? 0.8 : 0)
             }
             if let grid = nodes["EXPERTS"] {

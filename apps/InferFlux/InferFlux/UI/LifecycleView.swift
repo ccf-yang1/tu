@@ -16,7 +16,10 @@ struct LifecycleView: View {
             Group {
                 if landscape {
                     ZStack(alignment: .bottom) {
-                        scene
+                        VStack(spacing: 0) {
+                            scene
+                            Color.clear.frame(height: 84)
+                        }
                         landscapeBar
                             .padding(.horizontal, 12)
                             .padding(.bottom, 8)
@@ -108,8 +111,9 @@ struct LifecycleView: View {
                  name: current?.name ?? "",
                  detail: current?.detail ?? "") {
             HStack(spacing: 14) {
-                SceneChip(title: "点 3D 可拖动 / 双指缩放") {}
-                    .allowsHitTesting(false)
+                Text("拖动旋转 · 双指缩放 · 双击复位")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DS.text3)
 
                 Spacer(minLength: 0)
 
