@@ -1,0 +1,17 @@
+name: Build InferFlux
+
+# 手动触发：Actions → Build InferFlux → Run workflow
+# 构建逻辑全在 _build-ios-app.yml，本文件只负责指定构建哪个目录。
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-InferFlux
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/_build-ios-app.yml
+    with:
+      app: InferFlux
