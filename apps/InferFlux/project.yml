@@ -27,6 +27,9 @@ targets:
         excludes:
           - "Info.plist"
           - "InferFlux-Bridging-Header.h"
+          - "Web"
+      - path: InferFlux/Web
+        type: folder
       # 需要编译 C 源码时取消注释
       # - path: Vendor/mylib/src
     settings:

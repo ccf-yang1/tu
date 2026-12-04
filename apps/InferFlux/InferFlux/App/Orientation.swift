@@ -1,9 +1,9 @@
 import UIKit
 
-/// 只锁竖屏。3D 页面需要横屏时，改 `Orientation.lock(to:)` 并请求几何更新。
+/// 原网页自带响应式布局，跟随系统方向即可，不再强制转屏。
 enum Orientation {
     /// 当前允许的方向。AppDelegate 从这里读。
-    static var mask: UIInterfaceOrientationMask = .portrait
+    static var mask: UIInterfaceOrientationMask = .allButUpsideDown
 
     static func lock(to mask: UIInterfaceOrientationMask) {
         Orientation.mask = mask
