@@ -7,6 +7,12 @@ struct V3 {
     var y: Double
     var z: Double
 
+    init(_ x: Double, _ y: Double, _ z: Double) {
+        self.x = x
+        self.y = y
+        self.z = z
+    }
+
     static func + (_ a: V3, _ b: V3) -> V3 { V3(a.x + b.x, a.y + b.y, a.z + b.z) }
     static func - (_ a: V3, _ b: V3) -> V3 { V3(a.x - b.x, a.y - b.y, a.z - b.z) }
     static func * (_ a: V3, _ s: Double) -> V3 { V3(a.x * s, a.y * s, a.z * s) }
@@ -94,8 +100,6 @@ struct Canvas3D: View {
                                     distance: fittedDistance(in: size) / Double(zoom * pinch),
                                     fov: fieldOfView,
                                     size: size)
-                context.textDrawingMode = .path
-
                 // 先画连线，再画面片，最后画始终朝向相机的文字。
                 for line in lines {
                     let a = camera.project(line.from)
