@@ -86,10 +86,7 @@ struct AttentionSceneView: UIViewRepresentable {
     @ObservedObject var model: AttentionModel
 
     func makeUIView(context: Context) -> SCNView {
-        let view = SCNView()
-        view.backgroundColor = UIColor(red: 0.078, green: 0.106, blue: 0.149, alpha: 1)
-        view.antialiasingMode = .multisampling4X
-        view.isPlaying = true
+        let view = FluxSCNView()
         view.scene = context.coordinator.scene
         view.pointOfView = context.coordinator.camera.node
         context.coordinator.camera.attach(to: view,

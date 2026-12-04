@@ -13,7 +13,11 @@ enum Orientation {
             ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
         else { return }
 
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask))
+        // errorHandler 必须给：请求失败时（系统开了竖屏锁定、转场未结束等）
+        // 不传 handler 会直接抛异常把 App 干掉。
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
+            print("[Orientation] 转向 \(mask.rawValue) 失败：\(error.localizedDescription)")
+        }
         scene.keyWindow?.rootViewController?
             .setNeedsUpdateOfSupportedInterfaceOrientations()
     }

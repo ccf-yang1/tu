@@ -21,6 +21,8 @@ struct AttentionView: View {
                 } else {
                     VStack(spacing: 0) {
                         scene
+                            .layoutPriority(1)
+                            .frame(minHeight: 240)
                         bottomPanel
                     }
                 }
@@ -41,6 +43,7 @@ struct AttentionView: View {
 
     private var scene: some View {
         AttentionSceneView(model: model)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) { stepBadge.padding(12) }
             .overlay(alignment: .topTrailing) {
                 Button {
@@ -55,6 +58,11 @@ struct AttentionView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(12)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if Probe.hud {
+                    SceneHUDBadge().padding(12)
+                }
             }
     }
 

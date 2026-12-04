@@ -25,6 +25,8 @@ struct CollectiveView: View {
                 } else {
                     VStack(spacing: 0) {
                         scene
+                            .layoutPriority(1)
+                            .frame(minHeight: 240)
                         bottomPanel
                     }
                 }
@@ -47,6 +49,7 @@ struct CollectiveView: View {
 
     private var scene: some View {
         CollectiveSceneView(model: model)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
                 stepBadge
                     .padding(12)
@@ -64,6 +67,11 @@ struct CollectiveView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(12)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if Probe.hud {
+                    SceneHUDBadge().padding(12)
+                }
             }
     }
 

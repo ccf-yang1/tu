@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var path: [String] = []
 
     var body: some View {
         ZStack {
@@ -11,7 +12,7 @@ struct RootView: View {
             case .launching:
                 ProgressView().tint(DS.accent)
             case .ready:
-                NavigationStack {
+                NavigationStack(path: $path) {
                     HomeView()
                         .navigationDestination(for: String.self) { id in
                             destination(id)
@@ -21,7 +22,12 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .task { await model.bootstrap() }
+        .task {
+            await model.bootstrap()
+            if let target = Probe.target {
+                path = [target]
+            }
+        }
     }
 
     @ViewBuilder
