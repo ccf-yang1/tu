@@ -15,17 +15,9 @@ final class FluxSCNView: SCNView {
         CGSize(width: 320, height: 240)
     }
 
-    override init(frame: CGRect, options: [String: Any]? = nil) {
-        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 240), options: options)
-        configure()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        configure()
-    }
-
-    private func configure() {
+    /// 在 makeUIView 里调用一次。不重写 init，避免和 SCNView 的
+    /// `init(frame:options:)` 默认参数打架。
+    func applyDefaults() {
         backgroundColor = UIColor(red: 0.078, green: 0.106, blue: 0.149, alpha: 1)
         antialiasingMode = .multisampling4X
         preferredFramesPerSecond = 60
@@ -34,7 +26,6 @@ final class FluxSCNView: SCNView {
         allowsCameraControl = false
         contentMode = .scaleToFill
         isUserInteractionEnabled = true
-        // 不让 SwiftUI 的尺寸协商把它压扁
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .vertical)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

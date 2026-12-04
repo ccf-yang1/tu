@@ -37,10 +37,12 @@ struct CollectiveView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             model.frameCount = frames.count
-            // 转场动画期间请求旋转会被系统忽略，稍等一拍
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                Orientation.lock(to: .landscape)
-            }
+        }
+        .task {
+            // 等 push 转场结束再请求转向：转场进行中请求几何更新会被系统拒绝。
+            try? await Task.sleep(nanoseconds: 420_000_000)
+            guard !Task.isCancelled else { return }
+            Orientation.lock(to: .landscape)
         }
         .onDisappear {
             Orientation.lock(to: .portrait)

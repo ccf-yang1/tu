@@ -19,7 +19,8 @@ struct CollectiveSceneView: UIViewRepresentable {
     @ObservedObject var model: CollectiveModel
 
     func makeUIView(context: Context) -> SCNView {
-        let view = FluxSCNView()
+        let view = FluxSCNView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), options: nil)
+        view.applyDefaults()
         view.scene = context.coordinator.scene
         view.pointOfView = context.coordinator.cameraNode
         context.coordinator.attachGestures(to: view)

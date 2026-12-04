@@ -86,7 +86,8 @@ struct AttentionSceneView: UIViewRepresentable {
     @ObservedObject var model: AttentionModel
 
     func makeUIView(context: Context) -> SCNView {
-        let view = FluxSCNView()
+        let view = FluxSCNView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), options: nil)
+        view.applyDefaults()
         view.scene = context.coordinator.scene
         view.pointOfView = context.coordinator.camera.node
         context.coordinator.camera.attach(to: view,
