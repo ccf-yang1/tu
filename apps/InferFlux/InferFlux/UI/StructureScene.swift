@@ -74,8 +74,8 @@ struct StructureSceneView: UIViewRepresentable {
             camera.target = SCNVector3(0.6, 0.2, 0)
             camera.halfWidth = 7.4
             camera.halfHeight = 5.0
-            camera.yaw = 0.26
-            camera.pitch = 0.30
+            camera.yaw = 0.16
+            camera.pitch = 0.24
             camera.refit(CGSize(width: 570, height: 402))
             scene.rootNode.addChildNode(camera.node)
 

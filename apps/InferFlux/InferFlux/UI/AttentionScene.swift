@@ -6,8 +6,8 @@ import simd
 
 final class OrbitCamera: NSObject {
     let node = SCNNode()
-    var yaw: Double = 0.22
-    var pitch: Double = 0.34
+    var yaw: Double = 0.10
+    var pitch: Double = 0.26
     var distance: Double = 30
     var fitDistance: Double = 30
 
@@ -65,8 +65,8 @@ final class OrbitCamera: NSObject {
     }
 
     func reset() {
-        yaw = 0.22
-        pitch = 0.34
+        yaw = 0.10
+        pitch = 0.26
         distance = fitDistance
         update()
     }
@@ -250,7 +250,7 @@ struct AttentionSceneView: UIViewRepresentable {
 
         private func addMatrix(_ name: String, x: Double, y: Double = 0,
                                rows: Int, cols: Int, color: UInt32, label: String) {
-            let cell: Double = 0.30
+            let cell: Double = 0.40
             let gap: Double = 0.06
             let group = SCNNode()
             group.name = name
@@ -360,7 +360,7 @@ struct AttentionSceneView: UIViewRepresentable {
             let b = geo.boundingBox
             node.pivot = SCNMatrix4MakeTranslation((b.min.x + b.max.x) / 2,
                                                    (b.min.y + b.max.y) / 2, 0)
-            node.scale = SCNVector3(0.30, 0.30, 0.30)
+            node.scale = SCNVector3(0.40, 0.40, 0.40)
             node.position = pos
             node.constraints = [SCNBillboardConstraint()]
             node.name = "label_\(key)"

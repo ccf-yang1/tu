@@ -73,13 +73,13 @@ struct CollectiveSceneView: UIViewRepresentable {
         private var advancing = false
         private var lastResetToken = 0
 
-        private var yaw: Double = 0.26
-        private var pitch: Double = 0.44
+        private var yaw: Double = 0.16
+        private var pitch: Double = 0.34
         private var distance: Double = 14
         private var viewSize = CGSize(width: 570, height: 402)
 
         private let colGap: Double = 2.4
-        private let rowGap: Double = 1.05
+        private let rowGap: Double = 1.45
         private let cellSize: Double = 0.82
 
         private static let gpuColors: [UInt32] = [
@@ -485,8 +485,8 @@ struct CollectiveSceneView: UIViewRepresentable {
         }
 
         func resetCamera() {
-            yaw = 0.26
-            pitch = 0.44
+            yaw = 0.16
+            pitch = 0.34
             distance = fitDistance(for: viewSize)
             updateCamera()
         }

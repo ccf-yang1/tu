@@ -78,8 +78,8 @@ struct LifecycleSceneView: UIViewRepresentable {
             camera.target = SCNVector3(-0.6, 1.0, 0)
             camera.halfWidth = 9.2
             camera.halfHeight = 6.0
-            camera.yaw = 0.20
-            camera.pitch = 0.30
+            camera.yaw = 0.10
+            camera.pitch = 0.24
             camera.refit(CGSize(width: 570, height: 402))
             scene.rootNode.addChildNode(camera.node)
 

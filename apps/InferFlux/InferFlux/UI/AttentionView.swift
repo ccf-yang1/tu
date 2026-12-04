@@ -15,9 +15,11 @@ struct AttentionView: View {
             let landscape = geo.size.width > geo.size.height
             Group {
                 if landscape {
-                    HStack(spacing: 0) {
+                    ZStack(alignment: .bottom) {
                         scene
-                        sidePanel(width: min(340, geo.size.width * 0.38))
+                        landscapeBar
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 8)
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -99,6 +101,44 @@ struct AttentionView: View {
     }
 
     // MARK: 竖屏底部
+
+    // MARK: 横屏底条
+
+    private var landscapeBar: some View {
+        SceneBar(index: "\(min(model.step + 1, steps.count)) / \(steps.count)",
+                 name: current?.name ?? "",
+                 detail: current?.detail ?? "") {
+            HStack(spacing: 14) {
+                HStack(spacing: 6) {
+                    ForEach(AttentionMode.allCases) { m in
+                        SceneChip(title: m.title, active: model.mode == m) {
+                            model.mode = m
+                            model.step = 0
+                            model.playing = false
+                        }
+                    }
+                    Divider().frame(height: 16)
+                    ForEach([1, 2, 4], id: \.self) { n in
+                        SceneChip(title: "TP\(n)", active: model.tp == n) { model.tp = n }
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                SceneNavControls(
+                    playing: model.playing,
+                    canPrev: model.step > 0,
+                    canNext: model.step < steps.count - 1,
+                    onPrev: { if model.step > 0 { model.step -= 1 } },
+                    onPlay: {
+                        if !model.playing && model.step >= steps.count - 1 { model.step = 0 }
+                        model.playing.toggle()
+                    },
+                    onNext: { if model.step < steps.count - 1 { model.step += 1 } }
+                )
+            }
+        }
+    }
 
     private var bottomPanel: some View {
         VStack(spacing: 12) {

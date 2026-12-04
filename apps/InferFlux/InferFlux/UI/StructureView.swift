@@ -15,9 +15,11 @@ struct StructureView: View {
             let landscape = geo.size.width > geo.size.height
             Group {
                 if landscape {
-                    HStack(spacing: 0) {
+                    ZStack(alignment: .bottom) {
                         scene
-                        sidePanel(width: min(336, geo.size.width * 0.38))
+                        landscapeBar
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 8)
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -93,6 +95,33 @@ struct StructureView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(DS.line, lineWidth: 1)
         )
+    }
+
+    // MARK: 横屏底条
+
+    private var landscapeBar: some View {
+        SceneBar(index: "\(min(model.step + 1, steps.count)) / \(steps.count)",
+                 name: current?.name ?? "",
+                 detail: current?.detail ?? "") {
+            HStack(spacing: 14) {
+                SceneChip(title: "点 3D 可拖动 / 双指缩放") {}
+                    .allowsHitTesting(false)
+
+                Spacer(minLength: 0)
+
+                SceneNavControls(
+                    playing: model.playing,
+                    canPrev: model.step > 0,
+                    canNext: model.step < steps.count - 1,
+                    onPrev: { if model.step > 0 { model.step -= 1 } },
+                    onPlay: {
+                        if !model.playing && model.step >= steps.count - 1 { model.step = 0 }
+                        model.playing.toggle()
+                    },
+                    onNext: { if model.step < steps.count - 1 { model.step += 1 } }
+                )
+            }
+        }
     }
 
     private var bottomPanel: some View {
