@@ -13,6 +13,10 @@ struct V3 {
         self.z = z
     }
 
+    init(x: Double, y: Double, z: Double) {
+        self.init(x, y, z)
+    }
+
     static func + (_ a: V3, _ b: V3) -> V3 { V3(a.x + b.x, a.y + b.y, a.z + b.z) }
     static func - (_ a: V3, _ b: V3) -> V3 { V3(a.x - b.x, a.y - b.y, a.z - b.z) }
     static func * (_ a: V3, _ s: Double) -> V3 { V3(a.x * s, a.y * s, a.z * s) }
