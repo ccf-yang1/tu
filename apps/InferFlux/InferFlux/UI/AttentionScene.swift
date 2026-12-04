@@ -14,7 +14,7 @@ final class OrbitCamera: NSObject {
     /// 看向的场景中心
     var target = SCNVector3(1.8, -1.9, 0)
     /// 场景包围盒半宽 / 半高，用来算刚好装下的距离
-    var halfWidth: Double = 14.6
+    var halfWidth: Double = 15.6
     var halfHeight: Double = 4.3
 
     private let fitter = CameraFit(fovDegrees: 42, margin: 1.14)

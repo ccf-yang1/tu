@@ -27,6 +27,7 @@ struct StructureView: View {
                 } else {
                     VStack(spacing: 0) {
                         scene
+                            .overlay(alignment: .topLeading) { stepBadge.padding(12) }
                             .layoutPriority(1)
                             .frame(minHeight: 240)
                         bottomPanel
@@ -55,7 +56,6 @@ struct StructureView: View {
     private var scene: some View {
         StructureSceneView(model: model)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .topLeading) { stepBadge.padding(12) }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {
                     FullscreenButton { fullscreen = true }

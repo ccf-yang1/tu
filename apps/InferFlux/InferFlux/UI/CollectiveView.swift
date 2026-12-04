@@ -31,6 +31,7 @@ struct CollectiveView: View {
                 } else {
                     VStack(spacing: 0) {
                         scene
+                            .overlay(alignment: .topLeading) { stepBadge.padding(12) }
                             .layoutPriority(1)
                             .frame(minHeight: 240)
                         bottomPanel
