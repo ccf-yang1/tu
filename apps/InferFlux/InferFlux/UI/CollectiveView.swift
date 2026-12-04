@@ -56,13 +56,13 @@ struct CollectiveView: View {
         }
         .fullScreenCover(isPresented: $fullscreen) {
             FullscreenScene(title: "GPU 集合通信") {
-                CollectiveSceneView(model: model)
+                CollectiveCanvasView(model: model)
             }
         }
     }
 
     private var scene: some View {
-        CollectiveSceneView(model: model)
+        CollectiveCanvasView(model: model)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
                 stepBadge

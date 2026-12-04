@@ -48,13 +48,13 @@ struct StructureView: View {
         }
         .fullScreenCover(isPresented: $fullscreen) {
             FullscreenScene(title: "模型结构") {
-                StructureSceneView(model: model)
+                StructureCanvasView(model: model)
             }
         }
     }
 
     private var scene: some View {
-        StructureSceneView(model: model)
+        StructureCanvasView(model: model)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {

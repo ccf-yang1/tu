@@ -49,13 +49,13 @@ struct AttentionView: View {
         }
         .fullScreenCover(isPresented: $fullscreen) {
             FullscreenScene(title: "Attention") {
-                AttentionSceneView(model: model)
+                AttentionCanvasView(model: model)
             }
         }
     }
 
     private var scene: some View {
-        AttentionSceneView(model: model)
+        AttentionCanvasView(model: model)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {

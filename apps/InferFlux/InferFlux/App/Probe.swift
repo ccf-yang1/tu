@@ -6,24 +6,16 @@ import SwiftUI
 enum Probe {
     /// -probe collective / attention
     static var target: String? {
-        #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-probe"), i + 1 < args.count {
             return args[i + 1]
         }
         return nil
-        #else
-        return nil
-        #endif
     }
 
     /// SIMCTL_CHILD_FLUX_HUD=1 时，3D 页角上显示实际尺寸与节点数。
     static var hud: Bool {
-        #if DEBUG
-        return ProcessInfo.processInfo.environment["FLUX_HUD"] == "1"
-        #else
-        return false
-        #endif
+        ProcessInfo.processInfo.environment["FLUX_HUD"] == "1"
     }
 }
 
