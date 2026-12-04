@@ -96,54 +96,56 @@ struct Canvas3D: View {
 
     var body: some View {
         GeometryReader { geo in
-            Canvas { context, size in
-                guard !cubes.isEmpty, size.width > 2, size.height > 2 else { return }
-                let camera = Camera(target: sceneCenter,
-                                    yaw: effectiveYaw,
-                                    pitch: effectivePitch,
-                                    distance: fittedDistance(in: size) / Double(zoom * pinch),
-                                    fov: fieldOfView,
-                                    size: size)
-                // 先画连线，再画面片，最后画始终朝向相机的文字。
-                for line in lines {
-                    let a = camera.project(line.from)
-                    let b = camera.project(line.to)
-                    guard a.z > camera.near, b.z > camera.near else { continue }
-                    var p = Path()
-                    p.move(to: CGPoint(x: a.x, y: a.y))
-                    p.addLine(to: CGPoint(x: b.x, y: b.y))
-                    context.stroke(p, with: .color(uiColor(line.color).opacity(line.opacity)),
-                                   lineWidth: line.width)
+            let size = geo.size
+            let camera = Camera(target: sceneCenter,
+                                yaw: effectiveYaw,
+                                pitch: effectivePitch,
+                                distance: fittedDistance(in: size) / Double(zoom * pinch),
+                                fov: fieldOfView,
+                                size: size)
+            ZStack {
+                Canvas { context, _ in
+                    guard !cubes.isEmpty, size.width > 2, size.height > 2 else { return }
+                    // 先画连线，再画面片。
+                    for line in lines {
+                        let a = camera.project(line.from)
+                        let b = camera.project(line.to)
+                        guard a.z > camera.near, b.z > camera.near else { continue }
+                        var p = Path()
+                        p.move(to: CGPoint(x: a.x, y: a.y))
+                        p.addLine(to: CGPoint(x: b.x, y: b.y))
+                        context.stroke(p, with: .color(uiColor(line.color).opacity(line.opacity)),
+                                       lineWidth: line.width)
+                    }
+
+                    var faces: [RenderFace] = []
+                    for cube in cubes {
+                        faces.append(contentsOf: camera.faces(for: cube))
+                    }
+                    faces.sort { $0.depth < $1.depth }
+
+                    for face in faces {
+                        var path = Path()
+                        path.move(to: face.points[0])
+                        for point in face.points.dropFirst() { path.addLine(to: point) }
+                        path.closeSubpath()
+                        context.fill(path, with: .color(face.color.opacity(cubeOpacity(face.cubeID))))
+                        context.stroke(path, with: .color(Color.white.opacity(0.10 * cubeOpacity(face.cubeID))),
+                                       lineWidth: 0.5)
+                    }
                 }
 
-                var faces: [RenderFace] = []
-                for cube in cubes {
-                    faces.append(contentsOf: camera.faces(for: cube))
-                }
-                faces.sort { $0.depth < $1.depth }
-
-                for face in faces {
-                    var path = Path()
-                    path.move(to: face.points[0])
-                    for point in face.points.dropFirst() { path.addLine(to: point) }
-                    path.closeSubpath()
-                    context.fill(path, with: .color(face.color.opacity(cubeOpacity(face.cubeID))))
-                    context.stroke(path, with: .color(Color.white.opacity(0.10 * cubeOpacity(face.cubeID))),
-                                   lineWidth: 0.5)
-                }
-
-                for label in labels {
+                // 文字用 SwiftUI 原生 Text 覆盖绘制，兼容 iOS 16 且始终清晰。
+                ForEach(labels) { label in
                     let p = camera.project(label.position)
-                    guard p.z > camera.near else { continue }
-                    let point = CGPoint(x: p.x, y: p.y)
-                    guard point.x > -100, point.x < size.width + 100,
-                          point.y > -30, point.y < size.height + 30 else { continue }
-                    let text = Text(label.text)
-                        .font(.system(size: label.size, weight: .medium, design: .rounded))
-                        .foregroundStyle(uiColor(label.color))
-                    context.opacity = label.opacity
-                    context.draw(context.resolve(text), at: point, anchor: .center)
-                    context.opacity = 1
+                    if p.z > camera.near {
+                        Text(label.text)
+                            .font(.system(size: label.size, weight: .medium, design: .rounded))
+                            .foregroundStyle(uiColor(label.color))
+                            .opacity(label.opacity)
+                            .position(x: p.x, y: p.y)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             .contentShape(Rectangle())
