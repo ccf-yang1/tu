@@ -17,7 +17,6 @@ final class OrbitCamera: NSObject {
     var halfWidth: Double = 14.6
     var halfHeight: Double = 4.3
 
-    private var viewSize = CGSize(width: 570, height: 402)
     private let fitter = CameraFit(fovDegrees: 42, margin: 1.14)
 
     init(fov: Double) {
@@ -58,7 +57,6 @@ final class OrbitCamera: NSObject {
     /// 视口换了（旋转 / 首次布局）就重新取景，别让内容缩成中间一条。
     func refit(_ size: CGSize) {
         guard size.width > 1, size.height > 1 else { return }
-        viewSize = size
         fitDistance = fitter.distance(halfWidth: halfWidth,
                                       halfHeight: halfHeight / max(0.4, cos(pitch)),
                                       size: size)

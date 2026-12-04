@@ -41,6 +41,10 @@ struct RootView: View {
             CollectiveView()
         case "attention":
             AttentionView()
+        case "transformer":
+            LifecycleView()
+        case "structure":
+            StructureView()
         default:
             if let f = Feature.all.first(where: { $0.id == id }) {
                 ComingSoonView(feature: f)

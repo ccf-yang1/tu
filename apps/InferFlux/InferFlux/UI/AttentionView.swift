@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AttentionView: View {
+    @State private var fullscreen = false
     @StateObject private var model = AttentionModel()
 
     private var steps: [AttentionStep] { model.steps }
@@ -40,6 +41,11 @@ struct AttentionView: View {
         .onDisappear {
             Orientation.lock(to: .portrait)
         }
+        .fullScreenCover(isPresented: $fullscreen) {
+            FullscreenScene(title: "Attention") {
+                AttentionSceneView(model: model)
+            }
+        }
     }
 
     private var scene: some View {
@@ -47,17 +53,20 @@ struct AttentionView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) { stepBadge.padding(12) }
             .overlay(alignment: .topTrailing) {
-                Button {
-                    model.resetToken += 1
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(DS.text2)
-                        .padding(8)
-                        .background(Circle().fill(DS.panel.opacity(0.75)))
+                HStack(spacing: 8) {
+                    FullscreenButton { fullscreen = true }
+                    Button {
+                        model.resetToken += 1
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(DS.text2)
+                            .padding(8)
+                            .background(Circle().fill(DS.panel.opacity(0.75)))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 .padding(12)
             }
             .overlay(alignment: .bottomLeading) {

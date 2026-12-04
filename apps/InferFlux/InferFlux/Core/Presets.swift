@@ -132,11 +132,11 @@ struct Feature: Identifiable, Hashable {
         .init(id: "transformer", title: "请求生命周期 3D",
               subtitle: "上层楼 Prefill、下层楼 Decode 循环，两份完整目标层各自展开：Attention + MoE + TP/EP/DP 并行，含投机解码。",
               symbol: "building.2", group: .structure,
-              tags: ["投机", "MoE", "TP/EP/DP"], status: .planned, tint: 0x4ea1ff),
+              tags: ["投机", "MoE", "TP/EP/DP"], status: .ready, tint: 0x4ea1ff),
 
         .init(id: "structure", title: "模型结构 3D",
               subtitle: "48 层混合注意力主干以层塔呈现，256 专家 top-8 MoE，右侧把 8 卡部署展开成 3D，可改并行度实时重建。",
               symbol: "cube.transparent", group: .structure,
-              tags: ["MiMo-V2.5", "MoE"], status: .planned, tint: 0xf0a44a),
+              tags: ["MiMo-V2.5", "MoE"], status: .ready, tint: 0xf0a44a),
     ]
 }
