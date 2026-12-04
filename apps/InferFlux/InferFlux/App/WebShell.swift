@@ -101,7 +101,8 @@ final class LocalAssetSchemeHandler: NSObject, WKURLSchemeHandler {
                                    expectedContentLength: data.count,
                                    textEncodingName: "utf-8")
         urlSchemeTask.didReceive(response)
-        urlSchemeTask.didFinish(data)
+        urlSchemeTask.didReceive(data)
+        urlSchemeTask.didFinish()
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
