@@ -142,7 +142,7 @@ struct Canvas3D: View {
                         .font(.system(size: label.size, weight: .medium, design: .rounded))
                         .foregroundStyle(uiColor(label.color))
                     context.opacity = label.opacity
-                    context.draw(text, at: point, anchor: .center)
+                    context.draw(context.resolve(text), at: point, anchor: .center)
                     context.opacity = 1
                 }
             }
