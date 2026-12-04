@@ -160,7 +160,6 @@ struct StructureSceneView: UIViewRepresentable {
             nodes["OUT"] = out
 
             addLabel("lbl_stem", "48 层主干", at: SCNVector3(baseX, bottom + 0.2 + Double(StructureData.layers) * step + 0.6, 0))
-            addLabel("lbl_full", "亮蓝 = 全注意力 9 层", at: SCNVector3(baseX, bottom - 1.55, 0))
         }
 
         // MARK: MoE
