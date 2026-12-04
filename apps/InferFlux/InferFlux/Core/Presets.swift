@@ -122,7 +122,7 @@ struct Feature: Identifiable, Hashable {
         .init(id: "collective", title: "GPU 集合通信 3D",
               subtitle: "AllReduce / AllGather / ReduceScatter / Broadcast / All-to-All 的分步 3D 演示，数据块按来源 GPU 着色。",
               symbol: "circle.grid.cross", group: .structure,
-              tags: ["分布式", "NCCL"], status: .planned, tint: 0x57d977),
+              tags: ["分布式", "NCCL"], status: .ready, tint: 0x57d977),
 
         .init(id: "attention", title: "Attention 3D",
               subtitle: "把 Q/K/V、分组共享、打分矩阵与加权求和摊开成立体结构，看清 GQA 到底省在哪里。",

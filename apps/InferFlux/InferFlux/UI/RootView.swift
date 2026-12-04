@@ -31,6 +31,8 @@ struct RootView: View {
             CalculatorInputView()
         case "calc-output":
             CalculatorOutputView()
+        case "collective":
+            CollectiveView()
         default:
             if let f = Feature.all.first(where: { $0.id == id }) {
                 ComingSoonView(feature: f)
