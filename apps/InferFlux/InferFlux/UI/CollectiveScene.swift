@@ -24,6 +24,9 @@ struct CollectiveSceneView: UIViewRepresentable {
         view.scene = context.coordinator.scene
         view.pointOfView = context.coordinator.cameraNode
         context.coordinator.attachGestures(to: view)
+        view.onLayout = { [weak coordinator = context.coordinator] size in
+            coordinator?.updateViewport(size)
+        }
         context.coordinator.start()
         context.coordinator.rebuild(op: model.op, n: model.n)
         if model.frameCount != context.coordinator.frameCount {
@@ -70,9 +73,10 @@ struct CollectiveSceneView: UIViewRepresentable {
         private var advancing = false
         private var lastResetToken = 0
 
-        private var yaw: Double = 0.36
-        private var pitch: Double = 0.55
-        private var distance: Double = 26
+        private var yaw: Double = 0.26
+        private var pitch: Double = 0.44
+        private var distance: Double = 14
+        private var viewSize = CGSize(width: 570, height: 402)
 
         private let colGap: Double = 2.4
         private let rowGap: Double = 1.05
@@ -197,12 +201,32 @@ struct CollectiveSceneView: UIViewRepresentable {
             }
 
             applyCells(1)
-            distance = fitDistance
+            distance = fitDistance(for: viewSize)
             updateCamera()
         }
 
-        private var fitDistance: Double {
-            max(9, hypot(Double(currentN - 1) * colGap, Double(currentN - 1) * rowGap) * 0.62 + 6.5)
+        /// 整个立方体矩阵的包围盒（含底座和 GPU 标签）
+        private var sceneHalf: (w: Double, h: Double) {
+            let spanX = Double(currentN - 1) * colGap + cellSize
+            let spanY = Double(currentN - 1) * rowGap + cellSize
+            return (spanX / 2 + 0.5, spanY / 2 + 1.35)
+        }
+
+        private func fitDistance(for size: CGSize) -> Double {
+            let half = sceneHalf
+            let fit = CameraFit(fovDegrees: 50, margin: 1.16)
+            // 俯视角会让画面在竖直方向额外占用，按比例补一点
+            return fit.distance(halfWidth: half.w, halfHeight: half.h / max(0.4, cos(pitch)),
+                                size: size)
+        }
+
+        func updateViewport(_ size: CGSize) {
+            guard size.width > 1, size.height > 1 else { return }
+            guard abs(size.width - viewSize.width) > 0.5
+                    || abs(size.height - viewSize.height) > 0.5 else { return }
+            viewSize = size
+            distance = fitDistance(for: size)
+            updateCamera()
         }
 
         private static func colX(_ g: Int, _ n: Int, _ gap: Double) -> Double {
@@ -450,7 +474,8 @@ struct CollectiveSceneView: UIViewRepresentable {
         }
 
         @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
-            distance = min(fitDistance * 2.2, max(fitDistance * 0.45, distance / Double(g.scale)))
+            let fit = fitDistance(for: viewSize)
+            distance = min(fit * 2.2, max(fit * 0.45, distance / Double(g.scale)))
             g.scale = 1
             updateCamera()
         }
@@ -460,9 +485,9 @@ struct CollectiveSceneView: UIViewRepresentable {
         }
 
         func resetCamera() {
-            yaw = 0.36
-            pitch = 0.55
-            distance = fitDistance
+            yaw = 0.26
+            pitch = 0.44
+            distance = fitDistance(for: viewSize)
             updateCamera()
         }
     }

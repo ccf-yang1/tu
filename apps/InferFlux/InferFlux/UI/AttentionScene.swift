@@ -6,10 +6,19 @@ import simd
 
 final class OrbitCamera: NSObject {
     let node = SCNNode()
-    var yaw: Double = 0.34
-    var pitch: Double = 0.42
-    var distance: Double = 34
-    var fitDistance: Double = 34
+    var yaw: Double = 0.22
+    var pitch: Double = 0.34
+    var distance: Double = 30
+    var fitDistance: Double = 30
+
+    /// 看向的场景中心
+    var target = SCNVector3(1.8, -1.9, 0)
+    /// 场景包围盒半宽 / 半高，用来算刚好装下的距离
+    var halfWidth: Double = 14.6
+    var halfHeight: Double = 4.3
+
+    private var viewSize = CGSize(width: 570, height: 402)
+    private let fitter = CameraFit(fovDegrees: 42, margin: 1.14)
 
     init(fov: Double) {
         super.init()
@@ -39,16 +48,27 @@ final class OrbitCamera: NSObject {
 
     func update() {
         let cp = cos(pitch), sp = sin(pitch)
-        node.position = SCNVector3(distance * cp * sin(yaw),
-                                   distance * sp,
-                                   distance * cp * cos(yaw))
-        node.look(at: SCNVector3(1.0, -1.8, 0), up: SCNVector3(0, 1, 0),
+        node.position = SCNVector3(Double(target.x) + distance * cp * sin(yaw),
+                                   Double(target.y) + distance * sp,
+                                   Double(target.z) + distance * cp * cos(yaw))
+        node.look(at: target, up: SCNVector3(0, 1, 0),
                   localFront: SCNVector3(0, 0, -1))
     }
 
+    /// 视口换了（旋转 / 首次布局）就重新取景，别让内容缩成中间一条。
+    func refit(_ size: CGSize) {
+        guard size.width > 1, size.height > 1 else { return }
+        viewSize = size
+        fitDistance = fitter.distance(halfWidth: halfWidth,
+                                      halfHeight: halfHeight / max(0.4, cos(pitch)),
+                                      size: size)
+        distance = fitDistance
+        update()
+    }
+
     func reset() {
-        yaw = 0.34
-        pitch = 0.42
+        yaw = 0.22
+        pitch = 0.34
         distance = fitDistance
         update()
     }
@@ -93,6 +113,9 @@ struct AttentionSceneView: UIViewRepresentable {
         context.coordinator.camera.attach(to: view,
                                           doubleTapTarget: context.coordinator,
                                           doubleTapAction: #selector(Coordinator.handleDoubleTap))
+        view.onLayout = { [weak coordinator = context.coordinator] size in
+            coordinator?.camera.refit(size)
+        }
         context.coordinator.start()
         context.coordinator.rebuild(mode: model.mode, tp: model.tp)
         return view
@@ -181,9 +204,7 @@ struct AttentionSceneView: UIViewRepresentable {
 
             buildPipeline()
 
-            camera.fitDistance = 42
-            camera.distance = 42
-            camera.update()
+            camera.refit(CGSize(width: 570, height: 402))
             apply(step: stepIndex, animated: false)
         }
 
