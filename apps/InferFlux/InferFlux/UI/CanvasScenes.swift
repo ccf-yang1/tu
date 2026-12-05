@@ -181,10 +181,6 @@ struct AttentionCanvasView: View {
             FluxScene.label("lRES2", "残差② / 层输出", xs[1], -3.85, opacity: alpha("RES2")),
             FluxScene.label("lTP", "TP\(model.tp)", -12.0, -5.5, color: 0x86b8ee),
         ]
-        out.append(contentsOf: (0..<hkv).map { i in
-            FluxScene.label("lk\(i)", "K\(i)", xs[5], -0.85, color: 0xf0a44a,
-                            opacity: alpha("K\(i)"), size: 9)
-        })
         return out
     }
 

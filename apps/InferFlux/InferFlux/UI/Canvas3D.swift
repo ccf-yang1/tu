@@ -129,19 +129,29 @@ struct Canvas3D: View {
                         path.move(to: face.points[0])
                         for point in face.points.dropFirst() { path.addLine(to: point) }
                         path.closeSubpath()
-                        context.fill(path, with: .color(face.color.opacity(cubeOpacity(face.cubeID))))
-                        context.stroke(path, with: .color(Color.white.opacity(0.10 * cubeOpacity(face.cubeID))),
-                                       lineWidth: 0.5)
+                        let op = cubeOpacity(face.cubeID)
+                        context.fill(path, with: .color(face.color.opacity(op)))
+                        // 更亮的面边线：暗背景下立体轮廓清楚。
+                        context.stroke(path, with: .color(Color.white.opacity(0.22 * op)),
+                                       lineWidth: 0.7)
                     }
                 }
 
                 // 文字用 SwiftUI 原生 Text 覆盖绘制，兼容 iOS 16 且始终清晰。
+                // 加半透明底色，避免压在方块上时看不清；字号随距离放大。
                 ForEach(labels) { label in
                     let p = camera.project(label.position)
                     if p.z > camera.near {
+                        let scale = Double(size.height) / (2 * tan(fieldOfView * .pi / 360)) / p.z
+                        let fs = min(20, max(label.size, label.size * scale / 26))
                         Text(label.text)
-                            .font(.system(size: label.size, weight: .medium, design: .rounded))
+                            .font(.system(size: fs, weight: .semibold, design: .rounded))
                             .foregroundStyle(uiColor(label.color))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule().fill(Color.black.opacity(0.55))
+                            )
                             .opacity(label.opacity)
                             .position(x: p.x, y: p.y)
                             .allowsHitTesting(false)
@@ -196,14 +206,51 @@ struct Canvas3D: View {
         }.max() ?? 1
     }
 
+    /// 逐顶点投影求“刚好装下所有图元”的最小相机距离。
+    ///
+    /// 旧实现用外接球（sceneRadius / sin(fov/2)），对 Attention 这种
+    /// 横向很长、纵向很扁的场景会把相机拉得很远，画面只剩中间一小条。
+    /// 这里把每个立方体顶点（以及标签锚点）投到相机右/上轴，直接解出
+    /// 满足水平、垂直都不出界的最小距离，长条场景会被放大填满画面。
     private func fittedDistance(in size: CGSize) -> Double {
-        guard autoFrame, size.width > 1, size.height > 1 else { return 30 }
+        guard autoFrame, size.width > 1, size.height > 1, !cubes.isEmpty else { return 30 }
         let aspect = Double(size.width / size.height)
-        let vfov = fieldOfView * .pi / 180
-        let hfov = 2 * atan(tan(vfov / 2) * aspect)
-        let limiting = min(vfov, hfov)
-        // 用外接球取景，旋转到任何角度都不会把内容裁掉。
-        return max(5, sceneRadius / sin(limiting / 2) * 1.06)
+        let tanV = tan(fieldOfView * .pi / 360)
+
+        // 固定用初始视角取景：拖动旋转时距离不跳变。
+        let cp = cos(defaultYaw), sp = sin(defaultYaw)
+        let dirToCamera = V3(x: cp * sin(defaultYaw), y: sp, z: cp * cos(defaultYaw))
+        let forward = dirToCamera * -1
+        let right = forward.cross(V3(x: 0, y: 1, z: 0)).normalized()
+        let up = right.cross(forward).normalized()
+
+        let c = sceneCenter
+        var need: Double = 0
+        func account(_ p: V3) {
+            let ax = abs(p.dot(right))
+            let ay = abs(p.dot(up))
+            let depth = p.dot(forward)
+            need = max(need,
+                       ax / (aspect * tanV) - depth,
+                       ay / tanV - depth)
+        }
+
+        for cube in cubes {
+            let h = cube.size * 0.5
+            for sx in [-1.0, 1.0] {
+                for sy in [-1.0, 1.0] {
+                    for sz in [-1.0, 1.0] {
+                        let v = cube.center + V3(x: h.x * sx, y: h.y * sy, z: h.z * sz)
+                        account(v - c)
+                    }
+                }
+            }
+        }
+        // 标签也要进画面（含一点文字宽度余量）。
+        for label in labels {
+            account(label.position - c)
+        }
+        return max(3.5, need * 1.12)
     }
 
     private func cubeOpacity(_ id: String) -> Double {
@@ -270,7 +317,7 @@ private struct Camera {
             [0, 4, 7, 3], [1, 2, 6, 5],
             [0, 1, 5, 4], [3, 7, 6, 2],
         ]
-        let shades: [Double] = [0.58, 0.88, 0.72, 0.64, 0.48, 1.0]
+        let shades: [Double] = [0.72, 1.0, 0.88, 0.80, 0.62, 1.0]
         let base = Color(red: Double((cube.color >> 16) & 0xff) / 255,
                          green: Double((cube.color >> 8) & 0xff) / 255,
                          blue: Double(cube.color & 0xff) / 255)
