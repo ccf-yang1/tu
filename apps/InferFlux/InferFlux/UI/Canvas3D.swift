@@ -57,12 +57,21 @@ struct Line3D: Identifiable {
     var width: Double = 1
 }
 
-/// 不依赖 SceneKit / Metal 的原生 3D 透视画布。
+/// 视图模式：3D 透视 / 2D 正交平面。
+enum FluxViewMode: String {
+    case planar2D
+    case perspective3D
+}
+
+/// 不依赖 SceneKit / Metal 的原生画布：同时支持 3D 透视与 2D 正交平面。
 ///
-/// 这里直接做顶点投影、面片排序、透视缩放和面片着色。它不是预绘图片，
-/// 所有方块都保留独立的 3D 坐标，拖动和双指缩放会改变真实相机参数。
+/// - 3D（perspective3D）：顶点投影、面片排序、透视缩放。拖动旋转、双指缩放。
+/// - 2D（planar2D）：把同一批图元拉正成一个正对屏幕的平面图，z 深度只决定
+///   绘制层次、不产生近大远小；所有节点等比铺开、标签清晰，一眼看全。拖动画布、
+///   双指缩放、双击复位。
+///
 /// 选择 Canvas 而非 SCNView 的原因：避免部分真机 / Release 环境下 SceneKit
-/// 只清屏不产帧，导致 UI 正常但 3D 区域全黑。
+/// 只清屏不产帧，导致 UI 正常但画面全黑。
 struct Canvas3D: View {
     var cubes: [Cube3D]
     var labels: [Label3D] = []
@@ -71,22 +80,25 @@ struct Canvas3D: View {
     var defaultPitch: Double = 0.30
     var fieldOfView: Double = 42
     var autoFrame: Bool = true
+    var mode: FluxViewMode = .perspective3D
 
     @State private var yaw: Double
     @State private var pitch: Double
     @State private var zoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
     @GestureState private var drag: CGSize = .zero
     @GestureState private var pinch: CGFloat = 1
 
     init(cubes: [Cube3D], labels: [Label3D] = [], lines: [Line3D] = [],
          defaultYaw: Double = 0.18, defaultPitch: Double = 0.30,
-         fieldOfView: Double = 42) {
+         fieldOfView: Double = 42, mode: FluxViewMode = .perspective3D) {
         self.cubes = cubes
         self.labels = labels
         self.lines = lines
         self.defaultYaw = defaultYaw
         self.defaultPitch = defaultPitch
         self.fieldOfView = fieldOfView
+        self.mode = mode
         _yaw = State(initialValue: defaultYaw)
         _pitch = State(initialValue: defaultPitch)
     }
@@ -97,89 +109,208 @@ struct Canvas3D: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let camera = Camera(target: sceneCenter,
-                                yaw: effectiveYaw,
-                                pitch: effectivePitch,
-                                distance: fittedDistance(in: size) / Double(zoom * pinch),
-                                fov: fieldOfView,
-                                size: size)
-            ZStack {
-                Canvas { context, _ in
-                    guard !cubes.isEmpty, size.width > 2, size.height > 2 else { return }
-                    // 先画连线，再画面片。
-                    for line in lines {
-                        let a = camera.project(line.from)
-                        let b = camera.project(line.to)
-                        guard a.z > camera.near, b.z > camera.near else { continue }
-                        var p = Path()
-                        p.move(to: CGPoint(x: a.x, y: a.y))
-                        p.addLine(to: CGPoint(x: b.x, y: b.y))
-                        context.stroke(p, with: .color(uiColor(line.color).opacity(line.opacity)),
-                                       lineWidth: line.width)
-                    }
-
-                    var faces: [RenderFace] = []
-                    for cube in cubes {
-                        faces.append(contentsOf: camera.faces(for: cube))
-                    }
-                    faces.sort { $0.depth < $1.depth }
-
-                    for face in faces {
-                        var path = Path()
-                        path.move(to: face.points[0])
-                        for point in face.points.dropFirst() { path.addLine(to: point) }
-                        path.closeSubpath()
-                        let op = cubeOpacity(face.cubeID)
-                        context.fill(path, with: .color(face.color.opacity(op)))
-                        // 更亮的面边线：暗背景下立体轮廓清楚。
-                        context.stroke(path, with: .color(Color.white.opacity(0.22 * op)),
-                                       lineWidth: 0.7)
-                    }
-                }
-
-                // 文字用 SwiftUI 原生 Text 覆盖绘制，兼容 iOS 16 且始终清晰。
-                // 加半透明底色，避免压在方块上时看不清；字号随距离放大。
-                ForEach(labels) { label in
-                    let p = camera.project(label.position)
-                    if p.z > camera.near {
-                        let scale = Double(size.height) / (2 * tan(fieldOfView * .pi / 360)) / p.z
-                        let fs = min(20, max(label.size, label.size * scale / 26))
-                        Text(label.text)
-                            .font(.system(size: fs, weight: .semibold, design: .rounded))
-                            .foregroundStyle(uiColor(label.color))
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                            .background(
-                                Capsule().fill(Color.black.opacity(0.55))
-                            )
-                            .opacity(label.opacity)
-                            .position(x: p.x, y: p.y)
-                            .allowsHitTesting(false)
-                    }
-                }
+            if mode == .planar2D {
+                planarView(size: size)
+            } else {
+                perspectiveView(size: size)
             }
-            .contentShape(Rectangle())
-            .gesture(
-                SimultaneousGesture(
-                    DragGesture(minimumDistance: 1)
-                        .onEnded { value in
-                            yaw -= Double(value.translation.width) * 0.008
-                            pitch = min(1.25, max(-0.15, pitch + Double(value.translation.height) * 0.006))
-                        },
-                    MagnificationGesture(minimumScaleDelta: 0.01)
-                        .onEnded { value in
-                            zoom = min(3.5, max(0.45, zoom * value))
-                        }
-                )
-            )
-            .onTapGesture(count: 2) {
-                yaw = defaultYaw
-                pitch = defaultPitch
-                zoom = 1
-            }
-            .accessibilityLabel("可拖动旋转、双指缩放的 3D 示意图")
         }
     }
+
+    // MARK: - 3D 透视视图（保持原有行为）
+
+    private func perspectiveView(size: CGSize) -> some View {
+        let camera = Camera(target: sceneCenter,
+                            yaw: effectiveYaw,
+                            pitch: effectivePitch,
+                            distance: fittedDistance(in: size) / Double(zoom * pinch),
+                            fov: fieldOfView,
+                            size: size)
+        return ZStack {
+            Canvas { context, _ in
+                guard !cubes.isEmpty, size.width > 2, size.height > 2 else { return }
+                for line in lines {
+                    let a = camera.project(line.from)
+                    let b = camera.project(line.to)
+                    guard a.z > camera.near, b.z > camera.near else { continue }
+                    var p = Path()
+                    p.move(to: CGPoint(x: a.x, y: a.y))
+                    p.addLine(to: CGPoint(x: b.x, y: b.y))
+                    context.stroke(p, with: .color(uiColor(line.color).opacity(line.opacity)),
+                                   lineWidth: line.width)
+                }
+
+                var faces: [RenderFace] = []
+                for cube in cubes {
+                    faces.append(contentsOf: camera.faces(for: cube))
+                }
+                faces.sort { $0.depth < $1.depth }
+
+                for face in faces {
+                    var path = Path()
+                    path.move(to: face.points[0])
+                    for point in face.points.dropFirst() { path.addLine(to: point) }
+                    path.closeSubpath()
+                    let op = cubeOpacity(face.cubeID)
+                    context.fill(path, with: .color(face.color.opacity(op)))
+                    context.stroke(path, with: .color(Color.white.opacity(0.22 * op)),
+                                   lineWidth: 0.7)
+                }
+            }
+
+            ForEach(labels) { label in
+                let p = camera.project(label.position)
+                if p.z > camera.near {
+                    let scale = Double(size.height) / (2 * tan(fieldOfView * .pi / 360)) / p.z
+                    let fs = min(20, max(label.size, label.size * scale / 26))
+                    Text(label.text)
+                        .font(.system(size: fs, weight: .semibold, design: .rounded))
+                        .foregroundStyle(uiColor(label.color))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.black.opacity(0.55)))
+                        .opacity(label.opacity)
+                        .position(x: p.x, y: p.y)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            SimultaneousGesture(
+                DragGesture(minimumDistance: 1)
+                    .onEnded { value in
+                        yaw -= Double(value.translation.width) * 0.008
+                        pitch = min(1.25, max(-0.15, pitch + Double(value.translation.height) * 0.006))
+                    },
+                MagnificationGesture(minimumScaleDelta: 0.01)
+                    .onEnded { value in
+                        zoom = min(3.5, max(0.45, zoom * value))
+                    }
+            )
+        )
+        .onTapGesture(count: 2) {
+            yaw = defaultYaw
+            pitch = defaultPitch
+            zoom = 1
+        }
+        .accessibilityLabel("可拖动旋转、双指缩放的 3D 示意图")
+    }
+
+    // MARK: - 2D 正交平面视图
+
+    /// 正交投影取景：把场景的 x/y 包围盒等比缩放铺满画布，z 不影响大小。
+    private struct PlanarFrame {
+        let cx: Double
+        let cy: Double
+        let scale: Double
+    }
+
+    private func planarFrame(in size: CGSize) -> PlanarFrame {
+        guard !cubes.isEmpty, size.width > 2, size.height > 2 else {
+            return PlanarFrame(cx: 0, cy: 0, scale: 10)
+        }
+        var minX = Double.infinity, maxX = -Double.infinity
+        var minY = Double.infinity, maxY = -Double.infinity
+        for c in cubes {
+            minX = min(minX, c.center.x - c.size.x / 2)
+            maxX = max(maxX, c.center.x + c.size.x / 2)
+            minY = min(minY, c.center.y - c.size.y / 2)
+            maxY = max(maxY, c.center.y + c.size.y / 2)
+        }
+        // 标签也纳入取景，避免文字被裁掉（给横向留一点余量）。
+        for l in labels {
+            let padX = 0.9 + Double(l.text.count) * 0.16
+            minX = min(minX, l.position.x - padX)
+            maxX = max(maxX, l.position.x + padX)
+            minY = min(minY, l.position.y - 0.45)
+            maxY = max(maxY, l.position.y + 0.45)
+        }
+        let cx = (minX + maxX) / 2
+        let cy = (minY + maxY) / 2
+        let w = max(1, maxX - minX)
+        let h = max(1, maxY - minY)
+        let margin: Double = 26
+        let fit = min((Double(size.width) - 2 * margin) / w,
+                      (Double(size.height) - 2 * margin) / h)
+        return PlanarFrame(cx: cx, cy: cy, scale: max(1, fit))
+    }
+
+    private func planarView(size: CGSize) -> some View {
+        let frame = planarFrame(in: size)
+        let s = frame.scale * Double(zoom * pinch)
+        let ox = Double(size.width) / 2 - frame.cx * s + Double(pan.width + drag.width)
+        let oy = Double(size.height) / 2 + frame.cy * s + Double(pan.height + drag.height)
+
+        func px(_ x: Double) -> Double { x * s + ox }
+        func py(_ y: Double) -> Double { -y * s + oy }
+
+        // 先画 z 小的（远），后画 z 大的（近）；同层按 y 从下往上，保证标签压在上层。
+        let ordered = cubes.sorted { a, b in
+            if abs(a.center.z - b.center.z) > 0.01 { return a.center.z < b.center.z }
+            return a.center.y < b.center.y
+        }
+
+        return ZStack {
+            Canvas { context, _ in
+                guard !cubes.isEmpty, size.width > 2, size.height > 2 else { return }
+
+                for line in lines {
+                    var p = Path()
+                    p.move(to: CGPoint(x: px(line.from.x), y: py(line.from.y)))
+                    p.addLine(to: CGPoint(x: px(line.to.x), y: py(line.to.y)))
+                    context.stroke(p, with: .color(uiColor(line.color).opacity(line.opacity)),
+                                   lineWidth: line.width)
+                }
+
+                for cube in ordered {
+                    let x0 = px(cube.center.x - cube.size.x / 2)
+                    let x1 = px(cube.center.x + cube.size.x / 2)
+                    let y0 = py(cube.center.y + cube.size.y / 2)
+                    let y1 = py(cube.center.y - cube.size.y / 2)
+                    let rect = CGRect(x: x0, y: y0,
+                                      width: max(0.5, x1 - x0), height: max(0.5, y1 - y0))
+                    let path = Path(rect)
+                    context.fill(path, with: .color(uiColor(cube.color).opacity(cube.opacity)))
+                    context.stroke(path, with: .color(Color.white.opacity(0.28 * cube.opacity)),
+                                   lineWidth: 0.9)
+                }
+            }
+
+            ForEach(labels) { label in
+                Text(label.text)
+                    .font(.system(size: max(11, label.size + 1), weight: .semibold, design: .rounded))
+                    .foregroundStyle(uiColor(label.color))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(Color.black.opacity(0.6)))
+                    .opacity(label.opacity)
+                    .position(x: px(label.position.x), y: py(label.position.y))
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            SimultaneousGesture(
+                DragGesture(minimumDistance: 1)
+                    .onEnded { value in
+                        pan.width += value.translation.width
+                        pan.height += value.translation.height
+                    },
+                MagnificationGesture(minimumScaleDelta: 0.01)
+                    .onEnded { value in
+                        zoom = min(4, max(0.4, zoom * value))
+                    }
+            )
+        )
+        .onTapGesture(count: 2) {
+            pan = .zero
+            zoom = 1
+        }
+        .accessibilityLabel("可拖动、双指缩放的 2D 平面示意图")
+    }
+
+    // MARK: - 公共辅助
 
     private var sceneCenter: V3 {
         guard !cubes.isEmpty else { return V3(x: 0, y: 0, z: 0) }
@@ -206,18 +337,12 @@ struct Canvas3D: View {
         }.max() ?? 1
     }
 
-    /// 逐顶点投影求“刚好装下所有图元”的最小相机距离。
-    ///
-    /// 旧实现用外接球（sceneRadius / sin(fov/2)），对 Attention 这种
-    /// 横向很长、纵向很扁的场景会把相机拉得很远，画面只剩中间一小条。
-    /// 这里把每个立方体顶点（以及标签锚点）投到相机右/上轴，直接解出
-    /// 满足水平、垂直都不出界的最小距离，长条场景会被放大填满画面。
+    /// 逐顶点投影求“刚好装下所有图元”的最小相机距离（仅 3D 用）。
     private func fittedDistance(in size: CGSize) -> Double {
         guard autoFrame, size.width > 1, size.height > 1, !cubes.isEmpty else { return 30 }
         let aspect = Double(size.width / size.height)
         let tanV = tan(fieldOfView * .pi / 360)
 
-        // 固定用初始视角取景：拖动旋转时距离不跳变。
         let cp = cos(defaultYaw), sp = sin(defaultYaw)
         let dirToCamera = V3(x: cp * sin(defaultYaw), y: sp, z: cp * cos(defaultYaw))
         let forward = dirToCamera * -1
@@ -246,7 +371,6 @@ struct Canvas3D: View {
                 }
             }
         }
-        // 标签也要进画面（含一点文字宽度余量）。
         for label in labels {
             account(label.position - c)
         }
@@ -264,7 +388,7 @@ struct Canvas3D: View {
     }
 }
 
-// MARK: - 相机与投影
+// MARK: - 相机与投影（3D）
 
 private struct Camera {
     let target: V3
@@ -311,7 +435,6 @@ private struct Camera {
             c + V3(x:  h.x, y:  h.y, z:  h.z),
             c + V3(x: -h.x, y:  h.y, z:  h.z),
         ]
-        // 每个面的亮度不同，即使颜色相同也能看清立体方向。
         let indices: [[Int]] = [
             [0, 3, 2, 1], [4, 5, 6, 7],
             [0, 4, 7, 3], [1, 2, 6, 5],

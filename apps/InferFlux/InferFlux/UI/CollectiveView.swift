@@ -56,13 +56,13 @@ struct CollectiveView: View {
         }
         .fullScreenCover(isPresented: $fullscreen) {
             FullscreenScene(title: "GPU 集合通信") {
-                CollectiveCanvasView(model: model)
+                CollectiveCanvasView(model: model, mode: model.viewMode)
             }
         }
     }
 
     private var scene: some View {
-        CollectiveCanvasView(model: model)
+        CollectiveCanvasView(model: model, mode: model.viewMode)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
                 stepBadge
@@ -70,6 +70,7 @@ struct CollectiveView: View {
             }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {
+                    ViewModeSwitch(mode: $model.viewMode, compact: true)
                     FullscreenButton { fullscreen = true }
                     Button {
                         model.resetToken += 1

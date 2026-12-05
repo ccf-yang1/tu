@@ -48,16 +48,17 @@ struct StructureView: View {
         }
         .fullScreenCover(isPresented: $fullscreen) {
             FullscreenScene(title: "模型结构") {
-                StructureCanvasView(model: model)
+                StructureCanvasView(model: model, mode: model.viewMode)
             }
         }
     }
 
     private var scene: some View {
-        StructureCanvasView(model: model)
+        StructureCanvasView(model: model, mode: model.viewMode)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {
+                    ViewModeSwitch(mode: $model.viewMode, compact: true)
                     FullscreenButton { fullscreen = true }
                     Button {
                         model.resetToken += 1

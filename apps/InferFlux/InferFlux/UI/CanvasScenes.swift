@@ -10,6 +10,7 @@ private let gpuPalette: [UInt32] = [0x4ea1ff, 0xf0a44a, 0x57d977, 0xc678dd, 0xe5
 
 struct CollectiveCanvasView: View {
     @ObservedObject var model: CollectiveModel
+    var mode: FluxViewMode = .perspective3D
 
     private var frames: [CollectiveFrame] { CollectiveData.frames(model.op, n: model.n) }
     private var current: CollectiveFrame? {
@@ -18,7 +19,7 @@ struct CollectiveCanvasView: View {
 
     var body: some View {
         Canvas3D(cubes: makeCubes(), labels: makeLabels(), lines: makeLines(),
-                 defaultYaw: 0.14, defaultPitch: 0.26, fieldOfView: 42)
+                 defaultYaw: 0.14, defaultPitch: 0.26, fieldOfView: 42, mode: mode)
         .onReceive(fluxPlayClock) { _ in
             guard model.playing, !frames.isEmpty else { return }
             if model.step < frames.count - 1 {
@@ -85,6 +86,7 @@ struct CollectiveCanvasView: View {
 
 struct AttentionCanvasView: View {
     @ObservedObject var model: AttentionModel
+    var mode: FluxViewMode = .perspective3D
 
     private let xs: [Double] = [-12.0, -9.4, -6.8, -4.2, -1.6, 0.8, 3.2, 5.8, 8.4, 10.8, 13.2, 15.6]
     private var steps: [AttentionStep] { AttentionData.steps(model.mode) }
@@ -95,7 +97,7 @@ struct AttentionCanvasView: View {
 
     var body: some View {
         Canvas3D(cubes: makeCubes(), labels: makeLabels(), lines: makeLines(),
-                 defaultYaw: 0.08, defaultPitch: 0.22, fieldOfView: 40)
+                 defaultYaw: 0.08, defaultPitch: 0.22, fieldOfView: 40, mode: mode)
         .onReceive(fluxPlayClock) { _ in
             guard model.playing, !steps.isEmpty else { return }
             model.step = model.step < steps.count - 1 ? model.step + 1 : 0
@@ -216,6 +218,7 @@ struct AttentionCanvasView: View {
 
 struct LifecycleCanvasView: View {
     @ObservedObject var model: LifecycleModel
+    var mode: FluxViewMode = .perspective3D
     private var steps: [LifecycleStep] { LifecycleData.steps() }
     private var focus: Set<String> {
         steps.indices.contains(model.step) ? steps[model.step].focus : []
@@ -224,87 +227,138 @@ struct LifecycleCanvasView: View {
 
     var body: some View {
         Canvas3D(cubes: makeCubes(), labels: makeLabels(), lines: makeLines(),
-                 defaultYaw: 0.10, defaultPitch: 0.24, fieldOfView: 42)
+                 defaultYaw: 0.10, defaultPitch: 0.24, fieldOfView: 42, mode: mode)
         .onReceive(fluxPlayClock) { _ in
             guard model.playing, !steps.isEmpty else { return }
             model.step = model.step < steps.count - 1 ? model.step + 1 : 0
         }
     }
 
+    /// 每层楼一条 13 节点的流水线，颜色按算子类型区分。
+    private static let nodeColors: [UInt32] = [
+        0x4ea1ff,  // IN · embed
+        0x8f7fd8,  // 0 投影
+        0xc678dd,  // 1 分组
+        0xe5484d,  // 2 QKᵀ
+        0xc678dd,  // 3 softmax
+        0x57d977,  // 4 ×V
+        0x39c5cf,  // 5 o_proj
+        0xe0b341,  // 6 残差①
+        0x57d977,  // 7 up
+        0x3f9860,  // 8 down
+        0xe0b341,  // 9 残差②
+        0xf0a44a,  // HEAD · lm_head
+        0xff8fab,  // DRAFT
+    ]
+    private static let nodeLabels = [
+        "embed", "QKV", "分组", "QKᵀ", "softmax", "×V", "o_proj",
+        "残差①", "up", "down", "残差②", "lm_head", "draft",
+    ]
+
     private func makeCubes() -> [Cube3D] {
-        var out: [Cube3D] = [
-            FluxScene.cube("PREFILL", 0.4, 3.15, 0, sx: 15.6, sy: 0.22, sz: 5.0,
-                           color: 0x2b405e, opacity: alpha("PREFILL")),
-            FluxScene.cube("DECODE", 0.4, -3.15, 0, sx: 15.6, sy: 0.22, sz: 5.0,
-                           color: 0x2b405e, opacity: alpha("DECODE")),
-            FluxScene.cube("REQ", -8.1, 1.0, 0, sx: 0.9, sy: 0.9, sz: 0.9,
-                           color: 0xe0b341, opacity: alpha("REQ")),
-            FluxScene.cube("TP", -8.1, -0.4, 0, sx: 1.5, sy: 0.55, sz: 1.0,
-                           color: 0x4ea1ff, opacity: alpha("TP")),
-            FluxScene.cube("ATTN_P", -0.7, 4.05, 0, sx: 1.45, sy: 1.45, sz: 1.45,
-                           color: 0xc678dd, opacity: alpha("ATTN_P")),
-            FluxScene.cube("OUT_P", 1.9, 4.05, 0, sx: 0.95, sy: 0.95, sz: 0.95,
-                           color: 0x39c5cf, opacity: alpha("OUT_P")),
-            FluxScene.cube("TOK_D", -6.0, -2.3, 0, sx: 0.82, sy: 0.82, sz: 0.82,
-                           color: 0x4ea1ff, opacity: alpha("TOK_D")),
-            FluxScene.cube("ATTN_D", -3.4, -2.3, 0, sx: 1.15, sy: 1.15, sz: 1.15,
-                           color: 0xc678dd, opacity: alpha("ATTN_D")),
-            FluxScene.cube("MOE", -0.5, -2.3, 0, sx: 1.35, sy: 1.35, sz: 1.35,
-                           color: 0x57d977, opacity: alpha("MOE")),
-            FluxScene.cube("OUT_D", 5.2, -2.3, 0, sx: 0.9, sy: 0.9, sz: 0.9,
-                           color: 0x39c5cf, opacity: alpha("OUT_D")),
-            FluxScene.cube("EP", 1.0, -4.25, 0, sx: 1.8, sy: 0.45, sz: 0.9,
-                           color: 0xf0a44a, opacity: alpha("EP")),
-            FluxScene.cube("SPEC", 5.4, -4.25, 0, sx: 2.0, sy: 0.45, sz: 0.9,
-                           color: 0xc678dd, opacity: alpha("SPEC")),
-        ]
-        for (i, token) in LifecycleData.prefillTokens.enumerated() {
-            out.append(FluxScene.cube(token, -6.0 + Double(i) * 1.15, 4.05, 0,
-                                      sx: 0.78, sy: 0.78, sz: 0.78,
-                                      color: 0x4ea1ff, opacity: alpha(token)))
-        }
-        for i in 0..<8 {
-            for j in 0..<2 {
-                out.append(FluxScene.cube("EXPERTS_\(i)_\(j)", 1.35 + Double(i) * 0.28,
-                                          -2.05 + Double(j) * 0.28, 0,
-                                          sx: 0.22, sy: 0.22, sz: 0.22,
-                                          color: 0x57d977, opacity: alpha("EXPERTS")))
+        var out: [Cube3D] = []
+        let spacing = 1.82
+        let baseX = -10.5
+
+        // 两楼底托
+        out.append(FluxScene.cube("PREFILL_BASE", 0.0, 2.05, 0, sx: 25.0, sy: 0.16, sz: 4.2,
+                                  color: 0x2b405e, opacity: alpha("PREFILL_BASE")))
+        out.append(FluxScene.cube("DECODE_BASE", 0.0, -3.05, 0, sx: 25.0, sy: 0.16, sz: 4.2,
+                                  color: 0x2b405e, opacity: alpha("DECODE_BASE")))
+
+        for floor in 0..<2 {
+            let f = "P\(floor)"
+            let y = floor == 0 ? 3.35 : -1.75
+            let names = LifecycleData.nodeNames(floor: floor)
+            for (i, name) in names.enumerated() {
+                out.append(FluxScene.cube(name, baseX + Double(i) * spacing, y, 0,
+                                          sx: 1.36, sy: 0.98, sz: 0.86,
+                                          color: Self.nodeColors[i], opacity: alpha(name)))
+            }
+            // 候选块 [金 + 蓝×3]
+            let outX = baseX + 13.0 * spacing + 0.8
+            out.append(FluxScene.cube("\(f)_OUT", outX, y, 0, sx: 2.2, sy: 0.7, sz: 0.9,
+                                      color: 0xe0b341, opacity: alpha("\(f)_OUT")))
+            for k in 0..<3 {
+                out.append(FluxScene.cube("\(f)_OUT_D\(k)", outX - 0.75 + Double(k) * 0.75,
+                                          y - 0.55, 0, sx: 0.42, sy: 0.3, sz: 0.42,
+                                          color: 0x4ea1ff, opacity: alpha("\(f)_OUT")))
             }
         }
+
+        // 左侧请求 / TP
+        out.append(FluxScene.cube("REQ", -14.2, 3.35, 0, sx: 1.0, sy: 1.0, sz: 1.0,
+                                  color: 0xe0b341, opacity: alpha("REQ")))
+        out.append(FluxScene.cube("TP", -14.2, -1.75, 0, sx: 1.6, sy: 0.6, sz: 1.0,
+                                  color: 0x4ea1ff, opacity: alpha("TP")))
+
+        // KV 缓存塔（右侧，随上下文增长）
         for i in 0..<LifecycleData.kvBlocks.count {
-            let height = 1.4 + Double(i) * 1.05
-            out.append(FluxScene.cube("KV\(i)", 7.9, -1.7 + height / 2, 0,
-                                      sx: 0.9, sy: height, sz: 0.9,
-                                      color: 0x39c5cf, opacity: alpha("KV\(i)")))
+            let height = 1.3 + Double(i) * 0.9
+            out.append(FluxScene.cube("KV\(i)", 13.6, 0.9 + height / 2, 0,
+                                      sx: 0.82, sy: height, sz: 0.82,
+                                      color: 0x8f7fd8, opacity: alpha("KV\(i)")))
         }
+
+        // 投机解码标记
+        out.append(FluxScene.cube("SPEC", 15.6, -3.05, 0, sx: 2.4, sy: 0.44, sz: 0.9,
+                                  color: 0xc678dd, opacity: alpha("SPEC")))
         return out
     }
 
     private func makeLabels() -> [Label3D] {
-        [
-            FluxScene.label("prefill", "PREFILL · 整段并行", -4.2, 5.25, opacity: alpha("PREFILL"), size: 12),
-            FluxScene.label("decode", "DECODE · 逐 token", -4.2, -1.35, opacity: alpha("DECODE"), size: 12),
-            FluxScene.label("req", "请求", -8.1, 1.85, opacity: alpha("REQ")),
-            FluxScene.label("tp", "TP", -8.1, -1.0, opacity: alpha("TP")),
-            FluxScene.label("attnP", "Attention", -0.7, 5.25, opacity: alpha("ATTN_P")),
-            FluxScene.label("outP", "首 token", 1.9, 5.25, opacity: alpha("OUT_P")),
-            FluxScene.label("tokD", "1 token", -6.0, -1.35, opacity: alpha("TOK_D")),
-            FluxScene.label("moe", "MoE top-8", -0.5, -1.35, opacity: alpha("MOE")),
-            FluxScene.label("kv", "KV 缓存", 8.2, 4.0, opacity: alpha("KV0")),
-            FluxScene.label("ep", "EP · All-to-All", 1.0, -4.9, opacity: alpha("EP"), size: 10),
-            FluxScene.label("spec", "投机解码", 5.4, -4.9, opacity: alpha("SPEC"), size: 10),
+        var out: [Label3D] = [
+            FluxScene.label("prefill", "① Prefill · 整段并行", -4.0, 4.35,
+                            opacity: alpha("PREFILL_BASE"), size: 12),
+            FluxScene.label("decode", "② Decode · 逐块验证自循环", -3.0, -0.75,
+                            opacity: alpha("DECODE_BASE"), size: 12),
+            FluxScene.label("req", "请求", -14.2, 4.2, opacity: alpha("REQ")),
+            FluxScene.label("tp", "TP", -14.2, -0.8, opacity: alpha("TP")),
+            FluxScene.label("kv", "KV 缓存", 13.6, 4.5, opacity: alpha("KV0")),
+            FluxScene.label("spec", "投机解码", 15.6, -3.75, opacity: alpha("SPEC"), size: 10),
         ]
+        let spacing = 1.82
+        let baseX = -10.5
+        for floor in 0..<2 {
+            let f = "P\(floor)"
+            let y = floor == 0 ? 3.35 : -1.75
+            for (i, text) in Self.nodeLabels.enumerated() {
+                out.append(FluxScene.label("\(f)_l\(i)", text,
+                                           baseX + Double(i) * spacing, y + 0.82,
+                                           color: Self.nodeColors[i],
+                                           opacity: alpha(LifecycleData.nodeNames(floor: floor)[i]),
+                                           size: 9))
+            }
+            out.append(FluxScene.label("\(f)_lo", "候选块", baseX + 13.0 * spacing + 0.8,
+                                       y + 0.85, opacity: alpha("\(f)_OUT"), size: 10))
+        }
+        return out
     }
 
     private func makeLines() -> [Line3D] {
-        [
-            FluxScene.line("a", V3(x: -8.1, y: 0.5, z: 0), V3(x: -8.1, y: -0.1, z: 0), color: 0xe0b341),
-            FluxScene.line("b", V3(x: -7.5, y: -0.4, z: 0), V3(x: -6.4, y: 3.9, z: 0), color: 0x4ea1ff),
-            FluxScene.line("c", V3(x: -6.0, y: -2.3, z: 0), V3(x: -4.0, y: -2.3, z: 0), color: 0x4ea1ff),
-            FluxScene.line("d", V3(x: -2.8, y: -2.3, z: 0), V3(x: -1.2, y: -2.3, z: 0), color: 0xc678dd),
-            FluxScene.line("e", V3(x: 0.2, y: -2.3, z: 0), V3(x: 4.7, y: -2.3, z: 0), color: 0x57d977),
-            FluxScene.line("f", V3(x: 5.7, y: -2.3, z: 0), V3(x: 7.4, y: -0.2, z: 0), color: 0x39c5cf),
-        ]
+        var out: [Line3D] = []
+        let spacing = 1.82
+        let baseX = -10.5
+        for floor in 0..<2 {
+            let y = floor == 0 ? 3.35 : -1.75
+            for i in 0..<12 {
+                out.append(FluxScene.line("\(floor)_e\(i)",
+                                          V3(x: baseX + Double(i) * spacing + 0.7, y: y, z: 0),
+                                          V3(x: baseX + Double(i + 1) * spacing - 0.7, y: y, z: 0),
+                                          color: 0x748399, opacity: 0.4))
+            }
+            // 流水线 → 候选块
+            out.append(FluxScene.line("\(floor)_toout", V3(x: baseX + 12 * spacing + 0.7, y: y, z: 0),
+                                      V3(x: baseX + 13 * spacing - 0.3, y: y, z: 0),
+                                      color: 0xe0b341, opacity: 0.55))
+        }
+        // Prefill 候选块 → Decode 输入（向下流）
+        out.append(FluxScene.line("p2d", V3(x: baseX + 13 * spacing + 0.8, y: 2.6, z: 0),
+                                  V3(x: -14.2, y: -1.2, z: 0), color: 0xe0b341, opacity: 0.5))
+        // Decode 自循环
+        out.append(FluxScene.line("loop", V3(x: baseX + 13 * spacing + 0.8, y: -2.4, z: 0),
+                                  V3(x: -14.2, y: -2.4, z: 0), color: 0xc678dd, opacity: 0.45))
+        return out
     }
 }
 
@@ -312,6 +366,7 @@ struct LifecycleCanvasView: View {
 
 struct StructureCanvasView: View {
     @ObservedObject var model: StructureModel
+    var mode: FluxViewMode = .perspective3D
     private var steps: [StructureStep] { StructureData.steps() }
     private var focus: Set<String> {
         steps.indices.contains(model.step) ? steps[model.step].focus : []
@@ -320,7 +375,7 @@ struct StructureCanvasView: View {
 
     var body: some View {
         Canvas3D(cubes: makeCubes(), labels: makeLabels(), lines: makeLines(),
-                 defaultYaw: 0.16, defaultPitch: 0.24, fieldOfView: 42)
+                 defaultYaw: 0.16, defaultPitch: 0.24, fieldOfView: 42, mode: mode)
         .onReceive(fluxPlayClock) { _ in
             guard model.playing, !steps.isEmpty else { return }
             model.step = model.step < steps.count - 1 ? model.step + 1 : 0
@@ -332,8 +387,14 @@ struct StructureCanvasView: View {
         var out: [Cube3D] = [
             FluxScene.cube("EMB", -3.4, -3.95, 0, sx: 2.9, sy: 0.30, sz: 2.9,
                            color: 0xe0b341, opacity: alpha("EMB")),
+            // 输出头（顶部）：hidden → lm_head → logits → 采样 token
             FluxScene.cube("OUT", -3.4, 4.05, 0, sx: 2.1, sy: 0.26, sz: 2.1,
-                           color: 0x39c5cf, opacity: alpha("STEM")),
+                           color: 0x39c5cf, opacity: alpha("OUT")),
+            FluxScene.cube("HEAD", -3.4, 4.85, 0, sx: 1.5, sy: 0.55, sz: 1.5,
+                           color: 0x39c5cf, opacity: alpha("HEAD")),
+            // MTP 草稿头（输出头右侧）：借末层 hidden 起草候选 token
+            FluxScene.cube("MTP", -1.1, 4.85, 0, sx: 1.3, sy: 0.55, sz: 1.3,
+                           color: 0xff8fab, opacity: alpha("MTP")),
         ]
         for i in 0..<StructureData.layers {
             out.append(FluxScene.cube("L\(i)", -3.4, -3.75 + Double(i) * 0.152, 0,
@@ -363,25 +424,34 @@ struct StructureCanvasView: View {
                                       sx: 0.9, sy: 0.78, sz: 0.75,
                                       color: gpuColors[i], opacity: alpha(name)))
         }
-        out.append(FluxScene.cube("TP", -0.7, 3.0, 0, sx: 1.1, sy: 0.4, sz: 0.8,
+        // 集合通信（TP/EP/DP 的底座），与三个并行维度一起点亮
+        out.append(FluxScene.cube("COMM", 0.7, 3.0, 0, sx: 4.6, sy: 0.62, sz: 0.9,
+                                  color: 0x2b405e, opacity: alpha("COMM")))
+        out.append(FluxScene.cube("TP", -0.7, 3.0, 0.1, sx: 1.1, sy: 0.4, sz: 0.8,
                                   color: 0x4ea1ff, opacity: alpha("TP")))
-        out.append(FluxScene.cube("EP", 0.7, 3.0, 0, sx: 1.1, sy: 0.4, sz: 0.8,
+        out.append(FluxScene.cube("EP", 0.7, 3.0, 0.1, sx: 1.1, sy: 0.4, sz: 0.8,
                                   color: 0xf0a44a, opacity: alpha("EP")))
-        out.append(FluxScene.cube("DP", 2.1, 3.0, 0, sx: 1.1, sy: 0.4, sz: 0.8,
+        out.append(FluxScene.cube("DP", 2.1, 3.0, 0.1, sx: 1.1, sy: 0.4, sz: 0.8,
                                   color: 0x57d977, opacity: alpha("DP")))
         return out
     }
 
     private func makeLabels() -> [Label3D] {
         [
-            FluxScene.label("stem", "48 层主干", -3.4, 4.75, opacity: alpha("STEM"), size: 12),
+            FluxScene.label("head", "lm_head → token", -3.4, 5.6, color: 0x39c5cf,
+                            opacity: alpha("HEAD"), size: 10),
+            FluxScene.label("mtp", "MTP 草稿头", -1.1, 5.6, color: 0xff8fab,
+                            opacity: alpha("MTP"), size: 10),
+            FluxScene.label("stem", "48 层主干", -3.4, 4.15, opacity: alpha("STEM"), size: 11),
             FluxScene.label("full", "9 层全注意力", -3.4, 2.75, color: 0x72b4ff,
                             opacity: alpha("STEM"), size: 10),
-            FluxScene.label("emb", "embedding", -3.4, -4.75, opacity: alpha("EMB")),
+            FluxScene.label("emb", "嵌入 + 多模态", -3.4, -4.75, opacity: alpha("EMB"), size: 10),
             FluxScene.label("moe", "256 专家 · top-8", 2.65, 2.0, opacity: alpha("MOE"), size: 12),
-            FluxScene.label("tp", "TP", -0.7, 3.55, color: 0x72b4ff, opacity: alpha("TP"), size: 10),
-            FluxScene.label("ep", "EP", 0.7, 3.55, color: 0xf0a44a, opacity: alpha("EP"), size: 10),
-            FluxScene.label("dp", "DP", 2.1, 3.55, color: 0x57d977, opacity: alpha("DP"), size: 10),
+            FluxScene.label("comm", "集合通信", 0.7, 3.6, color: 0x86b8ee,
+                            opacity: alpha("COMM"), size: 10),
+            FluxScene.label("tp", "TP", -0.7, 3.0, color: 0x72b4ff, opacity: alpha("TP"), size: 9),
+            FluxScene.label("ep", "EP", 0.7, 3.0, color: 0xf0a44a, opacity: alpha("EP"), size: 9),
+            FluxScene.label("dp", "DP", 2.1, 3.0, color: 0x57d977, opacity: alpha("DP"), size: 9),
             FluxScene.label("deploy", "8 卡部署", 2.35, -5.1, opacity: alpha("GPU0"), size: 11),
         ]
     }

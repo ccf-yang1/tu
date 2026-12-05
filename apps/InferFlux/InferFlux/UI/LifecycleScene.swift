@@ -8,6 +8,7 @@ final class LifecycleModel: ObservableObject {
     @Published var step: Int = 0
     @Published var playing: Bool = false
     @Published var resetToken: Int = 0
+    @Published var viewMode: FluxViewMode = Probe.force2D ? .planar2D : .perspective3D
 
     var steps: [LifecycleStep] { LifecycleData.steps() }
 }

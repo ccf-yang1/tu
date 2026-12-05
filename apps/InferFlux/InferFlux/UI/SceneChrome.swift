@@ -48,6 +48,50 @@ struct SceneBar<Content: View>: View {
     }
 }
 
+/// 2D 平面 / 3D 透视切换：一段分段控件，当前模式高亮。可放右上角或底条。
+struct ViewModeSwitch: View {
+    @Binding var mode: FluxViewMode
+    var compact: Bool = false
+
+    var body: some View {
+        HStack(spacing: 2) {
+            modeChip(compact ? "2D" : "2D 平面", icon: "square.grid.2x2",
+                     active: mode == .planar2D) { mode = .planar2D }
+            modeChip(compact ? "3D" : "3D 立体", icon: "cube",
+                     active: mode == .perspective3D) { mode = .perspective3D }
+        }
+        .padding(2)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(DS.panel.opacity(0.85))
+        )
+    }
+
+    private func modeChip(_ title: String, icon: String, active: Bool,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: {
+            action()
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }) {
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: active ? .semibold : .regular))
+            }
+            .foregroundStyle(active ? DS.bg : DS.text2)
+            .lineLimit(1)
+            .padding(.horizontal, compact ? 7 : 9)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(active ? DS.accent : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// 底条上的小胶囊按钮
 struct SceneChip: View {
     let title: String

@@ -11,6 +11,11 @@ on:
         description: "逗号分隔的页面 id"
         required: false
         default: "collective,attention"
+      mode2d:
+        description: "是否以 2D 平面模式截图"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -77,11 +82,14 @@ jobs:
           mkdir -p shots
           PAGES="${{ github.event.inputs.pages }}"
           PAGES=${PAGES:-collective,attention}
+          MODE2D="${{ github.event.inputs.mode2d }}"
+          EXTRA=""
+          if [ "$MODE2D" = "true" ]; then EXTRA="-probe2d"; fi
           i=0
           for p in $(echo "$PAGES" | tr ',' ' '); do
             i=$((i+1))
             xcrun simctl terminate "$UDID" com.inferflux.app >/dev/null 2>&1 || true
-            SIMCTL_CHILD_FLUX_HUD=1 xcrun simctl launch "$UDID" com.inferflux.app -probe "$p" || true
+            SIMCTL_CHILD_FLUX_HUD=1 xcrun simctl launch "$UDID" com.inferflux.app -probe "$p" $EXTRA || true
             sleep 2
             xcrun simctl io "$UDID" screenshot "shots/${i}-${p}-portrait.png"
             # 3D 页会自己请求横屏，再等它转过去拍一张

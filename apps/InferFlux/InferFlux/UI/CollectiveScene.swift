@@ -11,6 +11,8 @@ final class CollectiveModel: ObservableObject {
     @Published var frameCount: Int = 3
     /// 每加一次，3D 视图重置视角
     @Published var resetToken: Int = 0
+    /// 2D 平面 / 3D 透视
+    @Published var viewMode: FluxViewMode = Probe.force2D ? .planar2D : .perspective3D
 }
 
 // MARK: - SceneKit 视图

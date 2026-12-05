@@ -13,6 +13,11 @@ enum Probe {
         return nil
     }
 
+    /// -probe2d 时，四个场景页默认以 2D 平面模式启动，供 CI 截图验证。
+    static var force2D: Bool {
+        ProcessInfo.processInfo.arguments.contains("-probe2d")
+    }
+
     /// SIMCTL_CHILD_FLUX_HUD=1 时，3D 页角上显示实际尺寸与节点数。
     static var hud: Bool {
         ProcessInfo.processInfo.environment["FLUX_HUD"] == "1"

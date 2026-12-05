@@ -48,7 +48,7 @@ struct LifecycleView: View {
         }
         .fullScreenCover(isPresented: $fullscreen) {
             FullscreenScene(title: "请求生命周期") {
-                LifecycleCanvasView(model: model)
+                LifecycleCanvasView(model: model, mode: model.viewMode)
             }
         }
     }
@@ -56,10 +56,11 @@ struct LifecycleView: View {
     // MARK: 场景
 
     private var scene: some View {
-        LifecycleCanvasView(model: model)
+        LifecycleCanvasView(model: model, mode: model.viewMode)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {
+                    ViewModeSwitch(mode: $model.viewMode, compact: true)
                     FullscreenButton { fullscreen = true }
                     Button {
                         model.resetToken += 1
