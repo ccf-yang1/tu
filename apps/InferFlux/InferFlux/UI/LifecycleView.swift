@@ -36,7 +36,7 @@ struct LifecycleView: View {
             }
             .background(DS.bg)
         }
-        .navigationTitle("请求生命周期 3D")
+        .navigationTitle("请求生命周期")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             try? await Task.sleep(nanoseconds: 420_000_000)
@@ -112,7 +112,9 @@ struct LifecycleView: View {
                  name: current?.name ?? "",
                  detail: current?.detail ?? "") {
             HStack(spacing: 14) {
-                Text("拖动旋转 · 双指缩放 · 双击复位")
+                Text(model.viewMode == .planar2D
+                     ? "拖动平移 · 双指缩放 · 双击复位"
+                     : "拖动旋转 · 双指缩放 · 双击复位")
                     .font(.system(size: 10.5))
                     .foregroundStyle(DS.text3)
 

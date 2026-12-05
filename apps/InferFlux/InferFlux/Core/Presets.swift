@@ -86,7 +86,7 @@ struct Feature: Identifiable, Hashable {
     enum Group: String, CaseIterable {
         case serving = "服务模拟"
         case capacity = "容量计算"
-        case structure = "3D 结构"
+        case structure = "结构可视化"
     }
 
     enum Status: Hashable {
@@ -119,23 +119,23 @@ struct Feature: Identifiable, Hashable {
               symbol: "chart.line.uptrend.xyaxis", group: .capacity,
               tags: ["TPOT", "MBU"], status: .ready, tint: 0x39c5cf),
 
-        .init(id: "collective", title: "GPU 集合通信 3D",
-              subtitle: "AllReduce / AllGather / ReduceScatter / Broadcast / All-to-All 的分步 3D 演示，数据块按来源 GPU 着色。",
+        .init(id: "collective", title: "GPU 集合通信",
+              subtitle: "AllReduce / AllGather / ReduceScatter / Broadcast / All-to-All 分步演示，数据块按来源 GPU 着色；2D 平面俯视、3D 立体可切换。",
               symbol: "circle.grid.cross", group: .structure,
               tags: ["分布式", "NCCL"], status: .ready, tint: 0x57d977),
 
-        .init(id: "attention", title: "Attention 3D",
-              subtitle: "把 Q/K/V、分组共享、打分矩阵与加权求和摊开成立体结构，看清 GQA 到底省在哪里。",
+        .init(id: "attention", title: "Attention",
+              subtitle: "把 Q/K/V、分组共享、打分矩阵与加权求和逐步摊开，看清 GQA 到底省在哪里；2D 平面 / 3D 立体一键切换。",
               symbol: "square.stack.3d.up", group: .structure,
               tags: ["GQA", "MHA/MQA"], status: .ready, tint: 0xc678dd),
 
-        .init(id: "transformer", title: "请求生命周期 3D",
-              subtitle: "上层 Prefill 一次并行吃完整段 prompt，下层 Decode 逐 token 循环，右侧 KV 缓存随上下文长高，含 MoE 路由与投机解码。",
+        .init(id: "transformer", title: "请求生命周期",
+              subtitle: "完整 26 步：Prefill 与 Decode 各 13 子步，含 KV 缓存、MoE 路由与投机解码；从上往下的 2D 平面流程图。",
               symbol: "building.2", group: .structure,
               tags: ["投机", "MoE", "TP/EP/DP"], status: .ready, tint: 0x4ea1ff),
 
-        .init(id: "structure", title: "模型结构 3D",
-              subtitle: "48 层主干以层塔呈现，只有 9 层做全注意力；256 专家按 top-8 点亮；右下是 8 卡部署拓扑。",
+        .init(id: "structure", title: "模型结构",
+              subtitle: "整机总览逐级展开：48 层主干、混合注意力、256 专家 MoE、集合通信、MTP 草稿头、输出头到 8 卡部署；2D 平面 / 3D 立体。",
               symbol: "cube.transparent", group: .structure,
               tags: ["MiMo-V2.5", "MoE"], status: .ready, tint: 0xf0a44a),
     ]

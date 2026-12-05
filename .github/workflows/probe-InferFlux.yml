@@ -11,8 +11,8 @@ on:
         description: "逗号分隔的页面 id"
         required: false
         default: "collective,attention"
-      mode2d:
-        description: "是否以 2D 平面模式截图"
+      mode3d:
+        description: "是否以 3D 透视模式截图（默认是 2D 平面）"
         type: boolean
         required: false
         default: false
@@ -82,9 +82,9 @@ jobs:
           mkdir -p shots
           PAGES="${{ github.event.inputs.pages }}"
           PAGES=${PAGES:-collective,attention}
-          MODE2D="${{ github.event.inputs.mode2d }}"
+          MODE3D="${{ github.event.inputs.mode3d }}"
           EXTRA=""
-          if [ "$MODE2D" = "true" ]; then EXTRA="-probe2d"; fi
+          if [ "$MODE3D" = "true" ]; then EXTRA="-probe3d"; fi
           i=0
           for p in $(echo "$PAGES" | tr ',' ' '); do
             i=$((i+1))

@@ -36,7 +36,7 @@ struct StructureView: View {
             }
             .background(DS.bg)
         }
-        .navigationTitle("模型结构 3D")
+        .navigationTitle("模型结构")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             try? await Task.sleep(nanoseconds: 420_000_000)
