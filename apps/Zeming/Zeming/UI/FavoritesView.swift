@@ -232,6 +232,7 @@ struct SettingsView: View {
             .padding(.bottom, 26)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
         .alert("清空收藏？", isPresented: $showClear) {
@@ -358,6 +359,7 @@ struct AboutView: View {
             .padding(.vertical, 18)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("数据与免责")
         .navigationBarTitleDisplayMode(.inline)
     }

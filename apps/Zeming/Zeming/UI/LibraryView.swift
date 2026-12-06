@@ -286,6 +286,7 @@ struct SearchView: View {
             }
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("搜名字")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { focused = true }
@@ -372,6 +373,7 @@ struct ElementPickView: View {
             .padding(.bottom, 26)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("按五行挑名字")
         .navigationBarTitleDisplayMode(.inline)
     }

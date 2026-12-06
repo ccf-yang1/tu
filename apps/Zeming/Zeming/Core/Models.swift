@@ -66,6 +66,11 @@ struct BaziRow: Codable, Identifiable, Hashable {
         ZemLogic.elements(of: direction)
     }
 
+    /// 这一盘的主补五行
+    var primaryWanted: String? {
+        ZemLogic.primaryElement(of: direction)
+    }
+
     /// 五行个数，固定按 金木水火土 排序
     var fiveCounts: [(element: String, count: Int)] {
         ZemLogic.parseCounts(counts)
@@ -91,6 +96,17 @@ struct ZemData: Codable {
 
 enum ZemLogic {
     static let elementsOrder = ["金", "木", "水", "火", "土"]
+
+    /// 主补方向：取第一个五行字；风格词映射到最接近的五行
+    static func primaryElement(of direction: String) -> String? {
+        for ch in direction {
+            let s = String(ch)
+            if elementsOrder.contains(s) { return s }
+        }
+        if direction.contains("温暖") { return "火" }
+        if direction.contains("文雅") { return "木" }
+        return nil
+    }
 
     /// 把「金水」「土金」「温暖」「文雅」这类方向转成五行集合
     static func elements(of direction: String) -> Set<String> {

@@ -140,9 +140,8 @@ final class AppModel: ObservableObject {
     /// 名字 → 每天合适的格数（首次计算后缓存）
     func spanDays(for name: NameEntry) -> [(date: String, count: Int)] {
         if let cached = spanCache[name.id] { return cached }
-        let els = Set(name.els)
         var per: [String: Int] = [:]
-        for r in rows where !els.isDisjoint(with: r.wanted) {
+        for r in rows where r.primaryWanted == name.main {
             per[r.date, default: 0] += 1
         }
         let out = dates.map { ($0, per[$0] ?? 0) }
@@ -160,8 +159,7 @@ final class AppModel: ObservableObject {
 
     /// 某天里适合这个名字的所有格
     func matchingSlots(for name: NameEntry, date: String) -> [BaziRow] {
-        let els = Set(name.els)
-        return (rowsByDate[date] ?? []).filter { !els.isDisjoint(with: $0.wanted) }
+        (rowsByDate[date] ?? []).filter { $0.primaryWanted == name.main }
     }
 
     /// 从详情跳到某天的第一个合适时刻

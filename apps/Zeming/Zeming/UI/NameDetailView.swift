@@ -30,6 +30,7 @@ struct NameDetailView: View {
             .padding(.bottom, 96)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("名字详情")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
@@ -251,6 +252,7 @@ struct NameSpansView: View {
             .padding(.bottom, 28)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle(entry.name + " · 适配时段")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -261,7 +263,7 @@ struct NameSpansView: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(DS.ink)
                 .lineSpacing(4)
-            Text("判断方式：名字的五行（\(entry.elementLabel)）与这一格的宜补有交集。")
+            Text("判断方式：这个名字主五行属\(entry.main)，只取主补方向为「\(entry.main)」的时刻；不把两个字都算进去，避免每个格子都合适。")
                 .font(.system(size: 11))
                 .foregroundStyle(DS.ink2)
                 .lineSpacing(3)

@@ -38,6 +38,7 @@ struct ResultView: View {
             .padding(.bottom, 26)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("四柱")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -207,6 +208,7 @@ struct ElementView: View {
             .padding(.bottom, 26)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("五行与宜补")
         .navigationBarTitleDisplayMode(.inline)
     }

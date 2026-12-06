@@ -17,7 +17,7 @@ struct CandidatesView: View {
             VStack(spacing: 12) {
                 tip
 
-                SectionLabel(title: "男名候选", trailing: "\(maleAll.count) 个 · \(row.direction) 优先")
+                SectionLabel(title: "男名候选", trailing: "共 \(maleAll.count) 个 · 先看 4 个")
                 ForEach(pageItems(maleAll)) { entry in
                     NavigationLink(value: Route.detail(entry)) {
                         NameRow(
@@ -29,7 +29,7 @@ struct CandidatesView: View {
                     .buttonStyle(.plain)
                 }
 
-                SectionLabel(title: "女名候选", trailing: "\(femaleAll.count) 个 · \(row.direction) 优先")
+                SectionLabel(title: "女名候选", trailing: "共 \(femaleAll.count) 个 · 先看 4 个")
                     .padding(.top, 4)
                 ForEach(pageItems(femaleAll)) { entry in
                     NavigationLink(value: Route.detail(entry)) {
@@ -73,6 +73,7 @@ struct CandidatesView: View {
             .padding(.bottom, 96)
         }
         .background(DS.bg)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("名字候选")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {

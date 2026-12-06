@@ -112,7 +112,7 @@ struct TimePickerSheet: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 6)
-                .padding(.bottom, 28)
+                .padding(.bottom, 46)
             }
         }
         .background(DS.bg)
@@ -218,9 +218,9 @@ struct TimePickerSheet: View {
 
     private func heatLevel(_ value: Int) -> Int {
         if value <= 0 { return 0 }
-        let ratio = Double(value) / Double(maxHeat)
-        if ratio >= 0.72 { return 3 }
-        if ratio >= 0.45 { return 2 }
+        let ratio = Double(value) / Double(max(1, model.names.count))
+        if ratio >= 0.50 { return 3 }
+        if ratio >= 0.32 { return 2 }
         return 1
     }
 

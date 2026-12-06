@@ -203,6 +203,12 @@ struct GhostButton: View {
 }
 
 /// 名字列表行
+private func subtitle(_ entry: NameEntry) -> String {
+    if entry.short.isEmpty { return entry.mean }
+    if entry.mean.contains(String(entry.short.prefix(2))) { return entry.mean }
+    return entry.mean + " · " + entry.short
+}
+
 struct NameRow: View {
     let entry: NameEntry
     var showSex: Bool = false
@@ -228,7 +234,7 @@ struct NameRow: View {
                         )
                     }
                 }
-                Text(entry.mean + " · " + entry.short)
+                Text(subtitle(entry))
                     .font(.system(size: 11.5))
                     .foregroundStyle(DS.ink2)
                     .lineLimit(1)
