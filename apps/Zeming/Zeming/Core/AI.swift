@@ -85,6 +85,10 @@ struct AIConfig: Codable, Equatable {
     var count: Int
     /// 单次请求最多等多久（秒）
     var timeout: Int
+    /// 单次回复最多多少 token。推理模型的思考也算在里面
+    var maxTokens: Int
+    /// 思考档位：low / medium / high / max，只对 MiniMax M3.1 系列生效
+    var effort: String
 
     static let fallback = AIConfig(
         baseURL: AIEndpoint.defaultBase,
@@ -96,18 +100,33 @@ struct AIConfig: Codable, Equatable {
     )
 
     static let timeoutOptions = [60, 120, 180, 300, 600]
+    static let tokenOptions = [8000, 16000, 32000, 64000]
+    static let effortOptions = ["low", "medium", "high", "max"]
 
-    init(baseURL: String, model: String, token: String, groupId: String, count: Int, timeout: Int = 180) {
+    static func effortLabel(_ e: String) -> String {
+        switch e {
+        case "low": return "低"
+        case "medium": return "中"
+        case "high": return "高"
+        case "max": return "最高"
+        default: return e
+        }
+    }
+
+    init(baseURL: String, model: String, token: String, groupId: String, count: Int,
+         timeout: Int = 180, maxTokens: Int = 16000, effort: String = "low") {
         self.baseURL = baseURL
         self.model = model
         self.token = token
         self.groupId = groupId
         self.count = count
         self.timeout = timeout
+        self.maxTokens = maxTokens
+        self.effort = effort
     }
 
     enum CodingKeys: String, CodingKey {
-        case baseURL, model, token, groupId, count, timeout
+        case baseURL, model, token, groupId, count, timeout, maxTokens, effort
     }
 
     /// 逐字段兜底：老版本存下的配置没有 timeout 字段，不能整份解不出来
@@ -120,12 +139,22 @@ struct AIConfig: Codable, Equatable {
         count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 6
         let saved = try c.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
         timeout = (20...900).contains(saved) ? saved : 180
+        let savedTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens) ?? 16000
+        maxTokens = (2000...200_000).contains(savedTokens) ? savedTokens : 16000
+        let savedEffort = try c.decodeIfPresent(String.self, forKey: .effort) ?? "low"
+        effort = AIConfig.effortOptions.contains(savedEffort) ? savedEffort : "low"
     }
 
     var isReady: Bool {
         !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !baseURL.trimmingCharacters(in: .whitespaces).isEmpty
             && !model.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// 思考档位只发给 MiniMax M3.1，别的模型不认这个字段
+    var sendsEffort: Bool {
+        let m = model.lowercased()
+        return m.contains("m3.1") || m.contains("m3-1") || m.contains("m3_1")
     }
 
     var maskedToken: String {
@@ -338,15 +367,40 @@ enum AIPrompt {
 
 // MARK: - 请求
 
+/// 这次请求的元信息，失败时一并显示，省得猜
+struct ChatMeta {
+    var model: String = ""
+    var effort: String = ""
+    var finish: String = ""
+    var promptTokens: Int?
+    var completionTokens: Int?
+
+    static let none = ChatMeta()
+
+    var text: String {
+        var parts: [String] = []
+        if !model.isEmpty { parts.append(model) }
+        if !effort.isEmpty { parts.append("思考 " + AIConfig.effortLabel(effort)) }
+        if !finish.isEmpty { parts.append("finish=" + finish) }
+        if let c = completionTokens { parts.append("输出 \(c) tokens") }
+        if let p = promptTokens { parts.append("输入 \(p)") }
+        return parts.joined(separator: " · ")
+    }
+}
+
 enum AIServiceError: LocalizedError {
     case noToken
     case badURL
     case http(Int, String)
     case api(String)
     /// 模型回了一段话，但不是 JSON
-    case notJSON(String)
+    case notJSON(String, ChatMeta)
     /// 是 JSON，但结构不对（没有 names、或全是空名）
-    case badShape(String)
+    case badShape(String, ChatMeta)
+    /// 输出被 max_tokens 截断，正文没写完
+    case truncated(String, ChatMeta)
+    /// 只有思考过程，正文一个字的答案都没有
+    case thinkingOnly(String, ChatMeta)
     /// 一个字的正文都没有
     case empty(String)
 
@@ -362,6 +416,10 @@ enum AIServiceError: LocalizedError {
             return "模型这次没有按 JSON 返回。\n原文记在下面的日志里，可以先复制出来看看它到底写了什么，再回去改提示词。"
         case .badShape:
             return "返回的内容是 JSON，但结构不对：没读到可用的 names。\n日志里是模型的原话，对照着调一下提示词里的字段名与格式。"
+        case .truncated:
+            return "输出被上限截断了（finish_reason=length）。\n推理模型的思考也算在 max_tokens 里，思考把预算吃掉，正文还没开始写。把「最大输出」调大、或把「思考档位」降到「低」，再试一次。"
+        case .thinkingOnly:
+            return "模型只写了思考过程，正文是空的。\n这是推理模型的常见情况：思考用光了输出预算，或者还没想完就被截断。把「思考档位」降到「低」、「最大输出」调大，再试一次。"
         case .empty:
             return "模型返回了空内容。\n日志里是这次接口的原始响应，可以看看是不是被风控或额度拦了。"
         }
@@ -372,7 +430,8 @@ enum AIServiceError: LocalizedError {
         switch self {
         case .http(_, let body):
             return body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : body
-        case .notJSON(let raw), .badShape(let raw), .empty(let raw):
+        case .notJSON(let raw, _), .badShape(let raw, _),
+             .truncated(let raw, _), .thinkingOnly(let raw, _), .empty(let raw):
             return raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : raw
         default:
             return nil
@@ -383,7 +442,17 @@ enum AIServiceError: LocalizedError {
     var logTitle: String {
         switch self {
         case .http: return "接口原始响应"
+        case .truncated, .thinkingOnly: return "模型思考过程（没有正文）"
         default: return "模型原始返回"
+        }
+    }
+
+    var meta: ChatMeta {
+        switch self {
+        case .notJSON(_, let m), .badShape(_, let m), .truncated(_, let m), .thinkingOnly(_, let m):
+            return m
+        default:
+            return .none
         }
     }
 }
@@ -411,11 +480,19 @@ enum AIErrorText {
 }
 
 enum AIService {
-    /// 发一次对话，返回模型文本
+    /// 一次对话的完整结果：正文、思考、结束原因、token 用量
+    struct ChatReply {
+        var content: String = ""
+        var reasoning: String = ""
+        var meta: ChatMeta = .none
+    }
+
+    /// 发一次对话。正文与思考分开返回，绝不把思考当答案。
     static func chat(config: AIConfig,
                      messages: [[String: String]],
-                     maxTokens: Int = 8000,
-                     timeoutOverride: Int? = nil) async throws -> String {
+                     maxTokens: Int? = nil,
+                     timeoutOverride: Int? = nil,
+                     jsonMode: Bool = false) async throws -> ChatReply {
         guard config.isReady else { throw AIServiceError.noToken }
         let resolved = AIEndpoint.resolve(config.baseURL)
         guard let endpoint = resolved.url,
@@ -430,6 +507,7 @@ enum AIService {
         }
         guard let url = comp.url else { throw AIServiceError.badURL }
 
+        let budget = min(200_000, max(2000, maxTokens ?? config.maxTokens))
         let seconds = min(900, max(20, timeoutOverride ?? config.timeout))
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -438,12 +516,20 @@ enum AIService {
                      forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": config.model.trimmingCharacters(in: .whitespaces),
             "messages": messages,
-            "max_tokens": maxTokens,
-            "temperature": 0.85
+            "max_tokens": budget
         ]
+        // M3.1 系列的思考无法关闭，只能调档位；默认 max 会想很久，取名用低档就够
+        if config.sendsEffort {
+            body["reasoning_effort"] = config.effort
+        }
+        // JSON 模式：让服务端保证输出是 JSON 对象；个别兼容网关不认，400 时自动退回
+        let useJSONMode = jsonMode
+        if useJSONMode {
+            body["response_format"] = ["type": "json_object"]
+        }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let cfg = URLSessionConfiguration.default
@@ -451,7 +537,15 @@ enum AIService {
         cfg.timeoutIntervalForResource = TimeInterval(seconds + 30)
         cfg.waitsForConnectivity = true
         let session = URLSession(configuration: cfg)
-        let (data, resp) = try await session.data(for: req)
+        var (data, resp) = try await session.data(for: req)
+
+        if useJSONMode,
+           let http = resp as? HTTPURLResponse, http.statusCode == 400,
+           (String(data: data, encoding: .utf8) ?? "").lowercased().contains("response_format") {
+            body.removeValue(forKey: "response_format")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            (data, resp) = try await session.data(for: req)
+        }
 
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw AIServiceError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
@@ -461,13 +555,27 @@ enum AIService {
         if let code = envelope?.base_resp?.status_code, code != 0 {
             throw AIServiceError.api(envelope?.base_resp?.status_msg ?? "status_code \(code)")
         }
-        let message = envelope?.choices?.first?.message
-        let candidates = [message?.content, message?.reasoning_content, envelope?.choices?.first?.text, envelope?.reply]
-        for c in candidates {
-            let t = (c ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !t.isEmpty { return t }
+        let choice = envelope?.choices?.first
+        let message = choice?.message
+        var meta = ChatMeta(
+            model: config.model,
+            effort: config.sendsEffort ? config.effort : "",
+            finish: choice?.finish_reason ?? "",
+            promptTokens: envelope?.usage?.prompt_tokens,
+            completionTokens: envelope?.usage?.completion_tokens
+        )
+        if meta.completionTokens == nil, let t = envelope?.usage?.total_tokens, let p = meta.promptTokens {
+            meta.completionTokens = max(0, t - p)
         }
-        throw AIServiceError.empty(String(data: data, encoding: .utf8) ?? "")
+
+        let content = (message?.content ?? choice?.text ?? envelope?.reply ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let reasoning = (message?.reasoning_content ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if content.isEmpty && reasoning.isEmpty {
+            throw AIServiceError.empty(String(data: data, encoding: .utf8) ?? "")
+        }
+        return ChatReply(content: content, reasoning: reasoning, meta: meta)
     }
 
     /// 拉取模型列表：GET /v1/models
@@ -498,7 +606,8 @@ enum AIService {
         }
         let list = parseModelList(data)
         guard !list.isEmpty else {
-            throw AIServiceError.badShape(String(data: data, encoding: .utf8) ?? "")
+            throw AIServiceError.badShape(String(data: data, encoding: .utf8) ?? "",
+                                          ChatMeta(model: config.model, finish: "models"))
         }
         return list
     }
@@ -548,13 +657,15 @@ enum AIService {
     }
 
     static func ping(config: AIConfig) async throws -> String {
-        let text = try await chat(
+        let reply = try await chat(
             config: config,
             messages: [["role": "user", "content": "只回复两个字：可以"]],
-            maxTokens: 32,
+            maxTokens: 1200,
             timeoutOverride: min(config.timeout, 45)
         )
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reply.content.isEmpty { return reply.content }
+        // 推理模型把预算全用在思考上也算连通
+        return reply.reasoning.isEmpty ? "（空）" : "（思考已返回，正文为空）"
     }
 
     static let tapFormatter: DateFormatter = {
@@ -570,15 +681,36 @@ enum AIService {
             ["role": "system", "content": prompt],
             ["role": "user", "content": "请严格按约定格式只输出 JSON。"]
         ]
-        let text = try await chat(config: config, messages: messages)
-        guard let json = extractJSON(text) else {
-            throw AIServiceError.notJSON(text)
+        let reply = try await chat(config: config, messages: messages, jsonMode: true)
+        let meta = reply.meta
+
+        // 正文优先；正文空时，只有思考里确实写出了完整 JSON 才捡回来用
+        var text = reply.content
+        var json = extractJSON(text)
+        if json == nil, text.isEmpty, !reply.reasoning.isEmpty {
+            if let j = extractJSON(reply.reasoning) {
+                json = j
+                text = j
+            }
+        }
+
+        guard let json else {
+            if reply.content.isEmpty {
+                if meta.finish == "length" {
+                    throw AIServiceError.truncated(reply.reasoning, meta)
+                }
+                throw AIServiceError.thinkingOnly(reply.reasoning, meta)
+            }
+            if meta.finish == "length" {
+                throw AIServiceError.truncated(reply.content, meta)
+            }
+            throw AIServiceError.notJSON(reply.content, meta)
         }
         guard let payload = try? JSONDecoder().decode(AIPayload.self, from: Data(json.utf8)) else {
-            throw AIServiceError.badShape(text)
+            throw AIServiceError.badShape(text, meta)
         }
         let names = (payload.names ?? []).compactMap { $0.normalized }
-        guard !names.isEmpty else { throw AIServiceError.badShape(text) }
+        guard !names.isEmpty else { throw AIServiceError.badShape(text, meta) }
 
         let stamp = Int(Date().timeIntervalSince1970)
         let trueText: String
@@ -628,6 +760,12 @@ enum AIService {
         }
             let message: Msg?
             let text: String?
+            let finish_reason: String?
+        }
+        struct Usage: Decodable {
+            let prompt_tokens: Int?
+            let completion_tokens: Int?
+            let total_tokens: Int?
         }
         struct BaseResp: Decodable {
             let status_code: Int?
@@ -636,6 +774,7 @@ enum AIService {
         let choices: [Choice]?
         let reply: String?
         let base_resp: BaseResp?
+        let usage: Usage?
     }
 
     struct AIPayload: Decodable {

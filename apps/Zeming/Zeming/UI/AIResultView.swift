@@ -7,14 +7,16 @@ import SwiftUI
 struct AILogBox: View {
     var title: String = "模型原始返回"
     let text: String
+    var meta: String = ""
     var startExpanded: Bool = false
 
     @State private var expanded: Bool
     @State private var copied = false
 
-    init(title: String = "模型原始返回", text: String, startExpanded: Bool = false) {
+    init(title: String = "模型原始返回", text: String, meta: String = "", startExpanded: Bool = false) {
         self.title = title
         self.text = text
+        self.meta = meta
         self.startExpanded = startExpanded
         _expanded = State(initialValue: startExpanded)
     }
@@ -51,6 +53,17 @@ struct AILogBox: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+
+            if !meta.isEmpty {
+                Text(meta)
+                    .font(.system(size: 9.5, design: .monospaced))
+                    .foregroundStyle(DS.ink3)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 11)
+                    .padding(.bottom, 8)
+            }
 
             if expanded {
                 ScrollView(showsIndicators: true) {
@@ -354,6 +367,7 @@ struct AIFlowView: View {
     /// 失败时模型的原话
     @State private var logText = ""
     @State private var logTitle = "模型原始返回"
+    @State private var logMeta = ""
     @State private var toast: String?
 
     var body: some View {
@@ -415,10 +429,15 @@ struct AIFlowView: View {
             guard !started else { return }
             started = true
             if Probe.target == "ailog" {
-                let demo = AIServiceError.notJSON(Probe.mockRaw)
+                let demo = AIServiceError.truncated(
+                    Probe.mockRaw,
+                    ChatMeta(model: "MiniMax-M3.1-Flash", effort: "max", finish: "length",
+                             promptTokens: 2314, completionTokens: 8000)
+                )
                 errorText = AIErrorText.friendly(demo)
                 logText = Probe.mockRaw
                 logTitle = demo.logTitle
+                logMeta = demo.meta.text
                 phase = .failed
                 return
             }
@@ -576,7 +595,7 @@ struct AIFlowView: View {
                     .padding(.horizontal, 6)
 
                 if !logText.isEmpty {
-                    AILogBox(title: logTitle, text: logText, startExpanded: true)
+                    AILogBox(title: logTitle, text: logText, meta: logMeta, startExpanded: true)
                         .padding(.top, 4)
                 }
 
@@ -630,6 +649,7 @@ struct AIFlowView: View {
         result = nil
         errorText = ""
         logText = ""
+        logMeta = ""
         Task {
             do {
                 let r = try await model.generateAI(for: row, tap: tap)
@@ -642,6 +662,7 @@ struct AIFlowView: View {
                 if let e = error as? AIServiceError {
                     logText = e.rawLog ?? ""
                     logTitle = e.logTitle
+                    logMeta = e.meta.text
                 }
                 phase = .failed
             }

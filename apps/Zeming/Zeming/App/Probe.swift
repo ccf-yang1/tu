@@ -62,20 +62,14 @@ enum Probe {
         )
     }
 
-    /// 截图用：模型没按 JSON 返回时的原话
+    /// 截图用：模型只写了思考过程、被输出上限截断时的原话
     static let mockRaw = """
-    好的，我按您的提示词为「杨」姓宝宝取名。这一盘是丁未年、壬寅月、己卯日、己巳时，日主己土偏强，金数为 0，所以优先补金，其次补水。
+    We need produce JSON only, 4 names, first male male female female. Need carefully verify sources and quotes. Bazi given: 丁未 壬寅 己卯 己巳, day master 己土, 偏强, 金 0 水 1, 宜补金水.
 
-    男名：
-    1. 杨其琛（qí chēn）——「憬彼淮夷，来献其琛」，「琛」为珍宝，属金，补得直接，与「杨」连读开口响亮。
-    2. 杨清越（qīng yuè）——苏轼《石钟山记》「南声函胡，北音清越」，清字带水，越字有向上的劲。
-    3. 杨知远（zhī yuǎn）——诸葛亮《诫子书》「非宁静无以致远」，火土相生，稳住偏强的己土。
+    Male candidates: 知白（知其白，守其黑，道德经）— 白 usually metal, 知 maybe polyphonic? avoid. 秉钧（秉国之钧，四方是维，诗经·小雅）— 钧 is metal, usable. 钦明（钦明文思安安，尚书·尧典）— 钦 is metal. 修远（路漫漫其修远兮）— 远 has yuǎn/yuàn, avoid. 日新（苟日新，日日新）— 新 is metal, but 日 might read as fire.
 
-    女名：
-    4. 杨静姝（jìng shū）——「静女其姝，俟我于城隅」，双金补金，字面干净。
-    5. 杨汀兰（tīng lán）——「岸芷汀兰，郁郁青青」，汀字带水，兰字属木，水生木、木疏土。
-    6. 杨曦月（xī yuè）——曦光月色，一火一水，冷暖相济；属四时意象，没有原句。
+    Female candidates: 新雨（空山新雨后）— 新 metal, 雨 water, natural. 清嘉（重湖叠巘清嘉）— 清 water, 嘉 wood. 洵美（洵美且异）— 洵 water, 美 water. 锦书（云中谁寄锦书来）— 锦 metal.
 
-    说明：以上名字的五行按字义粗判，出处请再核对一遍。如果您希望更偏「书卷气」或更偏「清冷感」，我可以再出一组。
+    Need each at least one metal or water. Need reasons <=45 chars. Need summary <=40. Check tones with surname Yang: 杨秉钧 2-3-1 okay, 杨钦明 2-1-2 okay, 杨新雨 2-1-3 okay, 杨清嘉 2-1-1 slightly flat. Need check whether 「修竹」is a common phrase and whether 竹 is wood—wait, the output must be valid JSON, and I still need to verify
     """
 }

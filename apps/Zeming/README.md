@@ -27,7 +27,7 @@ open Zeming.xcodeproj
 
 ## AI 取名
 
-设置 → 大模型 API 配置：默认 MiniMax（`https://api.minimaxi.com/v1`，`MiniMax-M3.1-Flash`，OpenAI 兼容 `/v1/chat/completions`），填 Token 即可；也可换成任意 OpenAI 兼容接口。地址只填到 `/v1` 会自动补全，误填 `http://` 会按 https 处理。点「模型」会 `GET /v1/models` 拉列表（可搜索、可手填），请求超时可选 1/2/3/5/10 分钟，默认 3 分钟。设置 → 提示词模版：预置完整起名逻辑，支持 `{{surname}}` / `{{bazi}}` / `{{direction}}` 等占位符，可自行改写。
+设置 → 大模型 API 配置：默认 MiniMax（`https://api.minimaxi.com/v1`，`MiniMax-M3.1-Flash`，OpenAI 兼容 `/v1/chat/completions`），填 Token 即可；也可换成任意 OpenAI 兼容接口。地址只填到 `/v1` 会自动补全，误填 `http://` 会按 https 处理。点「模型」会 `GET /v1/models` 拉列表（可搜索、可手填），请求超时可选 1/2/3/5/10 分钟，默认 3 分钟；最大输出 8k/16k/32k/64k（默认 16k），思考档位 low/medium/high/max（默认 low，仅 M3.1 系列生效）。M3.1-Flash 的思考关不掉且计入 max_tokens，档位太高会把预算烧在思考上、content 为空。设置 → 提示词模版：预置完整起名逻辑，支持 `{{surname}}` / `{{bazi}}` / `{{direction}}` 等占位符，可自行改写。
 
 首页「AI 取名」取的是**点按钮那一秒**（精确到秒，不是选择器里的时刻）：先在预产期 44 天的排盘表里找 10 分钟格，找不到就用本机万年历现算四柱（日柱儒略日、月柱查 2019–2036 节气表、时柱五鼠遁，真太阳时近似公式）。模型返回 JSON 后渲染成面板；收藏时整份结果连同精确点击时刻一起存。获取中可一键「复制提示词」（已填好这一刻的八字、姓氏）；返回不是 JSON 时，失败页把模型原话摊在日志框里，可滚动、可复制。`-probe bazi` 对 6 个已知时刻自检排盘，`-probe ailog` / `-probe aimodels` 用来截图这两处新界面。
 

@@ -21,6 +21,7 @@ struct AIConfigView: View {
 
                 fieldGroup
                 countRow
+                outputCard
 
                 HStack(spacing: 9) {
                     GhostButton(title: testing ? "测试中…" : "测试连接", icon: "bolt.horizontal") {
@@ -304,12 +305,91 @@ struct AIConfigView: View {
         .card(padding: 13)
     }
 
+    /// 输出预算与思考档位：推理模型最容易在这里翻车
+    private var outputCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("最大输出")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.ink3)
+                Spacer(minLength: 0)
+                Text("思考也算在里面")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DS.ink3)
+            }
+            HStack(spacing: 6) {
+                ForEach(AIConfig.tokenOptions, id: \.self) { t in
+                    Button {
+                        draft.maxTokens = t
+                    } label: {
+                        Text("\(t / 1000)k")
+                            .font(.system(size: 12, weight: draft.maxTokens == t ? .semibold : .regular))
+                            .foregroundStyle(draft.maxTokens == t ? .white : DS.ink2)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 34)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(draft.maxTokens == t ? DS.accent : DS.card)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(draft.maxTokens == t ? DS.accent : DS.line2, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider().overlay(DS.line).padding(.vertical, 3)
+
+            HStack(spacing: 6) {
+                Text("思考档位")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.ink3)
+                Spacer(minLength: 0)
+                Text(draft.sendsEffort ? "只对 MiniMax M3.1 生效" : "当前模型不需要设")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DS.ink3)
+                    .lineLimit(1)
+            }
+            HStack(spacing: 6) {
+                ForEach(AIConfig.effortOptions, id: \.self) { e in
+                    Button {
+                        draft.effort = e
+                    } label: {
+                        Text(AIConfig.effortLabel(e))
+                            .font(.system(size: 12, weight: draft.effort == e ? .semibold : .regular))
+                            .foregroundStyle(draft.effort == e ? .white : DS.ink2)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 34)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(draft.effort == e ? DS.accent : DS.card)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(draft.effort == e ? DS.accent : DS.line2, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .opacity(draft.sendsEffort ? 1 : 0.45)
+
+            Text("档位越高想得越久、越吃 token。取名用「低」就够；遇到「只有思考没有正文」，先降档位、再加大输出。")
+                .font(.system(size: 9.5))
+                .foregroundStyle(DS.ink3)
+                .lineSpacing(3)
+        }
+        .card(padding: 13)
+    }
+
     private var note: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("说明")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DS.ink2)
-            Text("· 地址写到 /v1 即可，App 会自动请求 /v1/chat/completions；填完整路径也认。\n· 点「模型」那一行会向 /v1/models 要一份列表，直接挑；服务商没开放这个接口时手动填模型名一样能用。\n· 必须是 https:// 开头（系统不允许明文 http），误填 http 会自动按 https 处理。\n· Token 只存在这台手机上（UserDefaults），不会上传到任何第三方；取名时才把「这一刻的八字 + 提示词」发给这个接口。\n· 返回 401 多半是 Token 错了；404 多为地址或模型名不对。\n· 超时默认 3 分钟：M3.1-Flash 思考档位高时会久一点，等不及可调到 5 或 10 分钟，或把模型换成 MiniMax-M3。等待时别锁屏、别切后台，系统会挂起请求。\n· 国内站连不上时，可把地址换成国际站 https://api.minimax.io/v1。")
+            Text("· 地址写到 /v1 即可，App 会自动请求 /v1/chat/completions；填完整路径也认。\n· 点「模型」那一行会向 /v1/models 要一份列表，直接挑；服务商没开放这个接口时手动填模型名一样能用。\n· 必须是 https:// 开头（系统不允许明文 http），误填 http 会自动按 https 处理。\n· Token 只存在这台手机上（UserDefaults），不会上传到任何第三方；取名时才把「这一刻的八字 + 提示词」发给这个接口。\n· 返回 401 多半是 Token 错了；404 多为地址或模型名不对。\n· M3.1-Flash 的思考关不掉，思考也算在 max_tokens 里：档位默认给了「低」，输出给了 16k。日志里出现「只有思考没有正文」或 finish=length，就是预算不够——先降档位，再把输出调到 32k。\n· 超时默认 3 分钟：M3.1-Flash 思考档位高时会久一点，等不及可调到 5 或 10 分钟，或把模型换成 MiniMax-M3。等待时别锁屏、别切后台，系统会挂起请求。\n· 国内站连不上时，可把地址换成国际站 https://api.minimax.io/v1。")
                 .font(.system(size: 10.5))
                 .foregroundStyle(DS.ink3)
                 .lineSpacing(4)
