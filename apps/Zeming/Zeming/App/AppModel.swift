@@ -1,0 +1,260 @@
+import SwiftUI
+import Combine
+
+@MainActor
+final class AppModel: ObservableObject {
+    // 数据
+    @Published private(set) var rows: [BaziRow] = []
+    @Published private(set) var names: [NameEntry] = []
+    @Published private(set) var dates: [String] = []
+    @Published private(set) var loadError: String?
+    @Published private(set) var version: String = ""
+
+    // 导航
+    @Published var tab: Int = 0
+    @Published var selectedDate: String = "2027-03-01"
+    @Published var selectedTime: String = "10:00"
+    /// 递增时排盘 Tab 的导航栈回到首页
+    @Published var homePathReset: Int = 0
+
+    // 收藏
+    @Published private(set) var favoriteNames: [String] = []
+    @Published private(set) var favoriteMoments: [String] = []
+
+    private var rowIndex: [String: BaziRow] = [:]
+    private var rowsByDate: [String: [BaziRow]] = [:]
+    private var dayDirectionCache: [String: String] = [:]
+    private var spanCache: [String: [(date: String, count: Int)]] = [:]
+    private let defaults = UserDefaults.standard
+    private let favNamesKey = "zeming.fav.names"
+    private let favMomentsKey = "zeming.fav.moments"
+
+    init() {
+        loadFavorites()
+        loadData()
+    }
+
+    // MARK: 载入
+
+    private func loadData() {
+        guard let url = Bundle.main.url(forResource: "zeming", withExtension: "json") else {
+            loadError = "包内数据文件缺失（zeming.json）"
+            return
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            let decoded = try JSONDecoder().decode(ZemData.self, from: data)
+            rows = decoded.rows
+            names = decoded.names
+            version = decoded.version
+
+            var byDate: [String: [BaziRow]] = [:]
+            for r in decoded.rows {
+                rowIndex[r.id] = r
+                byDate[r.date, default: []].append(r)
+            }
+            for key in byDate.keys {
+                byDate[key]?.sort { $0.time < $1.time }
+            }
+            rowsByDate = byDate
+            dates = byDate.keys.sorted()
+
+            if rowIndex[selectedDate + "|" + selectedTime] == nil,
+               let first = dates.first {
+                selectedDate = first
+                selectedTime = byDate[first]?.first?.time ?? "00:00"
+            }
+        } catch {
+            loadError = "数据解析失败：\(error.localizedDescription)"
+        }
+    }
+
+    // MARK: 当前时刻
+
+    var currentRow: BaziRow? {
+        rowIndex[selectedDate + "|" + selectedTime]
+    }
+
+    func row(date: String, time: String) -> BaziRow? {
+        rowIndex[date + "|" + time]
+    }
+
+    func rows(on date: String) -> [BaziRow] {
+        rowsByDate[date] ?? []
+    }
+
+    var dateText: String {
+        currentRow?.dayText ?? selectedDate
+    }
+
+    var rangeText: String {
+        guard let d = dates.first, let l = dates.last else { return "—" }
+        return shortDate(d) + " – " + shortDate(l)
+    }
+
+    func shortDate(_ d: String) -> String {
+        let p = d.split(separator: "-")
+        guard p.count == 3, let m = Int(p[1]), let day = Int(p[2]) else { return d }
+        return "\(m)/\(day)"
+    }
+
+    var dayCount: Int { dates.count }
+
+    // MARK: 日期摘要（当天主推方向）
+
+    func dayDirection(_ date: String) -> String {
+        if let c = dayDirectionCache[date] { return c }
+        let list = rowsByDate[date] ?? []
+        var count: [String: Int] = [:]
+        for r in list { count[r.direction, default: 0] += 1 }
+        let top = count.max { $0.value < $1.value }?.key ?? "—"
+        dayDirectionCache[date] = top
+        return top
+    }
+
+    // MARK: 名字匹配
+
+    /// 当前这一盘的男女候选（已排序）
+    func candidates(sex: String) -> [NameEntry] {
+        guard let row = currentRow else { return [] }
+        return candidates(for: row, sex: sex)
+    }
+
+    /// 指定一盘、指定性别的候选
+    func candidates(for row: BaziRow, sex: String) -> [NameEntry] {
+        ZemLogic.rank(names.filter { $0.sex == sex }, wanted: row.wanted)
+    }
+
+    /// 当前这一盘命中宜补的名字总数
+    func candidateTotal(sex: String) -> Int {
+        candidates(sex: sex).count
+    }
+
+    /// 某个方向能命中的名字数（用于候选页文案）
+    func matchCount(wanted: Set<String>, sex: String) -> Int {
+        names.filter { $0.sex == sex && $0.hitCount(wanted) > 0 }.count
+    }
+
+    // MARK: 适配时段
+
+    /// 名字 → 每天合适的格数（首次计算后缓存）
+    func spanDays(for name: NameEntry) -> [(date: String, count: Int)] {
+        if let cached = spanCache[name.id] { return cached }
+        let els = Set(name.els)
+        var per: [String: Int] = [:]
+        for r in rows where !els.isDisjoint(with: r.wanted) {
+            per[r.date, default: 0] += 1
+        }
+        let out = dates.map { ($0, per[$0] ?? 0) }
+        spanCache[name.id] = out
+        return out
+    }
+
+    func spanTotal(for name: NameEntry) -> Int {
+        spanDays(for: name).reduce(0) { $0 + $1.count }
+    }
+
+    func spanTopDays(for name: NameEntry, limit: Int = 8) -> [(date: String, count: Int)] {
+        spanDays(for: name).sorted { $0.count > $1.count }.prefix(limit).map { $0 }
+    }
+
+    /// 某天里适合这个名字的所有格
+    func matchingSlots(for name: NameEntry, date: String) -> [BaziRow] {
+        let els = Set(name.els)
+        return (rowsByDate[date] ?? []).filter { !els.isDisjoint(with: $0.wanted) }
+    }
+
+    /// 从详情跳到某天的第一个合适时刻
+    func jump(to date: String, name: NameEntry) {
+        selectedDate = date
+        if let first = matchingSlots(for: name, date: date).first {
+            selectedTime = first.time
+        }
+        tab = 0
+        homePathReset += 1
+    }
+
+    func jump(to date: String) {
+        selectedDate = date
+        if let first = rowsByDate[date]?.first {
+            selectedTime = first.time
+        }
+        tab = 0
+        homePathReset += 1
+    }
+
+    // MARK: 收藏
+
+    func isNameFavorite(_ id: String) -> Bool { favoriteNames.contains(id) }
+    func isMomentFavorite(_ id: String) -> Bool { favoriteMoments.contains(id) }
+
+    func toggleName(_ id: String) {
+        if let i = favoriteNames.firstIndex(of: id) {
+            favoriteNames.remove(at: i)
+        } else {
+            favoriteNames.append(id)
+        }
+        defaults.set(favoriteNames, forKey: favNamesKey)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    func toggleMoment(_ id: String) {
+        if let i = favoriteMoments.firstIndex(of: id) {
+            favoriteMoments.remove(at: i)
+        } else {
+            favoriteMoments.append(id)
+        }
+        defaults.set(favoriteMoments, forKey: favMomentsKey)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    var favoriteMomentsSorted: [BaziRow] {
+        favoriteMoments.compactMap { rowIndex[$0] }
+            .sorted { $0.id > $1.id }
+    }
+
+    var favoriteNamesSorted: [NameEntry] {
+        let map = Dictionary(uniqueKeysWithValues: names.map { ($0.id, $0) })
+        return favoriteNames.compactMap { map[$0] }
+    }
+
+    func clearFavorites() {
+        favoriteNames.removeAll()
+        favoriteMoments.removeAll()
+        defaults.set([String](), forKey: favNamesKey)
+        defaults.set([String](), forKey: favMomentsKey)
+    }
+
+    private func loadFavorites() {
+        favoriteNames = defaults.stringArray(forKey: favNamesKey) ?? []
+        favoriteMoments = defaults.stringArray(forKey: favMomentsKey) ?? []
+    }
+
+    // MARK: 名字库筛选
+
+    func library(sex: String, element: String, query: String) -> [NameEntry] {
+        var list = names
+        if sex == "男" { list = list.filter { $0.sex == "男" } }
+        if sex == "女" { list = list.filter { $0.sex == "女" } }
+        if element != "全部" { list = list.filter { $0.main == element } }
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty {
+            let lower = q.lowercased()
+            list = list.filter {
+                $0.name.contains(q)
+                || $0.py.lowercased().contains(lower)
+                || $0.src.contains(q)
+                || $0.mean.contains(q)
+            }
+        }
+        return list
+    }
+
+    func names(in element: String) -> [NameEntry] {
+        names.filter { $0.main == element }
+    }
+
+    func elementCount(_ element: String) -> Int {
+        names.filter { $0.main == element }.count
+    }
+}

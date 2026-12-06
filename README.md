@@ -13,6 +13,7 @@
 | [GitDesk](apps/GitDesk/README.md) | 管 GitHub 账号、仓库与令牌 | `com.gitdesk.app` | iOS 16.0 | Actions → **Build GitDesk** |
 | [PrepList](apps/PrepList/README.md) | 孕育清单 | `com.preplist.app` | iOS 16.0 | Actions → **Build PrepList** |
 | [InferFlux](apps/InferFlux/README.md) | InferFlux | `com.inferflux.app` | iOS 16.0 | Actions → **Build InferFlux** |
+| [Zeming](apps/Zeming/README.md) | 择名 | `com.zeming.app` | iOS 16.0 | Actions → **Build Zeming** |
 
 ## 目录结构
 

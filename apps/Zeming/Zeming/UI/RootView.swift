@@ -1,0 +1,63 @@
+import SwiftUI
+
+struct RootView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var homePath = NavigationPath()
+
+    var body: some View {
+        Group {
+            if let error = model.loadError {
+                LoadErrorView(message: error)
+            } else {
+                TabView(selection: $model.tab) {
+                    NavigationStack(path: $homePath) {
+                        HomeView()
+                            .appRoutes()
+                    }
+                    .tabItem { Label("排盘", systemImage: "sun.max") }
+                    .tag(0)
+
+                    NavigationStack {
+                        LibraryView()
+                            .appRoutes()
+                    }
+                    .tabItem { Label("名字库", systemImage: "book.closed") }
+                    .tag(1)
+
+                    NavigationStack {
+                        FavoritesView()
+                            .appRoutes()
+                    }
+                    .tabItem { Label("收藏", systemImage: "heart") }
+                    .tag(2)
+                }
+                .tint(DS.accent)
+                .onChange(of: model.homePathReset) { _ in
+                    homePath = NavigationPath()
+                }
+            }
+        }
+        .pageBackground()
+    }
+}
+
+private struct LoadErrorView: View {
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 38, weight: .light))
+                .foregroundStyle(DS.ink3)
+            Text("数据没能载入")
+                .font(.system(size: 19, weight: .bold))
+                .foregroundStyle(DS.ink)
+            Text(message + "\n试试覆盖安装，不要先卸载（会丢收藏）。")
+                .font(.system(size: 12.5))
+                .foregroundStyle(DS.ink2)
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+                .padding(.horizontal, 30)
+        }
+    }
+}
