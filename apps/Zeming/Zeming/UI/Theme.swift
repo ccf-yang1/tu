@@ -211,6 +211,7 @@ private func subtitle(_ entry: NameEntry) -> String {
 
 struct NameRow: View {
     let entry: NameEntry
+    var surname: String = "杨"
     var showSex: Bool = false
     var favorite: Bool = false
     var onFav: () -> Void
@@ -219,7 +220,7 @@ struct NameRow: View {
         HStack(alignment: .top, spacing: 11) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(entry.name)
+                    Text(entry.full(surname))
                         .font(DS.serif(21, .semibold))
                         .foregroundStyle(DS.ink)
                     Text(entry.py)

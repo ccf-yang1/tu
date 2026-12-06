@@ -4,21 +4,41 @@ import Foundation
 
 struct NameEntry: Codable, Identifiable, Hashable {
     let id: String
+    /// 双字名，不含姓
     let name: String
     let py: String
     let sex: String
     let main: String
     let els: [String]
+    /// 出处大类：诗经 / 楚辞 / 诗词 / 诸子 / 典籍 / 成语 / 山川 / 四时 / 祝愿
+    let cat: String
     let src: String
     let quote: String
     let mean: String
     let short: String
+    /// 气质：清雅 / 温润 / 疏朗 / 大气 / 灵动 / 书卷 / 英气 / 质朴
+    let style: String
+    /// 常见度：0 常见，1 适中，2 少见
+    let rare: Int
+
+    /// 加上姓氏的全名
+    func full(_ surname: String) -> String {
+        surname + name
+    }
 
     /// 去重后的五行（金金 → 金）
     var elementLabel: String {
         var out: [String] = []
         for e in els where !out.contains(e) { out.append(e) }
         return out.joined()
+    }
+
+    var rarityText: String {
+        switch rare {
+        case 0: return "常见"
+        case 2: return "少见"
+        default: return "适中"
+        }
     }
 
     /// 这一盘宜补里，这个名占了几个字
@@ -96,6 +116,8 @@ struct ZemData: Codable {
 
 enum ZemLogic {
     static let elementsOrder = ["金", "木", "水", "火", "土"]
+    static let catOptions = ["诗经", "楚辞", "诗词", "诸子", "典籍", "成语", "山川", "四时", "祝愿"]
+    static let styleOptions = ["清雅", "温润", "疏朗", "大气", "灵动", "书卷", "英气", "质朴"]
 
     /// 主补方向：取第一个五行字；风格词映射到最接近的五行
     static func primaryElement(of direction: String) -> String? {

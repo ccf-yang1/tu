@@ -22,6 +22,7 @@ struct CandidatesView: View {
                     NavigationLink(value: Route.detail(entry)) {
                         NameRow(
                             entry: entry,
+                            surname: model.surname,
                             favorite: model.isNameFavorite(entry.id),
                             onFav: { model.toggleName(entry.id) }
                         )
@@ -35,6 +36,7 @@ struct CandidatesView: View {
                     NavigationLink(value: Route.detail(entry)) {
                         NameRow(
                             entry: entry,
+                            surname: model.surname,
                             favorite: model.isNameFavorite(entry.id),
                             onFav: { model.toggleName(entry.id) }
                         )

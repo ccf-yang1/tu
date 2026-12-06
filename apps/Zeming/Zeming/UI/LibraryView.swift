@@ -3,50 +3,41 @@ import SwiftUI
 struct LibraryView: View {
     @EnvironmentObject private var model: AppModel
     @State private var sex = "全部"
+    @State private var cat = "全部"
+    @State private var style = "全部"
     @State private var element = "全部"
+    @State private var showSurname = false
 
     private var list: [NameEntry] {
-        model.library(sex: sex, element: element, query: "")
+        model.library(sex: sex, cat: cat, style: style, element: element)
+    }
+
+    private var filtering: Bool {
+        sex != "全部" || cat != "全部" || style != "全部" || element != "全部"
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 12) {
-                NavigationLink(value: Route.search("")) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 14))
-                            .foregroundStyle(DS.ink3)
-                        Text("搜名字、拼音、出处或用意")
-                            .font(.system(size: 13))
-                            .foregroundStyle(DS.ink3)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 42)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(DS.card)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(DS.line, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-
+            VStack(spacing: 10) {
+                searchBar
+                surnameBar
                 sexSegment
-                elementChips
-                elementCatalog
+                elementRow
+                catRow
+                styleRow
 
                 SectionLabel(
-                    title: element == "全部" ? "全部名字" : element + "行名字",
-                    trailing: "\(list.count) 个" + (element == "全部" ? " · 五行各 16" : "")
+                    title: filtering ? "筛选结果" : "全部名字",
+                    trailing: filtering ? "\(list.count) 个 / 共 \(model.names.count)" : "\(list.count) 个"
                 )
+                .padding(.top, 2)
 
                 LazyVStack(spacing: 8) {
                     ForEach(list) { entry in
                         NavigationLink(value: Route.detail(entry)) {
                             NameRow(
                                 entry: entry,
+                                surname: model.surname,
                                 showSex: true,
                                 favorite: model.isNameFavorite(entry.id),
                                 onFav: { model.toggleName(entry.id) }
@@ -58,12 +49,14 @@ struct LibraryView: View {
 
                 if list.isEmpty {
                     EmptyStateView(
-                        icon: "magnifyingglass",
-                        title: "没有找到",
-                        message: "换个五行看看，或者清空筛选。",
+                        icon: "line.3.horizontal.decrease.circle",
+                        title: "这个组合没有名字",
+                        message: "同时选了「\(cat)」「\(style)」「\(element)」，名字库里没有交集。少选一个条件试试。",
                         actionTitle: "清空筛选",
                         action: {
                             sex = "全部"
+                            cat = "全部"
+                            style = "全部"
                             element = "全部"
                         }
                     )
@@ -85,7 +78,77 @@ struct LibraryView: View {
                 }
             }
         }
+        .sheet(isPresented: $showSurname) {
+            SurnameSheet()
+                .environmentObject(model)
+        }
     }
+
+    // MARK: 搜索
+
+    private var searchBar: some View {
+        NavigationLink(value: Route.search("")) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14))
+                    .foregroundStyle(DS.ink3)
+                Text("搜名字、拼音、出处、气质")
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.ink3)
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 42)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(DS.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(DS.line, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: 姓氏
+
+    private var surnameBar: some View {
+        Button {
+            showSurname = true
+        } label: {
+            HStack(spacing: 10) {
+                Text("姓氏")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DS.ink3)
+                Text(model.surname)
+                    .font(DS.serif(21, .bold))
+                    .foregroundStyle(DS.ink)
+                Text("改")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(DS.accent)
+                    .padding(.horizontal, 6)
+                    .frame(height: 18)
+                    .background(Capsule().fill(DS.accentSoft))
+                Spacer()
+                Text("例：\(model.surname)\(list.first?.name ?? "其琛")")
+                    .font(DS.serif(12.5))
+                    .foregroundStyle(DS.ink3)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(DS.ink3)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 52)
+            .background(
+                RoundedRectangle(cornerRadius: 13, style: .continuous).fill(DS.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(DS.line, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: 性别
 
     private var sexSegment: some View {
         HStack(spacing: 0) {
@@ -117,16 +180,27 @@ struct LibraryView: View {
         )
     }
 
-    private var elementChips: some View {
-        HStack(spacing: 6) {
-            chip("全部", label: "全部五行", color: DS.accent)
+    // MARK: 五行
+
+    private var elementRow: some View {
+        HStack(spacing: 5) {
+            elementChip("全部", label: "五行", color: DS.ink)
             ForEach(ZemLogic.elementsOrder, id: \.self) { e in
-                chip(e, label: "\(e) \(model.elementCount(e))", color: DS.elementColor(e))
+                elementChip(e, label: "\(e) \(model.elementCount(e))", color: DS.elementColor(e))
             }
+            NavigationLink(value: Route.elementPick(element == "全部" ? "金" : element)) {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DS.ink2)
+                    .frame(width: 30, height: 29)
+                    .background(Capsule().fill(DS.card))
+                    .overlay(Capsule().stroke(DS.line2, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
         }
     }
 
-    private func chip(_ value: String, label: String, color: Color) -> some View {
+    private func elementChip(_ value: String, label: String, color: Color) -> some View {
         let active = element == value
         return Button {
             element = value
@@ -135,63 +209,215 @@ struct LibraryView: View {
                 .font(.system(size: 10.5, weight: active ? .semibold : .regular))
                 .foregroundStyle(active ? .white : color)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 4)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity)
                 .frame(height: 29)
-                .background(
-                    Capsule().fill(active ? color : DS.card)
-                )
-                .overlay(
-                    Capsule().stroke(active ? color : DS.line2, lineWidth: 1)
-                )
+                .background(Capsule().fill(active ? color : DS.card))
+                .overlay(Capsule().stroke(active ? color : DS.line2, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
 
-    private var elementCatalog: some View {
-        NavigationLink(value: Route.elementPick("金")) {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack {
-                    Text("按五行挑名字")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(DS.ink)
-                    Spacer()
-                    Text("每一行适合用什么字")
-                        .font(.system(size: 10))
-                        .foregroundStyle(DS.ink3)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(DS.ink3)
-                }
+    // MARK: 来源
+
+    private var catRow: some View {
+        HStack(spacing: 8) {
+            chipLabel("来源")
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(ZemLogic.elementsOrder, id: \.self) { e in
-                        VStack(spacing: 3) {
-                            Text(e)
-                                .font(DS.serif(16, .bold))
-                                .foregroundStyle(DS.elementColor(e))
-                            Text(ElementPicks.samples[e] ?? "")
-                                .font(.system(size: 8))
-                                .foregroundStyle(DS.ink3)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(hex: 0xFCFAF5))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(Color(hex: 0xF0E7D9), lineWidth: 1)
-                        )
+                    catChip("全部", count: model.names.count)
+                    ForEach(ZemLogic.catOptions, id: \.self) { c in
+                        catChip(c, count: model.catCount(c))
                     }
                 }
+                .padding(.vertical, 1)
             }
-            .card(padding: 12)
+        }
+    }
+
+    private func catChip(_ value: String, count: Int) -> some View {
+        let active = cat == value
+        return Button {
+            cat = value
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } label: {
+            HStack(spacing: 3) {
+                Text(value)
+                Text("\(count)")
+                    .font(.system(size: 9))
+                    .opacity(0.65)
+            }
+            .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+            .foregroundStyle(active ? .white : DS.ink2)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Capsule().fill(active ? DS.accent : DS.card))
+            .overlay(Capsule().stroke(active ? DS.accent : DS.line2, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: 气质
+
+    private var styleRow: some View {
+        HStack(spacing: 8) {
+            chipLabel("气质")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    styleChip("全部", count: model.names.count)
+                    ForEach(ZemLogic.styleOptions, id: \.self) { s in
+                        styleChip(s, count: model.styleCount(s))
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+        }
+    }
+
+    private func styleChip(_ value: String, count: Int) -> some View {
+        let active = style == value
+        return Button {
+            style = value
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } label: {
+            HStack(spacing: 3) {
+                Text(value)
+                Text("\(count)")
+                    .font(.system(size: 9))
+                    .opacity(0.65)
+            }
+            .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+            .foregroundStyle(active ? .white : DS.ink2)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Capsule().fill(active ? DS.ink : DS.card))
+            .overlay(Capsule().stroke(active ? DS.ink : DS.line2, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func chipLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10.5))
+            .foregroundStyle(DS.ink3)
+            .frame(width: 26, alignment: .leading)
+    }
+}
+
+// MARK: - 改姓氏
+
+struct SurnameSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private let common = ["杨", "王", "李", "张", "刘", "陈", "周", "吴", "徐", "孙",
+                          "赵", "黄", "林", "何", "高", "马", "罗", "梁", "宋", "郑"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("改姓氏")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(DS.ink)
+                Spacer()
+                Button("取消") { dismiss() }
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.ink3)
+            }
+            .padding(.top, 4)
+
+            HStack(spacing: 8) {
+                TextField("输入姓氏", text: $text)
+                    .font(DS.serif(26, .semibold))
+                    .foregroundStyle(DS.ink)
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit { save() }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 14)
+                    .frame(height: 58)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(DS.card)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(focused ? DS.accent.opacity(0.55) : DS.line, lineWidth: 1)
+                    )
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(DS.ink3)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Text("单姓或复姓都行。名字库里都是双字名，会拼成「\(displayExample)」。")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.ink3)
+                .lineSpacing(3)
+
+            Text("常见姓氏")
+                .font(.system(size: 10.5))
+                .foregroundStyle(DS.ink3)
+                .padding(.top, 2)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 5), spacing: 7) {
+                ForEach(common, id: \.self) { s in
+                    Button {
+                        text = s
+                    } label: {
+                        Text(s)
+                            .font(DS.serif(16, .semibold))
+                            .foregroundStyle(text == s ? .white : DS.ink)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 38)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(text == s ? DS.accent : DS.card)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(text == s ? DS.accent : DS.line, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            PrimaryButton(title: "用这个姓氏", icon: "checkmark") { save() }
+                .padding(.bottom, 6)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .background(DS.bg.ignoresSafeArea())
+        .presentationDetents([.height(500)])
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            text = model.surname
+            focused = true
+        }
+    }
+
+    private var displayExample: String {
+        let s = text.trimmingCharacters(in: .whitespaces)
+        return (s.isEmpty ? "杨" : String(s.prefix(2))) + "其琛"
+    }
+
+    private func save() {
+        let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !s.isEmpty {
+            model.surname = String(s.prefix(2))
+        }
+        dismiss()
     }
 }
 
@@ -207,7 +433,7 @@ struct SearchView: View {
     }
 
     private var results: [NameEntry] {
-        model.library(sex: "全部", element: "全部", query: query)
+        model.library(sex: "全部", cat: "全部", style: "全部", element: "全部", query: query)
     }
 
     var body: some View {
@@ -217,7 +443,7 @@ struct SearchView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 14))
                         .foregroundStyle(DS.ink3)
-                    TextField("名字、拼音、出处或用意", text: $query)
+                    TextField("名字、拼音、出处、气质", text: $query)
                         .font(.system(size: 13.5))
                         .focused($focused)
                         .submitLabel(.search)
@@ -264,6 +490,7 @@ struct SearchView: View {
                         NavigationLink(value: Route.detail(entry)) {
                             NameRow(
                                 entry: entry,
+                                surname: model.surname,
                                 showSex: true,
                                 favorite: model.isNameFavorite(entry.id),
                                 onFav: { model.toggleName(entry.id) }
@@ -275,7 +502,7 @@ struct SearchView: View {
                         EmptyStateView(
                             icon: "magnifyingglass",
                             title: "没有找到「\(query)」",
-                            message: "名字库里只有 \(model.names.count) 个名字。试试搜单个字，比如「清」「宁」「玉」，或者按五行筛。",
+                            message: "名字库里有 \(model.names.count) 个名字。试试搜单个字，比如「清」「宁」「玉」，或者搜出处「楚辞」「唐诗」、气质「清雅」。",
                             actionTitle: "清空搜索",
                             action: { query = "" }
                         )
@@ -360,6 +587,7 @@ struct ElementPickView: View {
                         NavigationLink(value: Route.detail(entry)) {
                             NameRow(
                                 entry: entry,
+                                surname: model.surname,
                                 favorite: model.isNameFavorite(entry.id),
                                 onFav: { model.toggleName(entry.id) }
                             )

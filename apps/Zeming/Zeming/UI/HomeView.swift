@@ -273,7 +273,7 @@ struct HomeView: View {
 
     private func previewNameRow(_ entry: NameEntry) -> some View {
         HStack(spacing: 8) {
-            Text(entry.name)
+            Text(entry.full(model.surname))
                 .font(DS.serif(20, .semibold))
                 .foregroundStyle(DS.ink)
             Text(entry.py)

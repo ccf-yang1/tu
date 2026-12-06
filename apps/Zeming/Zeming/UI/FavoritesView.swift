@@ -74,7 +74,7 @@ struct FavoritesView: View {
         ZStack(alignment: .topTrailing) {
             NavigationLink(value: Route.detail(entry)) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.name)
+                    Text(entry.full(model.surname))
                         .font(DS.serif(21, .semibold))
                         .foregroundStyle(DS.ink)
                     Text(entry.py)
@@ -166,7 +166,7 @@ struct SettingsView: View {
                     divider
                     infoRow(icon: "clock", title: "时间粒度", value: "10 分钟 · 6,336 格")
                     divider
-                    infoRow(icon: "book.closed", title: "名字库", value: "\(model.names.count) 个 · \(model.names.filter { $0.sex == "男" }.count) 男 \(model.names.filter { $0.sex == "女" }.count) 女")
+                    infoRow(icon: "book.closed", title: "名字库", value: "\(model.names.count) 个 · 9 类出处 · 五行各 40")
                     divider
                     infoRow(icon: "doc.text", title: "数据版本", value: model.version + " · 上海真太阳时")
                 }
@@ -335,7 +335,7 @@ struct AboutView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("择名 1.0")
+                Text("择名 1.1")
                     .font(DS.serif(24, .bold))
                     .foregroundStyle(DS.ink)
                 Text("把「2027-02-15 ～ 03-30 上海真太阳时 · 杨姓八字五行名字速查」这张网页表，改成能按出生时刻查的手机 App。")
@@ -343,10 +343,11 @@ struct AboutView: View {
                     .foregroundStyle(DS.ink2)
                     .lineSpacing(4)
 
-                section("数据范围", "6,336 条排盘（44 天 × 144 格），\(model.names.count) 个名字（五行各 16，男女各 40）。全部打包在本机，不联网。")
+                section("数据范围", "6,336 条排盘（44 天 × 144 格），\(model.names.count) 个双字名（五行各 40，男女各 100）。全部打包在本机，不联网。")
                 section("八字口径", "四柱按北京时间排，真太阳时用于校对时辰。跨日格、惊蛰换月等特殊情况在结果页单独标注。")
                 section("五行与宜补", "五行个数只数明面八个字，不含藏干；强弱与宜补是粗判，不是喜用神结论。不同流派可能有差异。")
-                section("名字匹配", "按名字逐字五行与宜补方向求交集，只做筛选，不打吉凶分，也不做八字合盘。")
+                section("名字来源", "出处分九类：诗经、楚辞、诗词、诸子、典籍、成语，以及山川、四时、祝愿三类意象。引文按常见版本核对，意象类不强行攀附原句。")
+                section("名字匹配", "按名字逐字五行与宜补方向求交集，只做筛选，不打吉凶分，也不做八字合盘。姓氏可改，名字库里都是双字名。")
                 section("隐私", "收藏存本机 UserDefaults，不上传、不同步。卸载 App 会一并删除。")
 
                 Text("内容仅供参考，取名请结合家人意见与读音、字义、重名率一起判断。")

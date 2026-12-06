@@ -21,6 +21,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var favoriteNames: [String] = []
     @Published private(set) var favoriteMoments: [String] = []
 
+    /// 姓氏，可改。默认「杨」。
+    @Published var surname: String = "杨" {
+        didSet {
+            let trimmed = String(surname.prefix(2))
+            if trimmed != surname {
+                surname = trimmed
+                return
+            }
+            defaults.set(surname, forKey: surnameKey)
+        }
+    }
+
     private var rowIndex: [String: BaziRow] = [:]
     private var rowsByDate: [String: [BaziRow]] = [:]
     private var dayDirectionCache: [String: String] = [:]
@@ -28,8 +40,10 @@ final class AppModel: ObservableObject {
     private let defaults = UserDefaults.standard
     private let favNamesKey = "zeming.fav.names"
     private let favMomentsKey = "zeming.fav.moments"
+    private let surnameKey = "zeming.surname"
 
     init() {
+        surname = UserDefaults.standard.string(forKey: "zeming.surname") ?? "杨"
         loadFavorites()
         loadData()
     }
@@ -230,10 +244,13 @@ final class AppModel: ObservableObject {
 
     // MARK: 名字库筛选
 
-    func library(sex: String, element: String, query: String) -> [NameEntry] {
+    func library(sex: String, cat: String = "全部", style: String = "全部",
+                 element: String = "全部", query: String = "") -> [NameEntry] {
         var list = names
         if sex == "男" { list = list.filter { $0.sex == "男" } }
         if sex == "女" { list = list.filter { $0.sex == "女" } }
+        if cat != "全部" { list = list.filter { $0.cat == cat } }
+        if style != "全部" { list = list.filter { $0.style == style } }
         if element != "全部" { list = list.filter { $0.main == element } }
         let q = query.trimmingCharacters(in: .whitespaces)
         if !q.isEmpty {
@@ -242,10 +259,20 @@ final class AppModel: ObservableObject {
                 $0.name.contains(q)
                 || $0.py.lowercased().contains(lower)
                 || $0.src.contains(q)
+                || $0.cat.contains(q)
+                || $0.style.contains(q)
                 || $0.mean.contains(q)
             }
         }
         return list
+    }
+
+    func catCount(_ cat: String) -> Int {
+        names.filter { $0.cat == cat }.count
+    }
+
+    func styleCount(_ style: String) -> Int {
+        names.filter { $0.style == style }.count
     }
 
     func names(in element: String) -> [NameEntry] {

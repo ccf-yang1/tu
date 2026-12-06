@@ -21,6 +21,7 @@ struct NameDetailView: View {
             VStack(spacing: 12) {
                 hero
                 meaningCard
+                metaCard
                 elementsCard
                 spansLink
                 disclaimer
@@ -40,10 +41,12 @@ struct NameDetailView: View {
 
     private var hero: some View {
         VStack(spacing: 8) {
-            Text(entry.name)
+            Text(entry.full(model.surname))
                 .font(DS.serif(42, .bold))
                 .foregroundStyle(DS.ink)
-            Text(entry.py)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+            Text("名 · " + entry.py)
                 .font(.system(size: 12))
                 .foregroundStyle(DS.ink3)
                 .tracking(1)
@@ -55,6 +58,11 @@ struct NameDetailView: View {
                 )
                 ElementTag(text: "五行 · " + entry.elementLabel, element: entry.main, height: 21)
                 ElementTag(text: fillText, element: entry.main, solid: true, height: 21)
+            }
+            HStack(spacing: 6) {
+                SoftTag(text: entry.cat)
+                SoftTag(text: entry.style, color: DS.gold, bg: Color(hex: 0xF6EFDF))
+                SoftTag(text: "重名 · " + entry.rarityText)
             }
             if !entry.quote.isEmpty {
                 Text("“" + entry.quote + "”")
@@ -99,6 +107,61 @@ struct NameDetailView: View {
         .card(padding: 14)
     }
 
+    private var metaCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
+                metaCell("出处", entry.cat)
+                metaDivider
+                metaCell("气质", entry.style)
+                metaDivider
+                metaCell("重名", entry.rarityText)
+            }
+            Text(catNote)
+                .font(.system(size: 11.5))
+                .foregroundStyle(DS.ink2)
+                .lineSpacing(4)
+            if !entry.src.isEmpty {
+                Text(entry.src)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DS.ink3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14)
+    }
+
+    private func metaCell(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(label)
+                .font(.system(size: 9.5))
+                .foregroundStyle(DS.ink3)
+            Text(value)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(DS.ink)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var metaDivider: some View {
+        Rectangle()
+            .fill(DS.line)
+            .frame(width: 1, height: 24)
+    }
+
+    private var catNote: String {
+        switch entry.cat {
+        case "诗经": return "取自《诗经》。字面干净，声调偏古朴，适合想要书卷气又不拗口的名字。"
+        case "楚辞": return "取自楚辞。气象大，带香草与神话的颜色，男女名都能用。"
+        case "诗词": return "取自唐诗宋词。画面感强，读起来有余韵。"
+        case "诸子": return "取自先秦诸子。重义理，名字背后有一句话撑着。"
+        case "典籍": return "取自史传、文论与名篇。不常见，但查得到出处。"
+        case "成语": return "从成语里化出来。意思直接，一听就懂。"
+        case "山川": return "从山川风物里取象。没有具体句子，胜在画面开阔。"
+        case "四时": return "从四时晨昏里取象。轻，软，适合日常叫。"
+        default: return "直接取祝福的意思。最口语化，也最容易被长辈接受。"
+        }
+    }
+
     private var elementsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("五行拆解")
@@ -132,7 +195,7 @@ struct NameDetailView: View {
     }
 
     private var nameChars: [String] {
-        Array(entry.name).dropFirst().map(String.init)
+        Array(entry.name).map(String.init)
     }
 
     private var breakdown: String {
@@ -253,13 +316,13 @@ struct NameSpansView: View {
         }
         .background(DS.bg)
         .toolbar(.hidden, for: .tabBar)
-        .navigationTitle(entry.name + " · 适配时段")
+        .navigationTitle(entry.full(model.surname) + " · 适配时段")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("在 \(model.rangeText) 的 6,336 个时刻里，有 \(total) 个适合「\(entry.name)」。")
+            Text("在 \(model.rangeText) 的 6,336 个时刻里，有 \(total) 个适合「\(entry.full(model.surname))」。")
                 .font(.system(size: 12.5))
                 .foregroundStyle(DS.ink)
                 .lineSpacing(4)
