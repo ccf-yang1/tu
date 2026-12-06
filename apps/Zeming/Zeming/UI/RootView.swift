@@ -90,6 +90,17 @@ struct RootView: View {
             model.tab = 0
             homePath.append(Route.settings)
             homePath.append(Route.about)
+        case "aiconfig":
+            model.tab = 0
+            homePath.append(Route.settings)
+            homePath.append(Route.aiConfig)
+        case "aiprompt":
+            model.tab = 0
+            homePath.append(Route.settings)
+            homePath.append(Route.aiPrompt)
+        case "aipanel":
+            model.tab = 0
+            model.aiSheet = Probe.mockAI
         default:
             break
         }

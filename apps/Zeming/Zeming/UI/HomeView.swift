@@ -49,6 +49,10 @@ struct HomeView: View {
                     .environmentObject(model)
             }
         }
+        .fullScreenCover(item: $model.aiSheet) { result in
+            AIFavoriteView(result: result)
+                .environmentObject(model)
+        }
         .onAppear {
             if Probe.target == "time" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
