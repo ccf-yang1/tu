@@ -76,6 +76,9 @@ struct AIConfigView: View {
         .sheet(isPresented: $showModels) {
             ModelPickerView(model: $draft.model, config: draft)
         }
+        .onChange(of: draft) { _ in
+            if saved { saved = false }
+        }
     }
 
     private var intro: some View {
