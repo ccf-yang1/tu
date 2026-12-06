@@ -303,7 +303,15 @@ final class AppModel: ObservableObject {
 
     private func loadAISettings() {
         if let data = defaults.data(forKey: aiConfigKey),
-           let c = try? JSONDecoder().decode(AIConfig.self, from: data) {
+           let saved = try? JSONDecoder().decode(AIConfig.self, from: data) {
+            var c = saved
+            // 1.4 起默认改走 OpenAI 兼容接口，旧配置自动迁移，Token 保留
+            if c.baseURL.contains("chatcompletion") || c.baseURL.trimmingCharacters(in: .whitespaces).isEmpty {
+                c.baseURL = AIConfig.fallback.baseURL
+            }
+            if c.model.trimmingCharacters(in: .whitespaces).isEmpty || c.model == "MiniMax-M2" {
+                c.model = AIConfig.fallback.model
+            }
             aiConfig = c
         }
         if let p = defaults.string(forKey: aiPromptKey), !p.isEmpty {

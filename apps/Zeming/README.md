@@ -27,7 +27,7 @@ open Zeming.xcodeproj
 
 ## AI 取名
 
-设置 → 大模型 API 配置：默认 MiniMax（`api.minimaxi.com`，`MiniMax-M2`），填 Token 即可；也可换成任意 OpenAI 兼容接口。设置 → 提示词模版：预置完整起名逻辑，支持 `{{surname}}` / `{{bazi}}` / `{{direction}}` 等占位符，可自行改写。
+设置 → 大模型 API 配置：默认 MiniMax（`https://api.minimaxi.com/v1`，`MiniMax-M3.1-Flash`，OpenAI 兼容 `/v1/chat/completions`），填 Token 即可；也可换成任意 OpenAI 兼容接口。地址只填到 `/v1` 会自动补全，误填 `http://` 会按 https 处理。设置 → 提示词模版：预置完整起名逻辑，支持 `{{surname}}` / `{{bazi}}` / `{{direction}}` 等占位符，可自行改写。
 
 首页「AI 取名」把当前选中的出生时刻与四柱发出去，模型返回 JSON，App 渲染成面板；收藏时整份结果（含出生时间）一起存。
 

@@ -389,20 +389,7 @@ struct AIFlowView: View {
     // MARK: 请求
 
     private func friendly(_ error: Error) -> String {
-        let ns = error as NSError
-        if ns.domain == NSURLErrorDomain {
-            switch ns.code {
-            case NSURLErrorNotConnectedToInternet:
-                return "手机没有联网。\nAI 取名要联网，排盘和名字库不受影响。"
-            case NSURLErrorTimedOut:
-                return "请求超时了。\n推理模型比较慢，可以再试一次。"
-            case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost:
-                return "连不上接口地址。\n检查一下 Base URL，或者换个网络再试。"
-            default:
-                return error.localizedDescription
-            }
-        }
-        return error.localizedDescription
+        AIErrorText.friendly(error)
     }
 
     private func run() {

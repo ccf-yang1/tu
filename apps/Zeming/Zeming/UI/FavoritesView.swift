@@ -431,7 +431,7 @@ struct AboutView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("择名 1.3")
+                Text("择名 1.4")
                     .font(DS.serif(24, .bold))
                     .foregroundStyle(DS.ink)
                 Text("把「2027-02-15 ～ 03-30 上海真太阳时 · 杨姓八字五行名字速查」这张网页表，改成能按出生时刻查的手机 App。")

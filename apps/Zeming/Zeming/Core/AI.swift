@@ -1,5 +1,65 @@
 import Foundation
 
+// MARK: - 接口地址
+
+/// 把用户填的各种写法，统一成 OpenAI 兼容的
+/// `https://host/v1/chat/completions`。
+/// 三条规则：强制 https（App Transport Security 只放行 https）、
+/// 只填到 `/v1` 时自动补 `/chat/completions`、旧版 chatcompletion_v2 自动改名。
+enum AIEndpoint {
+    static let defaultBase = "https://api.minimaxi.com/v1"
+
+    struct Resolved {
+        let url: URL?
+        /// 实际会请求的完整地址，给界面回显
+        let display: String
+        /// 有问题时的中文说明
+        let problem: String?
+        var isOK: Bool { url != nil && problem == nil }
+    }
+
+    static func resolve(_ raw: String) -> Resolved {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else {
+            return Resolved(url: nil, display: "", problem: "接口地址是空的")
+        }
+
+        // 1. 没写协议、或写了 http，一律按 https 处理
+        let lower = s.lowercased()
+        if !lower.hasPrefix("http://") && !lower.hasPrefix("https://") {
+            s = "https://" + s
+        } else if lower.hasPrefix("http://") {
+            s = "https://" + String(s.dropFirst("http://".count))
+        }
+
+        // 2. 旧接口路径改成 OpenAI 兼容路径
+        s = s.replacingOccurrences(of: "/text/chatcompletion_v2", with: "/chat/completions")
+        s = s.replacingOccurrences(of: "/text/chatcompletion_pro", with: "/chat/completions")
+        s = s.replacingOccurrences(of: "/text/chatcompletion", with: "/chat/completions")
+
+        while s.hasSuffix("/") { s.removeLast() }
+
+        // 3. 只到域名或 /v1 时补齐
+        if let comp = URLComponents(string: s) {
+            let path = comp.path
+            if !path.hasSuffix("/chat/completions") {
+                if path.isEmpty || path == "/" {
+                    s += "/v1/chat/completions"
+                } else {
+                    s += "/chat/completions"
+                }
+            }
+        }
+
+        guard let url = URL(string: s),
+              url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty else {
+            return Resolved(url: nil, display: s, problem: "接口地址格式不对，示例：https://api.minimaxi.com/v1")
+        }
+        return Resolved(url: url, display: s, problem: nil)
+    }
+}
+
 // MARK: - 大模型配置
 
 struct AIConfig: Codable, Equatable {
@@ -10,8 +70,8 @@ struct AIConfig: Codable, Equatable {
     var count: Int
 
     static let fallback = AIConfig(
-        baseURL: "https://api.minimaxi.com/v1/text/chatcompletion_v2",
-        model: "MiniMax-M2",
+        baseURL: AIEndpoint.defaultBase,
+        model: "MiniMax-M3.1-Flash",
         token: "",
         groupId: "",
         count: 6
@@ -222,7 +282,7 @@ enum AIServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noToken: return "还没有填 API Token。去「设置 → 大模型 API 配置」填一个就能用。"
-        case .badURL: return "接口地址格式不对，检查一下 Base URL。"
+        case .badURL: return "接口地址必须是 https:// 开头，写到 /v1 就行，例如 https://api.minimaxi.com/v1。"
         case .http(let code, let body):
             let snippet = body.count > 160 ? String(body.prefix(160)) + "…" : body
             return "请求失败（HTTP \(code)）。\n\(snippet)"
@@ -233,11 +293,35 @@ enum AIServiceError: LocalizedError {
     }
 }
 
+/// 把系统错误翻译成用户能看懂的中文
+enum AIErrorText {
+    static func friendly(_ error: Error) -> String {
+        let ns = error as NSError
+        guard ns.domain == NSURLErrorDomain else { return error.localizedDescription }
+        switch ns.code {
+        case NSURLErrorAppTransportSecurityRequiresSecureConnection:
+            return "接口地址要用 https://。\n系统不允许明文 http 请求，把地址改成 https 开头再试。"
+        case NSURLErrorNotConnectedToInternet:
+            return "手机没有联网。\nAI 取名要联网，排盘和名字库不受影响。"
+        case NSURLErrorTimedOut:
+            return "请求超时了。\n推理模型比较慢，可以再试一次，或把模型换成 MiniMax-M3。"
+        case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost:
+            return "连不上接口地址。\n检查一下接口地址，或者换个网络再试。"
+        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted:
+            return "HTTPS 握手失败。\n检查地址是否写错，或者网络是否被劫持。"
+        default:
+            return error.localizedDescription
+        }
+    }
+}
+
 enum AIService {
     /// 发一次对话，返回模型文本
-    static func chat(config: AIConfig, messages: [[String: String]], maxTokens: Int = 6000) async throws -> String {
+    static func chat(config: AIConfig, messages: [[String: String]], maxTokens: Int = 8000) async throws -> String {
         guard config.isReady else { throw AIServiceError.noToken }
-        guard var comp = URLComponents(string: config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        let resolved = AIEndpoint.resolve(config.baseURL)
+        guard let endpoint = resolved.url,
+              var comp = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
             throw AIServiceError.badURL
         }
         let gid = config.groupId.trimmingCharacters(in: .whitespaces)
@@ -277,13 +361,13 @@ enum AIService {
         if let code = envelope?.base_resp?.status_code, code != 0 {
             throw AIServiceError.api(envelope?.base_resp?.status_msg ?? "status_code \(code)")
         }
-        let content = envelope?.choices?.first?.message?.content
-            ?? envelope?.choices?.first?.text
-            ?? envelope?.reply
-        guard let text = content, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw AIServiceError.empty
+        let message = envelope?.choices?.first?.message
+        let candidates = [message?.content, message?.reasoning_content, envelope?.choices?.first?.text, envelope?.reply]
+        for c in candidates {
+            let t = (c ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { return t }
         }
-        return text
+        throw AIServiceError.empty
     }
 
     static func ping(config: AIConfig) async throws -> String {
@@ -341,7 +425,10 @@ enum AIService {
 
     struct ChatEnvelope: Decodable {
         struct Choice: Decodable {
-            struct Msg: Decodable { let content: String? }
+            struct Msg: Decodable {
+            let content: String?
+            let reasoning_content: String?
+        }
             let message: Msg?
             let text: String?
         }

@@ -76,10 +76,10 @@ struct AIConfigView: View {
                 .foregroundStyle(DS.accent)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {
-                Text("默认接 MiniMax，只要填 Token")
+                Text("默认接 MiniMax M3.1-Flash，只要填 Token")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(DS.ink)
-                Text("在 platform.minimaxi.com 的「账户管理 → 接口密钥」里创建一个 API Key，粘到下面即可。也可以换成任何 OpenAI 兼容的接口地址和模型。")
+                Text("在 platform.minimaxi.com 的「账户管理 → 接口密钥」里创建一个 API Key，粘到下面即可。地址填到 /v1 就行，走 OpenAI 兼容的 chat/completions；也可以换成任何 OpenAI 兼容的接口。")
                     .font(.system(size: 11))
                     .foregroundStyle(DS.ink2)
                     .lineSpacing(3)
@@ -94,9 +94,9 @@ struct AIConfigView: View {
 
     private var fieldGroup: some View {
         VStack(spacing: 0) {
-            fieldRow(label: "接口地址", placeholder: "https://api.minimaxi.com/v1/text/chatcompletion_v2", text: $draft.baseURL)
+            addressRow
             divider
-            fieldRow(label: "模型", placeholder: "MiniMax-M2", text: $draft.model)
+            fieldRow(label: "模型", placeholder: "MiniMax-M3.1-Flash", text: $draft.model)
             divider
             tokenRow
             divider
@@ -104,6 +104,44 @@ struct AIConfigView: View {
         }
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(DS.card))
         .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(DS.line, lineWidth: 1))
+    }
+
+    private var addressRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text("接口地址")
+                    .font(.system(size: 10))
+                    .foregroundStyle(DS.ink3)
+                Spacer(minLength: 0)
+                Button {
+                    draft.baseURL = AIEndpoint.defaultBase
+                } label: {
+                    Text("用默认")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.accent)
+                }
+                .buttonStyle(.plain)
+            }
+            TextField("https://api.minimaxi.com/v1", text: $draft.baseURL)
+                .font(.system(size: 13))
+                .foregroundStyle(DS.ink)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            if let problem = AIEndpoint.resolve(draft.baseURL).problem {
+                Text(problem)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DS.danger)
+                    .lineLimit(2)
+            } else {
+                Text("实际请求：" + AIEndpoint.resolve(draft.baseURL).display)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DS.ink3)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
     }
 
     private func fieldRow(label: String, placeholder: String, text: Binding<String>) -> some View {
@@ -190,7 +228,7 @@ struct AIConfigView: View {
             Text("说明")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DS.ink2)
-            Text("· Token 只保存在这台手机上（UserDefaults），不会上传到任何第三方。\n· 取名时会把「这一刻的八字 + 你的提示词」发给你填的这个接口。\n· MiniMax 的 M2 是推理模型，一次取名大概十几秒；网络差时可能更久。\n· 如果返回 HTTP 401，多半是 Token 错了；返回 404，多半是接口地址或模型名不对。国内站连不上时，可把地址换成国际站 https://api.minimax.io/v1/text/chatcompletion_v2。")
+            Text("· 地址写到 /v1 即可，App 会自动请求 /v1/chat/completions；填完整路径也认。\n· 必须是 https:// 开头（系统不允许明文 http），误填 http 会自动按 https 处理。\n· Token 只存在这台手机上（UserDefaults），不会上传到任何第三方；取名时才把「这一刻的八字 + 提示词」发给这个接口。\n· 返回 401 多半是 Token 错了；404 多为地址或模型名不对；超时可以把模型换成 MiniMax-M3。\n· 国内站连不上时，可把地址换成国际站 https://api.minimax.io/v1。")
                 .font(.system(size: 10.5))
                 .foregroundStyle(DS.ink3)
                 .lineSpacing(4)
@@ -201,6 +239,11 @@ struct AIConfigView: View {
     }
 
     private func test() {
+        if let problem = AIEndpoint.resolve(draft.baseURL).problem {
+            testOK = false
+            testResult = problem
+            return
+        }
         model.saveAIConfig(draft)
         testing = true
         testResult = nil
@@ -211,7 +254,7 @@ struct AIConfigView: View {
                 testResult = "连接成功，模型回了：\(reply)"
             } catch {
                 testOK = false
-                testResult = error.localizedDescription
+                testResult = AIErrorText.friendly(error)
             }
             testing = false
         }
