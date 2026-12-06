@@ -10,6 +10,8 @@ enum BaziCalc {
     static let stemChars: [Character] = Array("甲乙丙丁戊己庚辛壬癸")
     static let branchChars: [Character] = Array("子丑寅卯辰巳午未申酉戌亥")
     static let order = ["金", "木", "水", "火", "土"]
+    /// 与预置数据一致的显示顺序：木 火 土 金 水
+    static let countOrder = ["木", "火", "土", "金", "水"]
 
     static let stemEl: [Character: String] = [
         "甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土",
@@ -119,7 +121,7 @@ enum BaziCalc {
             if let el { counts[el, default: 0] += 1 }
         }
         let total = counts.values.reduce(0, +)
-        let cntText = order.map { "\($0)\(counts[$0] ?? 0)" }.joined(separator: " ")
+        let cntText = countOrder.map { "\($0)\(counts[$0] ?? 0)" }.joined(separator: " ")
 
         let dmEl = stemEl[stemChars[dayStem]] ?? "土"
         let same = (counts[dmEl] ?? 0) + (counts[generator[dmEl] ?? ""] ?? 0)
