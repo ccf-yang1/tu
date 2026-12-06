@@ -223,8 +223,8 @@ enum BaziCalc {
             let r = row(at: d)
             let ok = r.bazi == expected && r.shichen == sc
             if ok { pass += 1 }
-            print("[bazi] \(text) → \(r.bazi) \(r.shichen) \(r.counts) \(r.strength) \(r.direction) \(ok ? "OK" : "期望 \(expected) \(sc)")")
+            NSLog("[bazi] %@ -> %@ %@ %@ %@ %@ %@", text, r.bazi, r.shichen, r.counts, r.strength, r.direction, ok ? "OK" : "期望 \(expected) \(sc)")
         }
-        print("[bazi] selfTest \(pass)/\(cases.count)")
+        NSLog("[bazi] selfTest %d/%d", pass, cases.count)
     }
 }

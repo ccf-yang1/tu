@@ -457,6 +457,13 @@ enum AIService {
         guard !names.isEmpty else { throw AIServiceError.badJSON }
 
         let stamp = Int(Date().timeIntervalSince1970)
+        let trueText: String
+        if let tap = tap {
+            let shifted = tap.addingTimeInterval(TimeInterval(BaziCalc.trueOffsetMinutes(tap) * 60))
+            trueText = BaziCalc.stamp.string(from: shifted)
+        } else {
+            trueText = row.trueTime
+        }
         return AIResult(
             id: "ai-\(stamp)-\(row.id)",
             createdAt: Date(),
@@ -464,7 +471,7 @@ enum AIService {
             date: row.date,
             week: row.week,
             time: row.time,
-            trueTime: row.trueTime,
+            trueTime: trueText,
             shichen: row.shichen,
             bazi: row.bazi,
             dayMaster: row.dayMaster,
