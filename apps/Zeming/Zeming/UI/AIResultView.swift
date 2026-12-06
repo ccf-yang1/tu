@@ -368,6 +368,7 @@ struct AIFlowView: View {
     @State private var logText = ""
     @State private var logTitle = "模型原始返回"
     @State private var logMeta = ""
+    @State private var logHint = ""
     @State private var toast: String?
 
     var body: some View {
@@ -438,6 +439,7 @@ struct AIFlowView: View {
                 logText = Probe.mockRaw
                 logTitle = demo.logTitle
                 logMeta = demo.meta.text
+                logHint = "先把「思考档位」降到「低」，再把「最大输出」调到 32k。M3.1-Flash 的思考关不掉，思考也算 token，预算不够就不会写正文。"
                 phase = .failed
                 return
             }
@@ -614,8 +616,8 @@ struct AIFlowView: View {
                 }
                 .padding(.top, 6)
 
-                if !logText.isEmpty {
-                    Text("核对一下日志：多半是模型在 JSON 前后多写了说明，或把字段名换了。把提示词里「只输出 JSON、不要解释」再强调一遍，通常就能回来。")
+                if !logHint.isEmpty {
+                    Text(logHint)
                         .font(.system(size: 10))
                         .foregroundStyle(DS.ink3)
                         .lineSpacing(3.5)
@@ -650,6 +652,7 @@ struct AIFlowView: View {
         errorText = ""
         logText = ""
         logMeta = ""
+        logHint = ""
         Task {
             do {
                 let r = try await model.generateAI(for: row, tap: tap)
@@ -663,6 +666,14 @@ struct AIFlowView: View {
                     logText = e.rawLog ?? ""
                     logTitle = e.logTitle
                     logMeta = e.meta.text
+                    switch e {
+                    case .truncated, .thinkingOnly:
+                        logHint = "先把「思考档位」降到「低」，再把「最大输出」调到 32k。M3.1-Flash 的思考关不掉，思考也算 token，预算不够就不会写正文。"
+                    case .notJSON, .badShape:
+                        logHint = "核对一下日志：多半是模型在 JSON 前后多写了说明，或把字段名换了。把提示词里「只输出 JSON、不要解释」再强调一遍，通常就能回来。"
+                    default:
+                        logHint = ""
+                    }
                 }
                 phase = .failed
             }
