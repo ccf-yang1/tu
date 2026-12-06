@@ -68,14 +68,44 @@ struct AIConfig: Codable, Equatable {
     var token: String
     var groupId: String
     var count: Int
+    /// 单次请求最多等多久（秒）
+    var timeout: Int
 
     static let fallback = AIConfig(
         baseURL: AIEndpoint.defaultBase,
         model: "MiniMax-M3.1-Flash",
         token: "",
         groupId: "",
-        count: 6
+        count: 6,
+        timeout: 180
     )
+
+    static let timeoutOptions = [60, 120, 180, 300, 600]
+
+    init(baseURL: String, model: String, token: String, groupId: String, count: Int, timeout: Int = 180) {
+        self.baseURL = baseURL
+        self.model = model
+        self.token = token
+        self.groupId = groupId
+        self.count = count
+        self.timeout = timeout
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case baseURL, model, token, groupId, count, timeout
+    }
+
+    /// 逐字段兜底：老版本存下的配置没有 timeout 字段，不能整份解不出来
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL) ?? AIEndpoint.defaultBase
+        model = try c.decodeIfPresent(String.self, forKey: .model) ?? "MiniMax-M3.1-Flash"
+        token = try c.decodeIfPresent(String.self, forKey: .token) ?? ""
+        groupId = try c.decodeIfPresent(String.self, forKey: .groupId) ?? ""
+        count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 6
+        let saved = try c.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
+        timeout = (20...900).contains(saved) ? saved : 180
+    }
 
     var isReady: Bool {
         !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -304,7 +334,7 @@ enum AIErrorText {
         case NSURLErrorNotConnectedToInternet:
             return "手机没有联网。\nAI 取名要联网，排盘和名字库不受影响。"
         case NSURLErrorTimedOut:
-            return "请求超时了。\n推理模型比较慢，可以再试一次，或把模型换成 MiniMax-M3。"
+            return "请求超时了。\n可以把「请求超时」调大（最长 600 秒），或把模型换成 MiniMax-M3 再试。"
         case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost:
             return "连不上接口地址。\n检查一下接口地址，或者换个网络再试。"
         case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted:
@@ -317,7 +347,10 @@ enum AIErrorText {
 
 enum AIService {
     /// 发一次对话，返回模型文本
-    static func chat(config: AIConfig, messages: [[String: String]], maxTokens: Int = 8000) async throws -> String {
+    static func chat(config: AIConfig,
+                     messages: [[String: String]],
+                     maxTokens: Int = 8000,
+                     timeoutOverride: Int? = nil) async throws -> String {
         guard config.isReady else { throw AIServiceError.noToken }
         let resolved = AIEndpoint.resolve(config.baseURL)
         guard let endpoint = resolved.url,
@@ -332,9 +365,10 @@ enum AIService {
         }
         guard let url = comp.url else { throw AIServiceError.badURL }
 
+        let seconds = min(900, max(20, timeoutOverride ?? config.timeout))
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 120
+        req.timeoutInterval = TimeInterval(seconds)
         req.setValue("Bearer " + config.token.trimmingCharacters(in: .whitespacesAndNewlines),
                      forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -348,8 +382,9 @@ enum AIService {
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let cfg = URLSessionConfiguration.default
-        cfg.timeoutIntervalForRequest = 120
-        cfg.timeoutIntervalForResource = 150
+        cfg.timeoutIntervalForRequest = TimeInterval(seconds)
+        cfg.timeoutIntervalForResource = TimeInterval(seconds + 30)
+        cfg.waitsForConnectivity = true
         let session = URLSession(configuration: cfg)
         let (data, resp) = try await session.data(for: req)
 
@@ -374,7 +409,8 @@ enum AIService {
         let text = try await chat(
             config: config,
             messages: [["role": "user", "content": "只回复两个字：可以"]],
-            maxTokens: 32
+            maxTokens: 32,
+            timeoutOverride: min(config.timeout, 45)
         )
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }

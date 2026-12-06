@@ -232,6 +232,7 @@ struct AIFlowView: View {
     @State private var showConfig = false
     @State private var attempt = 0
     @State private var started = false
+    @State private var elapsed = 0
 
     var body: some View {
         NavigationStack {
@@ -280,6 +281,17 @@ struct AIFlowView: View {
             started = true
             run()
         }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            if phase == .running { elapsed += 1 }
+        }
+    }
+
+    private var elapsedNote: String {
+        let limit = model.aiConfig.timeout
+        if elapsed < 3 {
+            return "推理模型通常要几十秒，别锁屏、别切后台 · 最长等 \(limit) 秒"
+        }
+        return "已等 \(elapsed) 秒 · 最长等 \(limit) 秒，别锁屏"
     }
 
     // MARK: 生成中
@@ -323,9 +335,9 @@ struct AIFlowView: View {
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(DS.line, lineWidth: 1))
             .padding(.horizontal, 24)
 
-            Text("推理模型通常要十几秒，别锁屏")
+            Text(elapsedNote)
                 .font(.system(size: 10.5))
-                .foregroundStyle(DS.ink3)
+                .foregroundStyle(elapsed > model.aiConfig.timeout - 20 ? DS.accent : DS.ink3)
                 .padding(.top, 4)
 
             if !model.aiConfig.isReady {
@@ -400,6 +412,7 @@ struct AIFlowView: View {
         }
         attempt += 1
         let current = attempt
+        elapsed = 0
         phase = .running
         result = nil
         errorText = ""
