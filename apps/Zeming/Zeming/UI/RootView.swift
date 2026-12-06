@@ -3,6 +3,8 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @State private var homePath = NavigationPath()
+    @State private var libraryPath = NavigationPath()
+    @State private var favoritesPath = NavigationPath()
 
     var body: some View {
         Group {
@@ -17,14 +19,14 @@ struct RootView: View {
                     .tabItem { Label("排盘", systemImage: "sun.max") }
                     .tag(0)
 
-                    NavigationStack {
+                    NavigationStack(path: $libraryPath) {
                         LibraryView()
                             .appRoutes()
                     }
                     .tabItem { Label("名字库", systemImage: "book.closed") }
                     .tag(1)
 
-                    NavigationStack {
+                    NavigationStack(path: $favoritesPath) {
                         FavoritesView()
                             .appRoutes()
                     }
@@ -38,6 +40,59 @@ struct RootView: View {
             }
         }
         .pageBackground()
+        .onAppear(perform: applyProbe)
+    }
+
+    /// CI 截图用：把栈直接推到指定页面。
+    private func applyProbe() {
+        guard let target = Probe.target else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            runProbe(target)
+        }
+    }
+
+    private func runProbe(_ target: String) {
+        switch target {
+        case "library":
+            model.tab = 1
+        case "favorites":
+            model.tab = 2
+        case "result":
+            model.tab = 0
+            if let row = model.currentRow { homePath.append(Route.result(row)) }
+        case "elements":
+            model.tab = 0
+            if let row = model.currentRow { homePath.append(Route.elements(row)) }
+        case "candidates":
+            model.tab = 0
+            if let row = model.currentRow { homePath.append(Route.candidates(row)) }
+        case "detail":
+            model.tab = 1
+            if let name = model.names.first(where: { $0.id == "J01" }) {
+                libraryPath.append(Route.detail(name))
+            }
+        case "spans":
+            model.tab = 1
+            if let name = model.names.first(where: { $0.id == "J01" }) {
+                libraryPath.append(Route.detail(name))
+                libraryPath.append(Route.spans(name))
+            }
+        case "pick":
+            model.tab = 1
+            libraryPath.append(Route.elementPick("金"))
+        case "search":
+            model.tab = 1
+            libraryPath.append(Route.search("清"))
+        case "settings":
+            model.tab = 0
+            homePath.append(Route.settings)
+        case "about":
+            model.tab = 0
+            homePath.append(Route.settings)
+            homePath.append(Route.about)
+        default:
+            break
+        }
     }
 }
 

@@ -42,6 +42,13 @@ struct HomeView: View {
             TimePickerSheet()
                 .environmentObject(model)
         }
+        .onAppear {
+            if Probe.target == "time" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    showTime = true
+                }
+            }
+        }
     }
 
     // MARK: 预产期
