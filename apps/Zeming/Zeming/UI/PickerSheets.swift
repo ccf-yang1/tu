@@ -219,16 +219,16 @@ struct TimePickerSheet: View {
     private func heatLevel(_ value: Int) -> Int {
         if value <= 0 { return 0 }
         let ratio = Double(value) / Double(max(1, model.names.count))
-        if ratio >= 0.50 { return 3 }
-        if ratio >= 0.32 { return 2 }
+        if ratio >= 0.55 { return 3 }
+        if ratio >= 0.40 { return 2 }
         return 1
     }
 
     private func heatColor(_ level: Int) -> Color {
         switch level {
-        case 3: return Color(hex: 0xE7C3B2)
-        case 2: return Color(hex: 0xF0D8CB)
-        case 1: return Color(hex: 0xF8EEE7)
+        case 3: return Color(hex: 0xD9A186)
+        case 2: return Color(hex: 0xEBC7B3)
+        case 1: return Color(hex: 0xF8EDE4)
         default: return Color(hex: 0xFBF8F2)
         }
     }
