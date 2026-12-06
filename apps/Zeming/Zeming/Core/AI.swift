@@ -205,6 +205,8 @@ struct AIResult: Codable, Hashable, Identifiable {
     var summary: String
     var names: [AIName]
     var model: String
+    /// 点「AI 取名」那一秒，精确到秒；老收藏没有这个字段
+    var tapStamp: String? = nil
 
     var dayText: String {
         let p = date.split(separator: "-")
@@ -213,7 +215,18 @@ struct AIResult: Codable, Hashable, Identifiable {
     }
 
     var timeText: String {
-        time + " · " + shichen
+        clockText + " · " + shichen
+    }
+
+    /// 点击时刻的时分；没有则退回排盘格
+    var clockText: String {
+        guard let stamp = tapStamp, stamp.count >= 16 else { return time }
+        return String(stamp.suffix(8).prefix(5))
+    }
+
+    /// 精确到秒的那一行，比如 2027-03-01 10:07:23
+    var tapText: String? {
+        tapStamp
     }
 
     /// 真太阳时只留时分
@@ -274,9 +287,16 @@ enum AIPrompt {
     }
     """
 
-    static func render(_ template: String, row: BaziRow, surname: String, count: Int) -> String {
+    static func render(_ template: String, row: BaziRow, surname: String, count: Int, tap: Date? = nil) -> String {
         var out = template
-        let moment = "\(row.date)（\(row.week)）北京时间 \(row.time)，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
+        let moment: String
+        if let tap = tap {
+            let full = AIService.tapFormatter.string(from: tap)
+            let hm = String(full.suffix(8).prefix(5))
+            moment = "\(row.date)（\(row.week)）出生/点击时刻 \(hm)（\(full)），排盘按 \(row.time) 这一格，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
+        } else {
+            moment = "\(row.date)（\(row.week)）北京时间 \(row.time)，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
+        }
         let direction = row.direction + (row.directionNote.isEmpty ? "" : "（\(row.directionNote)）")
         let pairs: [(String, String)] = [
             ("{{surname}}", surname),
@@ -415,7 +435,15 @@ enum AIService {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func generate(config: AIConfig, prompt: String, row: BaziRow, surname: String) async throws -> AIResult {
+    static let tapFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+
+    static func generate(config: AIConfig, prompt: String, row: BaziRow, surname: String, tap: Date? = nil) async throws -> AIResult {
         let messages: [[String: String]] = [
             ["role": "system", "content": prompt],
             ["role": "user", "content": "请严格按约定格式只输出 JSON。"]
@@ -445,7 +473,8 @@ enum AIService {
             direction: row.direction,
             summary: payload.summary ?? "",
             names: names,
-            model: config.model
+            model: config.model,
+            tapStamp: tap.map { tapFormatter.string(from: $0) }
         )
     }
 

@@ -27,6 +27,9 @@ final class AppModel: ObservableObject {
     @Published var aiPrompt: String = AIPrompt.template
     @Published var showAIFlow = false
     @Published var aiSheet: AIResult?
+    /// 点「AI 取名」那一瞬间的排盘与时刻
+    @Published var aiRow: BaziRow?
+    @Published var aiTap: Date?
 
     /// 姓氏，可改。默认「杨」。
     @Published var surname: String = "杨" {
@@ -102,6 +105,28 @@ final class AppModel: ObservableObject {
 
     func row(date: String, time: String) -> BaziRow? {
         rowIndex[date + "|" + time]
+    }
+
+    /// 点按钮的那一刻：先按 10 分钟格在预置表里找，找不到就本机推算
+    func momentRow(at date: Date) -> BaziRow {
+        if let hit = row(at: date) { return hit }
+        return BaziCalc.row(at: date)
+    }
+
+    func row(at date: Date) -> BaziRow? {
+        let c = BaziCalc.cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let day = String(format: "%04d-%02d-%02d", c.year ?? 2000, c.month ?? 1, c.day ?? 1)
+        let minute = ((c.minute ?? 0) / 10) * 10
+        let time = String(format: "%02d:%02d", c.hour ?? 0, minute)
+        return rowIndex[day + "|" + time]
+    }
+
+    /// 首页按钮：记下点击瞬间，而不是选择器里的时刻
+    func startAIFlow() {
+        let now = Date()
+        aiTap = now
+        aiRow = momentRow(at: now)
+        showAIFlow = true
     }
 
     func rows(on date: String) -> [BaziRow] {
@@ -290,9 +315,9 @@ final class AppModel: ObservableObject {
         aiPrompt.trimmingCharacters(in: .whitespacesAndNewlines) != AIPrompt.template.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    func generateAI(for row: BaziRow) async throws -> AIResult {
-        let prompt = AIPrompt.render(aiPrompt, row: row, surname: surname, count: aiConfig.count)
-        return try await AIService.generate(config: aiConfig, prompt: prompt, row: row, surname: surname)
+    func generateAI(for row: BaziRow, tap: Date? = nil) async throws -> AIResult {
+        let prompt = AIPrompt.render(aiPrompt, row: row, surname: surname, count: aiConfig.count, tap: tap)
+        return try await AIService.generate(config: aiConfig, prompt: prompt, row: row, surname: surname, tap: tap)
     }
 
     private func persistAI() {

@@ -31,9 +31,18 @@ struct AIMomentCard: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(DS.ink)
             }
-            Text("真太阳时 \(result.trueClock)")
-                .font(.system(size: 10.5))
-                .foregroundStyle(DS.ink3)
+            HStack(spacing: 6) {
+                Text("真太阳时 \(result.trueClock)")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DS.ink3)
+                if let tap = result.tapText {
+                    Text("· 记录 \(String(tap.suffix(8)))")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.ink3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
             Text(result.bazi)
                 .font(DS.serif(16, .semibold))
                 .foregroundStyle(DS.ink)
@@ -222,6 +231,8 @@ struct AIResultContent: View {
 
 struct AIFlowView: View {
     let row: BaziRow
+    /// 点按钮那一秒
+    let tap: Date
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
@@ -286,6 +297,11 @@ struct AIFlowView: View {
         }
     }
 
+    private var tapText: String {
+        let f = AIService.tapFormatter.string(from: tap)
+        return String(f.prefix(16)).replacingOccurrences(of: "-", with: "/")
+    }
+
     private var elapsedNote: String {
         let limit = model.aiConfig.timeout
         if elapsed < 3 {
@@ -313,7 +329,7 @@ struct AIFlowView: View {
                 Text("正在按这一刻的八字取名")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(DS.ink)
-                Text("把 \(row.date) \(row.time) 的四柱与宜补发给 \(model.aiConfig.model)")
+                Text("把 \(tapText) 的四柱与宜补发给 \(model.aiConfig.model)")
                     .font(.system(size: 11.5))
                     .foregroundStyle(DS.ink2)
                     .multilineTextAlignment(.center)
@@ -418,7 +434,7 @@ struct AIFlowView: View {
         errorText = ""
         Task {
             do {
-                let r = try await model.generateAI(for: row)
+                let r = try await model.generateAI(for: row, tap: tap)
                 guard current == attempt else { return }
                 result = r
                 phase = .done

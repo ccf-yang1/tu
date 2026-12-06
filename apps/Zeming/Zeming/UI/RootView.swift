@@ -98,6 +98,8 @@ struct RootView: View {
             model.tab = 0
             homePath.append(Route.settings)
             homePath.append(Route.aiPrompt)
+        case "bazi":
+            BaziCalc.selfTest()
         case "aipanel":
             model.tab = 0
             model.aiSheet = Probe.mockAI

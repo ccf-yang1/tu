@@ -54,7 +54,8 @@ enum Probe {
             direction: "金水",
             summary: "金水偏弱，走「金声水润」一路：字要清、要润，不要压字，也不要为了补五行把名字写拗口。",
             names: names,
-            model: "MiniMax-M3.1-Flash"
+            model: "MiniMax-M3.1-Flash",
+            tapStamp: "2027-03-01 10:07:23"
         )
     }
 }

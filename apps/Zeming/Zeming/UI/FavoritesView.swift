@@ -129,11 +129,11 @@ struct FavoritesView: View {
         } label: {
             HStack(spacing: 10) {
                 VStack(spacing: 2) {
-                    Text(r.date)
+                    Text(String((r.tapStamp ?? r.date).prefix(10)))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(DS.ink)
                         .lineLimit(1)
-                    Text(r.week + " " + r.time)
+                    Text(r.week + " " + r.clockText)
                         .font(.system(size: 9))
                         .foregroundStyle(DS.ink3)
                         .lineLimit(1)
@@ -146,7 +146,7 @@ struct FavoritesView: View {
                         .foregroundStyle(DS.ink)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    Text("\(r.time) · 真太阳时 \(r.trueClock) · 宜补 \(r.direction)")
+                    Text("\(r.clockText) · 真太阳时 \(r.trueClock) · 宜补 \(r.direction)")
                         .font(.system(size: 10))
                         .foregroundStyle(DS.ink3)
                         .lineLimit(1)
@@ -431,7 +431,7 @@ struct AboutView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("择名 1.5")
+                Text("择名 1.6")
                     .font(DS.serif(24, .bold))
                     .foregroundStyle(DS.ink)
                 Text("把「2027-02-15 ～ 03-30 上海真太阳时 · 杨姓八字五行名字速查」这张网页表，改成能按出生时刻查的手机 App。")

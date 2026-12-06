@@ -44,8 +44,8 @@ struct HomeView: View {
                 .environmentObject(model)
         }
         .fullScreenCover(isPresented: $model.showAIFlow) {
-            if let row = model.currentRow {
-                AIFlowView(row: row)
+            if let row = model.aiRow {
+                AIFlowView(row: row, tap: model.aiTap ?? Date())
                     .environmentObject(model)
             }
         }
@@ -268,7 +268,7 @@ struct HomeView: View {
 
     private var aiButton: some View {
         Button {
-            model.showAIFlow = true
+            model.startAIFlow()
         } label: {
             HStack(spacing: 11) {
                 ZStack {
