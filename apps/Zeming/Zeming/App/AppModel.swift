@@ -20,6 +20,13 @@ final class AppModel: ObservableObject {
     // 收藏
     @Published private(set) var favoriteNames: [String] = []
     @Published private(set) var favoriteMoments: [String] = []
+    @Published private(set) var favoriteAI: [AIResult] = []
+
+    // AI 取名
+    @Published var aiConfig: AIConfig = .fallback
+    @Published var aiPrompt: String = AIPrompt.template
+    @Published var showAIFlow = false
+    @Published var aiSheet: AIResult?
 
     /// 姓氏，可改。默认「杨」。
     @Published var surname: String = "杨" {
@@ -40,11 +47,15 @@ final class AppModel: ObservableObject {
     private let defaults = UserDefaults.standard
     private let favNamesKey = "zeming.fav.names"
     private let favMomentsKey = "zeming.fav.moments"
+    private let favAIKey = "zeming.fav.ai"
     private let surnameKey = "zeming.surname"
+    private let aiConfigKey = "zeming.ai.config"
+    private let aiPromptKey = "zeming.ai.prompt"
 
     init() {
         surname = UserDefaults.standard.string(forKey: "zeming.surname") ?? "杨"
         loadFavorites()
+        loadAISettings()
         loadData()
     }
 
@@ -233,8 +244,75 @@ final class AppModel: ObservableObject {
     func clearFavorites() {
         favoriteNames.removeAll()
         favoriteMoments.removeAll()
+        favoriteAI.removeAll()
         defaults.set([String](), forKey: favNamesKey)
         defaults.set([String](), forKey: favMomentsKey)
+        defaults.set(Data(), forKey: favAIKey)
+    }
+
+    // MARK: AI 取名
+
+    func isAIFavorite(_ result: AIResult) -> Bool {
+        favoriteAI.contains { $0.id == result.id }
+    }
+
+    func toggleAI(_ result: AIResult) {
+        if let i = favoriteAI.firstIndex(where: { $0.id == result.id }) {
+            favoriteAI.remove(at: i)
+        } else {
+            favoriteAI.insert(result, at: 0)
+        }
+        persistAI()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    var aiFavoriteSorted: [AIResult] {
+        favoriteAI.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    func saveAIConfig(_ c: AIConfig) {
+        aiConfig = c
+        if let data = try? JSONEncoder().encode(c) {
+            defaults.set(data, forKey: aiConfigKey)
+        }
+    }
+
+    func savePrompt(_ text: String) {
+        aiPrompt = text
+        defaults.set(text, forKey: aiPromptKey)
+    }
+
+    func resetPrompt() {
+        savePrompt(AIPrompt.template)
+    }
+
+    var isPromptCustom: Bool {
+        aiPrompt.trimmingCharacters(in: .whitespacesAndNewlines) != AIPrompt.template.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func generateAI(for row: BaziRow) async throws -> AIResult {
+        let prompt = AIPrompt.render(aiPrompt, row: row, surname: surname, count: aiConfig.count)
+        return try await AIService.generate(config: aiConfig, prompt: prompt, row: row, surname: surname)
+    }
+
+    private func persistAI() {
+        if let data = try? JSONEncoder().encode(favoriteAI) {
+            defaults.set(data, forKey: favAIKey)
+        }
+    }
+
+    private func loadAISettings() {
+        if let data = defaults.data(forKey: aiConfigKey),
+           let c = try? JSONDecoder().decode(AIConfig.self, from: data) {
+            aiConfig = c
+        }
+        if let p = defaults.string(forKey: aiPromptKey), !p.isEmpty {
+            aiPrompt = p
+        }
+        if let data = defaults.data(forKey: favAIKey),
+           let list = try? JSONDecoder().decode([AIResult].self, from: data) {
+            favoriteAI = list
+        }
     }
 
     private func loadFavorites() {

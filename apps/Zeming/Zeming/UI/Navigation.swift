@@ -11,6 +11,8 @@ enum Route: Hashable {
     case search(String)
     case settings
     case about
+    case aiConfig
+    case aiPrompt
 }
 
 struct AppRoutesModifier: ViewModifier {
@@ -35,6 +37,10 @@ struct AppRoutesModifier: ViewModifier {
                 SettingsView()
             case .about:
                 AboutView()
+            case .aiConfig:
+                AIConfigView()
+            case .aiPrompt:
+                AIPromptView()
             }
         }
     }

@@ -12,6 +12,7 @@ struct HomeView: View {
                 pickerCard
                 previewRow
                 resultButton
+                aiButton
                 candidatesPreview
                 Text("五行与强弱按明面八字粗判，不是喜用神结论。")
                     .font(.system(size: 10.5))
@@ -41,6 +42,12 @@ struct HomeView: View {
         .sheet(isPresented: $showTime) {
             TimePickerSheet()
                 .environmentObject(model)
+        }
+        .fullScreenCover(isPresented: $model.showAIFlow) {
+            if let row = model.currentRow {
+                AIFlowView(row: row)
+                    .environmentObject(model)
+            }
         }
         .onAppear {
             if Probe.target == "time" {
@@ -251,6 +258,50 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    // MARK: AI 取名
+
+    private var aiButton: some View {
+        Button {
+            model.showAIFlow = true
+        } label: {
+            HStack(spacing: 11) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(DS.accentSoft)
+                        .frame(width: 36, height: 36)
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(DS.accent)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("AI 取名")
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(DS.ink)
+                    Text(model.aiConfig.isReady
+                         ? "把这一刻的四柱发给大模型，再挑 \(model.aiConfig.count) 个"
+                         : "先填一个 API Token，就能用大模型取名")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(DS.ink2)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DS.ink3)
+            }
+            .padding(.horizontal, 13)
+            .frame(height: 62)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(DS.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(DS.accent.opacity(0.22), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: 候选预览

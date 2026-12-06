@@ -3,9 +3,10 @@ import SwiftUI
 struct FavoritesView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showClear = false
+    @State private var openedAI: AIResult?
 
     private var isEmpty: Bool {
-        model.favoriteNames.isEmpty && model.favoriteMoments.isEmpty
+        model.favoriteNames.isEmpty && model.favoriteMoments.isEmpty && model.favoriteAI.isEmpty
     }
 
     var body: some View {
@@ -14,7 +15,7 @@ struct FavoritesView: View {
                 EmptyStateView(
                     icon: "heart",
                     title: "还没有收藏",
-                    message: "挑名字时点右边的心，或者在结果页收藏这一刻。\n收藏只存在这台手机上。",
+                    message: "挑名字时点右边的心，或者在结果页收藏这一刻；\nAI 取名的结果会连出生时间一起存下来。",
                     actionTitle: "回排盘看看",
                     action: { model.tab = 0 }
                 )
@@ -30,6 +31,16 @@ struct FavoritesView: View {
                         }
                     }
 
+                    if !model.favoriteAI.isEmpty {
+                        SectionLabel(title: "AI 取名", trailing: "\(model.favoriteAI.count) 次 · 连出生时刻一起存")
+                            .padding(.top, 4)
+                        VStack(spacing: 8) {
+                            ForEach(model.aiFavoriteSorted) { r in
+                                aiCard(r)
+                            }
+                        }
+                    }
+
                     if !model.favoriteMoments.isEmpty {
                         SectionLabel(title: "出生时刻", trailing: "\(model.favoriteMoments.count) 个")
                             .padding(.top, 4)
@@ -40,7 +51,7 @@ struct FavoritesView: View {
                         }
                     }
 
-                    Text("卸载 App 会连同收藏一起删掉。")
+                    Text("卸载 App 会连同收藏一起删掉。AI 取名的收藏存的是整份结果和那一刻的出生时间。")
                         .font(.system(size: 10.5))
                         .foregroundStyle(DS.ink3)
                         .padding(.top, 6)
@@ -66,7 +77,11 @@ struct FavoritesView: View {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearFavorites() }
         } message: {
-            Text("\(model.favoriteNames.count) 个名字、\(model.favoriteMoments.count) 个出生时刻会一起删除，不能恢复。排盘数据和名字库不受影响。")
+            Text("\(model.favoriteNames.count) 个名字、\(model.favoriteMoments.count) 个出生时刻、\(model.favoriteAI.count) 次 AI 取名会一起删除，不能恢复。排盘数据和名字库不受影响。")
+        }
+        .fullScreenCover(item: $openedAI) { r in
+            AIFavoriteView(result: r)
+                .environmentObject(model)
         }
     }
 
@@ -105,6 +120,62 @@ struct FavoritesView: View {
             }
             .buttonStyle(.plain)
             .padding(6)
+        }
+    }
+
+    private func aiCard(_ r: AIResult) -> some View {
+        Button {
+            openedAI = r
+        } label: {
+            HStack(spacing: 10) {
+                VStack(spacing: 1) {
+                    Text(model.shortDate(r.date))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DS.ink)
+                    Text(r.week)
+                        .font(.system(size: 9))
+                        .foregroundStyle(DS.ink3)
+                }
+                .frame(width: 48)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(r.summary.isEmpty ? "AI 按这一刻取了 \(r.names.count) 个名字" : r.summary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.ink)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text("\(r.time) · 真太阳时 \(r.trueClock) · 宜补 \(r.direction)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.ink3)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                VStack(spacing: 2) {
+                    Text("\(r.names.count)")
+                        .font(DS.serif(17, .semibold))
+                        .foregroundStyle(DS.accent)
+                    Text("个名字")
+                        .font(.system(size: 9))
+                        .foregroundStyle(DS.ink3)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background(
+                RoundedRectangle(cornerRadius: 15, style: .continuous).fill(DS.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(DS.accent.opacity(0.18), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive) {
+                model.toggleAI(r)
+            } label: {
+                Label("删除这次取名", systemImage: "trash")
+            }
         }
     }
 
@@ -168,7 +239,26 @@ struct SettingsView: View {
                     divider
                     infoRow(icon: "book.closed", title: "名字库", value: "\(model.names.count) 个 · 9 类出处 · 五行各 40")
                     divider
+                    infoRow(icon: "cpu", title: "AI 取名", value: model.aiConfig.isReady ? "已配置 · \(model.aiConfig.model)" : "未配置")
+                    divider
                     infoRow(icon: "doc.text", title: "数据版本", value: model.version + " · 上海真太阳时")
+                }
+                .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(DS.card))
+                .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(DS.line, lineWidth: 1))
+
+                groupTitle("AI 取名")
+                VStack(spacing: 0) {
+                    NavigationLink(value: Route.aiConfig) {
+                        navRow(icon: "cpu", title: "大模型 API 配置",
+                               value: model.aiConfig.isReady ? model.aiConfig.model : "未配置")
+                    }
+                    .buttonStyle(.plain)
+                    divider
+                    NavigationLink(value: Route.aiPrompt) {
+                        navRow(icon: "text.alignleft", title: "提示词模版",
+                               value: model.isPromptCustom ? "已修改" : "默认")
+                    }
+                    .buttonStyle(.plain)
                 }
                 .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(DS.card))
                 .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(DS.line, lineWidth: 1))
@@ -218,7 +308,7 @@ struct SettingsView: View {
 
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: "info.circle").font(.system(size: 11))
-                    Text("所有数据都在本机，不上传、不联网。卸载 App 会删除收藏。")
+                    Text("排盘与名字库都在本机；只有点「AI 取名」时，才会把这一刻的八字和提示词发给你配置的模型接口。卸载 App 会删除收藏。")
                         .font(.system(size: 10.5))
                         .lineSpacing(3)
                 }
@@ -303,7 +393,7 @@ struct SettingsView: View {
         .frame(height: 52)
     }
 
-    private func navRow(icon: String, title: String) -> some View {
+    private func navRow(icon: String, title: String, value: String? = nil) -> some View {
         HStack(spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -317,6 +407,12 @@ struct SettingsView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(DS.ink)
             Spacer()
+            if let value {
+                Text(value)
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.ink3)
+                    .lineLimit(1)
+            }
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(DS.ink3)
@@ -335,7 +431,7 @@ struct AboutView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("择名 1.1")
+                Text("择名 1.3")
                     .font(DS.serif(24, .bold))
                     .foregroundStyle(DS.ink)
                 Text("把「2027-02-15 ～ 03-30 上海真太阳时 · 杨姓八字五行名字速查」这张网页表，改成能按出生时刻查的手机 App。")
@@ -348,7 +444,8 @@ struct AboutView: View {
                 section("五行与宜补", "五行个数只数明面八个字，不含藏干；强弱与宜补是粗判，不是喜用神结论。不同流派可能有差异。")
                 section("名字来源", "出处分九类：诗经、楚辞、诗词、诸子、典籍、成语，以及山川、四时、祝愿三类意象。引文按常见版本核对，意象类不强行攀附原句。")
                 section("名字匹配", "按名字逐字五行与宜补方向求交集，只做筛选，不打吉凶分，也不做八字合盘。姓氏可改，名字库里都是双字名。")
-                section("隐私", "收藏存本机 UserDefaults，不上传、不同步。卸载 App 会一并删除。")
+                section("隐私", "排盘、名字库与收藏都在本机 UserDefaults，不上传、不同步。只有点「AI 取名」时，才会把这一刻的四柱和你的提示词发给你配置的模型接口；Token 也只存在这台手机上。")
+                section("AI 取名", "默认接 MiniMax（OpenAI 兼容接口）。模型返回的 JSON 会渲染成取名面板，收藏时整份结果与出生时刻一起保存。模型给的名字、出处与五行请再人工核对。")
 
                 Text("内容仅供参考，取名请结合家人意见与读音、字义、重名率一起判断。")
                     .font(.system(size: 11))
