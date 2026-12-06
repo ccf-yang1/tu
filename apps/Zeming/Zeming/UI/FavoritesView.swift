@@ -239,8 +239,6 @@ struct SettingsView: View {
                     divider
                     infoRow(icon: "book.closed", title: "名字库", value: "\(model.names.count) 个 · 9 类出处 · 五行各 40")
                     divider
-                    infoRow(icon: "cpu", title: "AI 取名", value: model.aiConfig.isReady ? "已配置 · \(model.aiConfig.model)" : "未配置")
-                    divider
                     infoRow(icon: "doc.text", title: "数据版本", value: model.version + " · 上海真太阳时")
                 }
                 .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(DS.card))
@@ -295,7 +293,7 @@ struct SettingsView: View {
                             .font(.system(size: 14))
                             .foregroundStyle(DS.danger)
                         Spacer()
-                        Text("\(model.favoriteNames.count) 个名字 · \(model.favoriteMoments.count) 个时刻")
+                        Text("\(model.favoriteNames.count) 名 · \(model.favoriteMoments.count) 刻 · \(model.favoriteAI.count) 次 AI")
                             .font(.system(size: 11))
                             .foregroundStyle(DS.ink3)
                     }
@@ -329,7 +327,7 @@ struct SettingsView: View {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearFavorites() }
         } message: {
-            Text("\(model.favoriteNames.count) 个名字、\(model.favoriteMoments.count) 个出生时刻会一起删除，不能恢复。")
+            Text("\(model.favoriteNames.count) 个名字、\(model.favoriteMoments.count) 个出生时刻、\(model.favoriteAI.count) 次 AI 取名会一起删除，不能恢复。")
         }
     }
 

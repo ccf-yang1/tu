@@ -101,6 +101,10 @@ struct RootView: View {
         case "aipanel":
             model.tab = 0
             model.aiSheet = Probe.mockAI
+        case "aifav":
+            model.tab = 2
+            let mock = Probe.mockAI
+            if !model.isAIFavorite(mock) { model.toggleAI(mock) }
         default:
             break
         }

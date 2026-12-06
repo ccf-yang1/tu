@@ -31,7 +31,7 @@ struct AIMomentCard: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(DS.ink)
             }
-            Text("真太阳时 \(result.trueClock) · 北京时间 \(result.time)")
+            Text("真太阳时 \(result.trueClock)")
                 .font(.system(size: 10.5))
                 .foregroundStyle(DS.ink3)
             Text(result.bazi)

@@ -237,7 +237,7 @@ struct AIPromptView: View {
                             .font(.system(size: 13))
                             .foregroundStyle(DS.gold)
                             .padding(.top, 1)
-                        Text("每次取名时，方括号里的内容会被替换成这一刻的真实数据。姓也可以直接在提示词里改，但更推荐在名字库顶部改姓氏，全局生效。")
+                        Text("每次取名时，双花括号里的内容会被替换成这一刻的真实数据。姓也可以直接在提示词里改，但更推荐在名字库顶部改姓氏，全局生效。")
                             .font(.system(size: 11))
                             .foregroundStyle(Color(hex: 0x7A6242))
                             .lineSpacing(3)
@@ -278,20 +278,6 @@ struct AIPromptView: View {
                             RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(DS.line, lineWidth: 1)
                         )
 
-                    HStack(spacing: 9) {
-                        GhostButton(title: "恢复默认", icon: "arrow.counterclockwise") {
-                            showReset = true
-                        }
-                        PrimaryButton(title: saved ? "已保存" : "保存提示词", icon: "checkmark") {
-                            model.savePrompt(text)
-                            saved = true
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                                dismiss()
-                            }
-                        }
-                    }
-                    .padding(.top, 2)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
@@ -299,6 +285,25 @@ struct AIPromptView: View {
             }
         }
         .background(DS.bg)
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 9) {
+                GhostButton(title: "恢复默认", icon: "arrow.counterclockwise") {
+                    showReset = true
+                }
+                PrimaryButton(title: saved ? "已保存" : "保存提示词", icon: "checkmark") {
+                    model.savePrompt(text)
+                    saved = true
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                        dismiss()
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+            .background(DS.bg.opacity(0.97))
+        }
         .toolbar(.hidden, for: .tabBar)
         .navigationTitle("提示词模版")
         .navigationBarTitleDisplayMode(.inline)

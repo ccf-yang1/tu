@@ -118,8 +118,8 @@ struct AIResult: Codable, Hashable, Identifiable {
 
     var dayText: String {
         let p = date.split(separator: "-")
-        guard p.count == 3, let m = Int(p[1]), let d = Int(p[2]) else { return date }
-        return "\(m) 月 \(d) 日"
+        guard p.count == 3, let y = Int(p[0]), let m = Int(p[1]), let d = Int(p[2]) else { return date }
+        return "\(y) 年 \(m) 月 \(d) 日"
     }
 
     var timeText: String {
