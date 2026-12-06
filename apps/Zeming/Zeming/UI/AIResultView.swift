@@ -384,7 +384,7 @@ struct AIFlowView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .navigationTitle(phase == .done ? "AI 取名" : "正在取名")
+            .navigationTitle(phase == .running ? "正在取名" : "AI 取名")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -420,6 +420,9 @@ struct AIFlowView: View {
                 logText = Probe.mockRaw
                 logTitle = demo.logTitle
                 phase = .failed
+                return
+            }
+            if Probe.target == "airun" {
                 return
             }
             run()

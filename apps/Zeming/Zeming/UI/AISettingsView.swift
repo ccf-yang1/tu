@@ -178,9 +178,6 @@ struct AIConfigView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 11))
-                        .foregroundStyle(DS.ink3)
                 }
             }
             .padding(.horizontal, 13)

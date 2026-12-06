@@ -102,7 +102,7 @@ struct RootView: View {
             model.tab = 0
             homePath.append(Route.settings)
             homePath.append(Route.aiConfig)
-        case "ailog":
+        case "ailog", "airun":
             model.tab = 0
             let now = Date()
             model.aiTap = now
