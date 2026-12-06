@@ -58,6 +58,21 @@ enum AIEndpoint {
         }
         return Resolved(url: url, display: s, problem: nil)
     }
+
+    /// 同一份地址推出模型列表地址：`/v1/chat/completions` → `/v1/models`
+    static func models(from raw: String) -> Resolved {
+        let chat = resolve(raw)
+        guard let url = chat.url else { return chat }
+        var s = url.absoluteString
+        if s.hasSuffix("/chat/completions") {
+            s = String(s.dropLast("/chat/completions".count))
+        }
+        s += "/models"
+        guard let out = URL(string: s) else {
+            return Resolved(url: nil, display: s, problem: chat.problem ?? "模型列表地址拼不出来")
+        }
+        return Resolved(url: out, display: s, problem: chat.problem)
+    }
 }
 
 // MARK: - 大模型配置
@@ -207,6 +222,8 @@ struct AIResult: Codable, Hashable, Identifiable {
     var model: String
     /// 点「AI 取名」那一秒，精确到秒；老收藏没有这个字段
     var tapStamp: String? = nil
+    /// 模型这次的原话，留着调提示词用；老收藏没有
+    var raw: String? = nil
 
     var dayText: String {
         let p = date.split(separator: "-")
@@ -326,8 +343,12 @@ enum AIServiceError: LocalizedError {
     case badURL
     case http(Int, String)
     case api(String)
-    case badJSON
-    case empty
+    /// 模型回了一段话，但不是 JSON
+    case notJSON(String)
+    /// 是 JSON，但结构不对（没有 names、或全是空名）
+    case badShape(String)
+    /// 一个字的正文都没有
+    case empty(String)
 
     var errorDescription: String? {
         switch self {
@@ -337,8 +358,32 @@ enum AIServiceError: LocalizedError {
             let snippet = body.count > 160 ? String(body.prefix(160)) + "…" : body
             return "请求失败（HTTP \(code)）。\n\(snippet)"
         case .api(let msg): return "模型返回错误：\(msg)"
-        case .badJSON: return "模型没有按 JSON 格式返回，可以再试一次，或者在提示词里把「只输出 JSON」再强调一遍。"
-        case .empty: return "模型返回了空内容，再试一次。"
+        case .notJSON:
+            return "模型这次没有按 JSON 返回。\n原文记在下面的日志里，可以先复制出来看看它到底写了什么，再回去改提示词。"
+        case .badShape:
+            return "返回的内容是 JSON，但结构不对：没读到可用的 names。\n日志里是模型的原话，对照着调一下提示词里的字段名与格式。"
+        case .empty:
+            return "模型返回了空内容。\n日志里是这次接口的原始响应，可以看看是不是被风控或额度拦了。"
+        }
+    }
+
+    /// 失败时留给用户看的原始返回（提示词调优用）
+    var rawLog: String? {
+        switch self {
+        case .http(_, let body):
+            return body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : body
+        case .notJSON(let raw), .badShape(let raw), .empty(let raw):
+            return raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : raw
+        default:
+            return nil
+        }
+    }
+
+    /// 日志框标题
+    var logTitle: String {
+        switch self {
+        case .http: return "接口原始响应"
+        default: return "模型原始返回"
         }
     }
 }
@@ -422,7 +467,84 @@ enum AIService {
             let t = (c ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !t.isEmpty { return t }
         }
-        throw AIServiceError.empty
+        throw AIServiceError.empty(String(data: data, encoding: .utf8) ?? "")
+    }
+
+    /// 拉取模型列表：GET /v1/models
+    static func models(config: AIConfig, timeoutOverride: Int = 30) async throws -> [String] {
+        guard !config.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw AIServiceError.noToken
+        }
+        let resolved = AIEndpoint.models(from: config.baseURL)
+        guard let url = resolved.url else { throw AIServiceError.badURL }
+
+        let seconds = min(60, max(10, timeoutOverride))
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = TimeInterval(seconds)
+        req.setValue("Bearer " + config.token.trimmingCharacters(in: .whitespacesAndNewlines),
+                     forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = TimeInterval(seconds)
+        cfg.timeoutIntervalForResource = TimeInterval(seconds + 15)
+        cfg.waitsForConnectivity = true
+        let session = URLSession(configuration: cfg)
+        let (data, resp) = try await session.data(for: req)
+
+        if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw AIServiceError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+        let list = parseModelList(data)
+        guard !list.isEmpty else {
+            throw AIServiceError.badShape(String(data: data, encoding: .utf8) ?? "")
+        }
+        return list
+    }
+
+    /// 各家返回格式不一：OpenAI 的 {"data":[{"id":…}]}、MiniMax 的 {"model_list":[…]}、
+    /// 也有直接给字符串数组或 {"models":["a","b"]} 的，都认。
+    static func parseModelList(_ data: Data) -> [String] {
+        var out: [String] = []
+
+        func collect(_ any: Any, depth: Int = 0) {
+            guard depth < 4 else { return }
+            if let s = any as? String {
+                let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty { out.append(t) }
+                return
+            }
+            if let arr = any as? [Any] {
+                for item in arr { collect(item, depth: depth + 1) }
+                return
+            }
+            guard let dict = any as? [String: Any] else { return }
+            for key in ["id", "model", "model_name", "name", "model_id"] {
+                if let v = dict[key] as? String {
+                    let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty, !out.contains(t) { out.append(t) }
+                    return
+                }
+            }
+            for key in ["data", "models", "model_list", "result", "items"] {
+                if let v = dict[key] { collect(v, depth: depth + 1) }
+            }
+        }
+
+        if let obj = try? JSONSerialization.jsonObject(with: data, options: []) {
+            collect(obj)
+        }
+
+        var seen = Set<String>()
+        let cleaned = out.filter { seen.insert($0).inserted }
+        // 排序时把 chat 类模型放前面，便于挑
+        return cleaned.sorted { a, b in
+            let ca = a.lowercased().contains("chat") || a.lowercased().contains("m3")
+            let cb = b.lowercased().contains("chat") || b.lowercased().contains("m3")
+            if ca != cb { return ca }
+            return a.localizedCaseInsensitiveCompare(b) == .orderedAscending
+        }
     }
 
     static func ping(config: AIConfig) async throws -> String {
@@ -449,12 +571,14 @@ enum AIService {
             ["role": "user", "content": "请严格按约定格式只输出 JSON。"]
         ]
         let text = try await chat(config: config, messages: messages)
-        guard let json = extractJSON(text),
-              let payload = try? JSONDecoder().decode(AIPayload.self, from: Data(json.utf8)) else {
-            throw AIServiceError.badJSON
+        guard let json = extractJSON(text) else {
+            throw AIServiceError.notJSON(text)
+        }
+        guard let payload = try? JSONDecoder().decode(AIPayload.self, from: Data(json.utf8)) else {
+            throw AIServiceError.badShape(text)
         }
         let names = (payload.names ?? []).compactMap { $0.normalized }
-        guard !names.isEmpty else { throw AIServiceError.badJSON }
+        guard !names.isEmpty else { throw AIServiceError.badShape(text) }
 
         let stamp = Int(Date().timeIntervalSince1970)
         let trueText: String
@@ -481,7 +605,8 @@ enum AIService {
             summary: payload.summary ?? "",
             names: names,
             model: config.model,
-            tapStamp: tap.map { tapFormatter.string(from: $0) }
+            tapStamp: tap.map { tapFormatter.string(from: $0) },
+            raw: text
         )
     }
 

@@ -1,5 +1,107 @@
 import SwiftUI
 
+// MARK: - 原始返回日志框
+
+/// 模型没按 JSON 回来时，把原话摊开给你看。
+/// 收起时只有一行标题，展开后可滚动、可选中、一键复制。
+struct AILogBox: View {
+    var title: String = "模型原始返回"
+    let text: String
+    var startExpanded: Bool = false
+
+    @State private var expanded: Bool
+    @State private var copied = false
+
+    init(title: String = "模型原始返回", text: String, startExpanded: Bool = false) {
+        self.title = title
+        self.text = text
+        self.startExpanded = startExpanded
+        _expanded = State(initialValue: startExpanded)
+    }
+
+    private var lineCount: Int {
+        max(1, text.components(separatedBy: .newlines).count)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "terminal")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.accent)
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DS.ink)
+                    Text("\(text.count) 字 · \(lineCount) 行")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(DS.ink3)
+                    Spacer(minLength: 0)
+                    Text(expanded ? "收起" : "展开")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.accent)
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(DS.accent)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if expanded {
+                ScrollView(showsIndicators: true) {
+                    Text(text)
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(DS.ink2)
+                        .lineSpacing(2.5)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                }
+                .frame(height: 168)
+                .background(Color(hex: 0xF8F2E7))
+            }
+
+            Divider().overlay(DS.line)
+
+            HStack(spacing: 8) {
+                Text(expanded ? "可长按选中片段，也可整段复制" : "展开看看模型到底返回了什么")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DS.ink3)
+                Spacer(minLength: 0)
+                Button {
+                    UIPasteboard.general.string = text
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copied = false }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(copied ? "已复制" : "复制")
+                            .font(.system(size: 10.5, weight: .medium))
+                    }
+                    .foregroundStyle(DS.accent)
+                    .padding(.horizontal, 8)
+                    .frame(height: 24)
+                    .background(Capsule().fill(DS.accentSoft))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+        }
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(DS.card))
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(DS.line2, lineWidth: 1)
+        )
+    }
+}
+
 // MARK: - 时刻卡
 
 struct AIMomentCard: View {
@@ -177,6 +279,11 @@ struct AIResultContent: View {
                     AINameCard(name: name, surname: result.surname)
                 }
 
+                if let raw = result.raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    AILogBox(title: "这次模型的原话", text: raw)
+                        .padding(.top, 2)
+                }
+
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "info.circle").font(.system(size: 10.5))
                     Text("名字由大模型按你的提示词生成，出处与五行请再核对一遍；收藏时会连同这一刻的出生时间一起存下来。")
@@ -244,6 +351,10 @@ struct AIFlowView: View {
     @State private var attempt = 0
     @State private var started = false
     @State private var elapsed = 0
+    /// 失败时模型的原话
+    @State private var logText = ""
+    @State private var logTitle = "模型原始返回"
+    @State private var toast: String?
 
     var body: some View {
         NavigationStack {
@@ -260,6 +371,19 @@ struct AIFlowView: View {
                 }
             }
             .background(DS.bg)
+            .overlay(alignment: .top) {
+                if let toast {
+                    Text(toast)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 34)
+                        .background(Capsule().fill(DS.ink.opacity(0.88)))
+                        .padding(.top, 10)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .allowsHitTesting(false)
+                }
+            }
             .navigationTitle(phase == .done ? "AI 取名" : "正在取名")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -290,10 +414,32 @@ struct AIFlowView: View {
         .onAppear {
             guard !started else { return }
             started = true
+            if Probe.target == "ailog" {
+                let demo = AIServiceError.notJSON(Probe.mockRaw)
+                errorText = AIErrorText.friendly(demo)
+                logText = Probe.mockRaw
+                logTitle = demo.logTitle
+                phase = .failed
+                return
+            }
             run()
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             if phase == .running { elapsed += 1 }
+        }
+    }
+
+    /// 填好这一刻八字、姓名、数量的完整提示词，可直接拿到网页版里对比
+    private var promptText: String {
+        AIPrompt.render(model.aiPrompt, row: row, surname: model.surname, count: model.aiConfig.count, tap: tap)
+    }
+
+    private func copyPrompt() {
+        UIPasteboard.general.string = promptText
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.easeOut(duration: 0.18)) { toast = "提示词已复制，可直接贴去网页版" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+            withAnimation(.easeIn(duration: 0.2)) { toast = nil }
         }
     }
 
@@ -356,6 +502,30 @@ struct AIFlowView: View {
                 .foregroundStyle(elapsed > model.aiConfig.timeout - 20 ? DS.accent : DS.ink3)
                 .padding(.top, 4)
 
+            VStack(spacing: 5) {
+                Button {
+                    copyPrompt()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 11.5, weight: .medium))
+                        Text("复制提示词")
+                            .font(.system(size: 12.5, weight: .medium))
+                    }
+                    .foregroundStyle(DS.ink)
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .background(Capsule().fill(DS.card))
+                    .overlay(Capsule().stroke(DS.line2, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Text("已填好这一刻的八字与姓氏，共 \(promptText.count) 字")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DS.ink3)
+            }
+            .padding(.top, 2)
+
             if !model.aiConfig.isReady {
                 VStack(spacing: 9) {
                     Text("还没有填 API Token")
@@ -384,32 +554,56 @@ struct AIFlowView: View {
     // MARK: 失败
 
     private var failedView: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            Image(systemName: "exclamationmark.bubble")
-                .font(.system(size: 36, weight: .light))
-                .foregroundStyle(DS.accent)
-            Text("这次没取成")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(DS.ink)
-            Text(errorText)
-                .font(.system(size: 12))
-                .foregroundStyle(DS.ink2)
-                .multilineTextAlignment(.center)
-                .lineSpacing(4)
-                .padding(.horizontal, 26)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.bubble")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(DS.accent)
+                    .padding(.top, 20)
 
-            VStack(spacing: 9) {
-                PrimaryButton(title: "再试一次", icon: "arrow.clockwise") {
-                    run()
+                Text("这次没取成")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(DS.ink)
+
+                Text(errorText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(DS.ink2)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+                    .padding(.horizontal, 6)
+
+                if !logText.isEmpty {
+                    AILogBox(title: logTitle, text: logText, startExpanded: true)
+                        .padding(.top, 4)
                 }
-                GhostButton(title: "改 API 配置", icon: "gearshape") {
-                    showConfig = true
+
+                VStack(spacing: 9) {
+                    PrimaryButton(title: "再试一次", icon: "arrow.clockwise") {
+                        run()
+                    }
+                    HStack(spacing: 9) {
+                        GhostButton(title: "复制提示词", icon: "doc.on.doc") {
+                            copyPrompt()
+                        }
+                        GhostButton(title: "改配置", icon: "gearshape") {
+                            showConfig = true
+                        }
+                    }
+                }
+                .padding(.top, 6)
+
+                if !logText.isEmpty {
+                    Text("核对一下日志：多半是模型在 JSON 前后多写了说明，或把字段名换了。把提示词里「只输出 JSON、不要解释」再强调一遍，通常就能回来。")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.ink3)
+                        .lineSpacing(3.5)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 2)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 6)
-            Spacer()
+            .padding(.horizontal, 18)
+            .padding(.bottom, 26)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -432,6 +626,7 @@ struct AIFlowView: View {
         phase = .running
         result = nil
         errorText = ""
+        logText = ""
         Task {
             do {
                 let r = try await model.generateAI(for: row, tap: tap)
@@ -441,6 +636,10 @@ struct AIFlowView: View {
             } catch {
                 guard current == attempt else { return }
                 errorText = friendly(error)
+                if let e = error as? AIServiceError {
+                    logText = e.rawLog ?? ""
+                    logTitle = e.logTitle
+                }
                 phase = .failed
             }
         }

@@ -98,6 +98,16 @@ struct RootView: View {
             model.tab = 0
             homePath.append(Route.settings)
             homePath.append(Route.aiPrompt)
+        case "aimodels":
+            model.tab = 0
+            homePath.append(Route.settings)
+            homePath.append(Route.aiConfig)
+        case "ailog":
+            model.tab = 0
+            let now = Date()
+            model.aiTap = now
+            model.aiRow = model.momentRow(at: now)
+            model.showAIFlow = true
         case "bazi":
             BaziCalc.selfTest()
         case "aipanel":
