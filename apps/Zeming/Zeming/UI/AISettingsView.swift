@@ -190,7 +190,7 @@ struct AIConfigView: View {
             Text("说明")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DS.ink2)
-            Text("· Token 只保存在这台手机上（UserDefaults），不会上传到任何第三方。\n· 取名时会把「这一刻的八字 + 你的提示词」发给你填的这个接口。\n· MiniMax 的 M2 是推理模型，一次取名大概十几秒；网络差时可能更久。\n· 如果返回 HTTP 401，多半是 Token 错了；返回 404，多半是接口地址或模型名不对。")
+            Text("· Token 只保存在这台手机上（UserDefaults），不会上传到任何第三方。\n· 取名时会把「这一刻的八字 + 你的提示词」发给你填的这个接口。\n· MiniMax 的 M2 是推理模型，一次取名大概十几秒；网络差时可能更久。\n· 如果返回 HTTP 401，多半是 Token 错了；返回 404，多半是接口地址或模型名不对。国内站连不上时，可把地址换成国际站 https://api.minimax.io/v1/text/chatcompletion_v2。")
                 .font(.system(size: 10.5))
                 .foregroundStyle(DS.ink3)
                 .lineSpacing(4)

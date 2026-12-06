@@ -128,15 +128,17 @@ struct FavoritesView: View {
             openedAI = r
         } label: {
             HStack(spacing: 10) {
-                VStack(spacing: 1) {
-                    Text(model.shortDate(r.date))
-                        .font(.system(size: 13, weight: .semibold))
+                VStack(spacing: 2) {
+                    Text(r.date)
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(DS.ink)
-                    Text(r.week)
+                        .lineLimit(1)
+                    Text(r.week + " " + r.time)
                         .font(.system(size: 9))
                         .foregroundStyle(DS.ink3)
+                        .lineLimit(1)
                 }
-                .frame(width: 48)
+                .frame(width: 66, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(r.summary.isEmpty ? "AI 按这一刻取了 \(r.names.count) 个名字" : r.summary)
