@@ -7,7 +7,7 @@
 ```
 project.yml                 工程定义，.xcodeproj 不入库
 Zeming/App                  入口与全局状态
-Zeming/Core                 磁盘、加密、业务逻辑（尽量不依赖 UIKit）
+Zeming/Core                 业务逻辑：排盘、名字库、大模型请求（尽量不依赖 UIKit）
 Zeming/UI                   一屏一文件
 Packaging/entitlements.plist TrollStore 伪签名
 docs/ui-design.html         界面设计稿
@@ -23,7 +23,13 @@ open Zeming.xcodeproj
 
 ## 自动出包
 
-推送到 `main` 触发 `.github/workflows/build-ipa.yml`，产物在 Actions 的 Artifacts 里。
+手动触发 `.github/workflows/build-Zeming.yml`，产物在 Actions 的 Artifacts 里。
+
+## AI 取名
+
+设置 → 大模型 API 配置：默认 MiniMax（`api.minimaxi.com`，`MiniMax-M2`），填 Token 即可；也可换成任意 OpenAI 兼容接口。设置 → 提示词模版：预置完整起名逻辑，支持 `{{surname}}` / `{{bazi}}` / `{{direction}}` 等占位符，可自行改写。
+
+首页「AI 取名」把当前选中的出生时刻与四柱发出去，模型返回 JSON，App 渲染成面板；收藏时整份结果（含出生时间）一起存。
 
 手动构建：
 
