@@ -187,6 +187,7 @@ struct AITimeChooserSheet: View {
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .environment(\.locale, Locale(identifier: "zh_CN"))
+                    .environment(\.timeZone, BaziCalc.cal.timeZone)
                     .tint(DS.accent)
                 Spacer(minLength: 0)
             }
@@ -204,6 +205,7 @@ struct AITimeChooserSheet: View {
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .environment(\.locale, Locale(identifier: "zh_CN"))
+                    .environment(\.timeZone, BaziCalc.cal.timeZone)
                     .tint(DS.accent)
                 Spacer(minLength: 0)
             }
@@ -224,6 +226,12 @@ struct AITimeChooserSheet: View {
                     .foregroundStyle(DS.accent)
             }
             .padding(.top, 8)
+
+            Text("所有时间都按北京时间（UTC+8）")
+                .font(.system(size: 9.5))
+                .foregroundStyle(DS.ink3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 3)
         }
     }
 

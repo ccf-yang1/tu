@@ -503,17 +503,24 @@ struct AIFlowView: View {
                     .tint(DS.accent)
             }
 
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 Text(kind.isNow ? "正在按这一刻的八字取名" : "正在按指定时刻的八字取名")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(DS.ink)
-                Text("把 \(kind.isNow ? "点击那一刻 " : "指定的 ")\(tapText) 的四柱与宜补发给 \(model.aiConfig.model)")
-                    .font(.system(size: 11.5))
+
+                Text(kind.isNow ? "点击那一刻 \(tapText)" : "你指定的是 \(tapText)")
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(DS.ink2)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .padding(.horizontal, 30)
+                    .monospacedDigit()
+
+                Text("四柱与宜补发给 \(model.aiConfig.model)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.ink3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 26)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(row.bazi)

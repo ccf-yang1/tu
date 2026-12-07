@@ -54,7 +54,7 @@ struct HomeView: View {
         }) {
             AITimeChooserSheet()
                 .environmentObject(model)
-                .presentationDetents([.height(600), .large])
+                .presentationDetents([.height(560), .large])
                 .presentationDragIndicator(.visible)
         }
         .fullScreenCover(item: $model.aiSheet) { result in
