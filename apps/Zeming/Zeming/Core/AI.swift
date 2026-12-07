@@ -277,7 +277,7 @@ struct AIResult: Codable, Hashable, Identifiable {
         clockText + " · " + shichen
     }
 
-    /// 点击时刻的时分；没有则退回排盘格
+    /// 取名时刻的时分；没有则退回排盘格
     var clockText: String {
         guard let stamp = tapStamp, stamp.count >= 16 else { return time }
         return String(stamp.suffix(8).prefix(5))
@@ -300,7 +300,7 @@ struct AIResult: Codable, Hashable, Identifiable {
 enum AIPrompt {
     static let placeholderHelp: [(String, String)] = [
         ("{{surname}}", "姓氏"),
-        ("{{moment}}", "出生时刻（日期、星期、北京时间、真太阳时、时辰）"),
+        ("{{moment}}", "取名时刻（现在或指定；日期、星期、真太阳时、时辰）"),
         ("{{bazi}}", "四柱八字"),
         ("{{dayMaster}}", "日主与强弱"),
         ("{{counts}}", "明面五行个数"),
@@ -312,7 +312,7 @@ enum AIPrompt {
     你是一位精通汉语音韵、字义与典籍出处的起名顾问，擅长把八字五行翻译成真正能用、好听、不撞名的双字名。
 
     宝宝姓氏：{{surname}}
-    出生时刻：{{moment}}
+    时刻信息：{{moment}}
     四柱八字：{{bazi}}
     日主与强弱：{{dayMaster}}
     五行个数：{{counts}}
