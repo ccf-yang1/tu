@@ -1,8 +1,0 @@
-{
-  "name": "InferFlux",
-  "displayName": "InferFlux",
-  "bundleId": "com.inferflux.app",
-  "minIOS": "16.0",
-  "scheme": "InferFlux",
-  "summary": ""
-}

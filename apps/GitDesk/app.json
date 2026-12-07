@@ -1,8 +1,0 @@
-{
-  "name": "GitDesk",
-  "displayName": "Git 控制台",
-  "bundleId": "com.gitdesk.app",
-  "minIOS": "16.0",
-  "scheme": "GitDesk",
-  "summary": "管 GitHub 账号、仓库与令牌"
-}

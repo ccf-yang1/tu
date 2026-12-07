@@ -9,11 +9,8 @@
 <!-- apps:table -->
 | App | 说明 | Bundle ID | 最低系统 | 构建入口 |
 |---|---|---|---|---|
-| [PrivateVault](apps/PrivateVault/README.md) | 本地加密的私密相册 | `com.privatevault.app` | iOS 16.0 | Actions → **Build PrivateVault** |
-| [GitDesk](apps/GitDesk/README.md) | 管 GitHub 账号、仓库与令牌 | `com.gitdesk.app` | iOS 16.0 | Actions → **Build GitDesk** |
-| [PrepList](apps/PrepList/README.md) | 孕育清单 | `com.preplist.app` | iOS 16.0 | Actions → **Build PrepList** |
-| [InferFlux](apps/InferFlux/README.md) | InferFlux | `com.inferflux.app` | iOS 16.0 | Actions → **Build InferFlux** |
-| [Zeming](apps/Zeming/README.md) | 择名 | `com.zeming.app` | iOS 16.0 | Actions → **Build Zeming** |
+| [Zeming](apps/Zeming/README.md) | 择名 · AI 取名 | `com.zeming.app` | iOS 16.0 | Actions → **Build Zeming** |
+| [Maixiang](apps/Maixiang/README.md) | 脉象大全 · 中医脉学手册 | `com.maixiang.app` | iOS 16.0 | Actions → **Build Maixiang** |
 
 ## 目录结构
 
