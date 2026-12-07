@@ -1,0 +1,142 @@
+name: _build-ios-app
+
+# 可复用工作流：被 .github/workflows/build-<App>.yml 调用，不要手动触发。
+# 所有 app 共用一个构建定义，新增 app 只需要复制一份 9 行的调用文件。
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: "apps/ 下的目录名"
+        required: true
+        type: string
+      scheme:
+        description: "Xcode scheme，留空则读 app.json"
+        required: false
+        type: string
+        default: ""
+      runner:
+        required: false
+        type: string
+        default: macos-15
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app metadata
+        id: meta
+        working-directory: apps/${{ inputs.app }}
+        run: |
+          set -e
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          with open("app.json") as f:
+              m = json.load(f)
+          print(f"scheme={m.get('scheme') or m['name']}")
+          print(f"product={m['name']}")
+          print(f"display={m.get('displayName','')}")
+          print(f"bundle_id={m.get('bundleId','')}")
+          print(f"min_ios={m.get('minIOS','')}")
+          PY
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install tools
+        run: brew install xcodegen ldid
+
+      - name: Generate Xcode project
+        working-directory: apps/${{ inputs.app }}
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: apps/${{ inputs.app }}
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project "${{ steps.meta.outputs.product }}.xcodeproj" \
+            -scheme "${{ inputs.scheme || steps.meta.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO \
+            ARCHS=arm64 \
+            build 2>&1 | tee build.log | tail -n 150
+
+      - name: Package IPA
+        working-directory: apps/${{ inputs.app }}
+        run: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/${{ steps.meta.outputs.product }}.app"
+          test -d "$APP_PATH" || { echo "app not found: $APP_PATH"; exit 1; }
+          rm -rf Payload "${{ steps.meta.outputs.product }}.ipa"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          if command -v ldid >/dev/null 2>&1 && [ -f Packaging/entitlements.plist ]; then
+            ldid -SPackaging/entitlements.plist "Payload/${{ steps.meta.outputs.product }}.app/${{ steps.meta.outputs.product }}" || true
+          fi
+          zip -qry "${{ steps.meta.outputs.product }}.ipa" Payload
+          ls -lh "${{ steps.meta.outputs.product }}.ipa"
+
+      - name: Verify IPA
+        working-directory: apps/${{ inputs.app }}
+        run: |
+          set -e
+          IPA="${{ steps.meta.outputs.product }}.ipa"
+          SIZE=$(du -h "$IPA" | cut -f1)
+          SHA=$(shasum -a 256 "$IPA" | cut -d' ' -f1)
+          PLIST="Payload/${{ steps.meta.outputs.product }}.app/Info.plist"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST")
+          MINOS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$PLIST")
+          ARCHS=$(lipo -info "Payload/${{ steps.meta.outputs.product }}.app/${{ steps.meta.outputs.product }}" | sed 's/.*: //')
+          test "$BUNDLE" = "${{ steps.meta.outputs.bundle_id }}" || { echo "bundle id 不符: $BUNDLE"; exit 1; }
+          echo "$ARCHS" | grep -q arm64 || { echo "缺 arm64: $ARCHS"; exit 1; }
+          echo "bundle=$BUNDLE minOS=$MINOS archs=$ARCHS"
+
+          {
+            echo "### ${{ steps.meta.outputs.display }} · ${{ inputs.app }}"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| 产物 | \`$IPA\` ($SIZE) |"
+            echo "| Bundle ID | \`$BUNDLE\` |"
+            echo "| 最低系统 | iOS $MINOS |"
+            echo "| 架构 | $ARCHS |"
+            echo "| commit | \`${GITHUB_SHA:0:8}\` |"
+            echo ""
+            echo "\`\`\`"
+            echo "sha256: $SHA"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app }}-ipa
+          path: apps/${{ inputs.app }}/${{ steps.meta.outputs.product }}.ipa
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app }}-build-log
+          path: |
+            apps/${{ inputs.app }}/build.log
+            apps/${{ inputs.app }}/build/Build/Products/Release-iphoneos/*.app/Info.plist
+          retention-days: 7
+          if-no-files-found: ignore

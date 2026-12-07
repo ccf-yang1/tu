@@ -30,7 +30,16 @@ apps/
   _build-ios-app.yml       公共构建流程（workflow_call，不要手动跑）
   build-<AppName>.yml      每个 App 一个入口，9 行
   probe.yml                runner 可用性探针
+skills/
+  ios-app-pipeline/        「想法 → ipa」全流程技能，本仓库各 App 的生产工具
+  package.sh               把技能打成 dist/<name>.skill
 ```
+
+## 技能
+
+`skills/` 下是本仓库自用的 WorkBuddy / CodeBuddy 技能，安装与打包方式见 [skills/README.md](skills/README.md)。
+
+最核心的是 `ios-app-pipeline`：需求梳理 → 单文件 HTML 设计稿 → SwiftUI + XcodeGen 工程 → GitHub Actions 无签名出包 → 下载校验。本仓库里 PrivateVault、GitDesk、PrepList、InferFlux、Zeming 都是照这条流水线做出来的。
 
 ## 构建某一个 App
 
