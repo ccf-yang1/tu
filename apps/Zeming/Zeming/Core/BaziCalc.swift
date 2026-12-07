@@ -36,6 +36,14 @@ enum BaziCalc {
         return c
     }()
 
+    /// 节气表覆盖 2019–2036；超出这个范围月柱会失准，选时间时直接限制住
+    static let supportedStart = cal.date(from: DateComponents(year: 2019, month: 1, day: 1)) ?? Date()
+    static let supportedEnd = cal.date(from: DateComponents(year: 2036, month: 12, day: 31, hour: 23, minute: 59)) ?? Date()
+
+    static func clampToSupported(_ date: Date) -> Date {
+        min(max(date, supportedStart), supportedEnd)
+    }
+
     private struct Term {
         let date: Date
         /// 月支序号：0 子、1 丑、2 寅 …

@@ -123,7 +123,7 @@ struct AIMomentCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                Text("宝宝出生时刻")
+                Text(result.isNowMoment ? "取名这一刻" : "指定时刻")
                     .font(.system(size: 10.5))
                     .foregroundStyle(DS.ink2)
                 Spacer()
@@ -151,7 +151,9 @@ struct AIMomentCard: View {
                     .font(.system(size: 10.5))
                     .foregroundStyle(DS.ink3)
                 if let tap = result.tapText {
-                    Text("· 记录 \(String(tap.suffix(8)))")
+                    Text(result.isNowMoment
+                         ? "· 点按 \(String(tap.suffix(8)))"
+                         : "· 指定 \(String(tap.suffix(5)))")
                         .font(.system(size: 10))
                         .foregroundStyle(DS.ink3)
                         .lineLimit(1)
@@ -299,7 +301,7 @@ struct AIResultContent: View {
 
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "info.circle").font(.system(size: 10.5))
-                    Text("名字由大模型按你的提示词生成，出处与五行请再核对一遍；收藏时会连同这一刻的出生时间一起存下来。")
+                    Text("名字由大模型按你的提示词生成，出处与五行请再核对一遍；收藏时会连同这一时刻的八字一起存下来。")
                         .font(.system(size: 10))
                         .lineSpacing(3)
                 }
@@ -351,8 +353,10 @@ struct AIResultContent: View {
 
 struct AIFlowView: View {
     let row: BaziRow
-    /// 点按钮那一秒
+    /// 这次取名的时刻
     let tap: Date
+    /// now = 点按钮那一秒；fixed = 用户指定
+    var kind: AIMomentKind = .now
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
@@ -399,7 +403,9 @@ struct AIFlowView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .navigationTitle(phase == .running ? "正在取名" : "AI 取名")
+            .navigationTitle(phase == .running
+                             ? (kind.isNow ? "正在取名" : "按指定时刻取名")
+                             : "AI 取名")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -455,7 +461,8 @@ struct AIFlowView: View {
 
     /// 填好这一刻八字、姓名、数量的完整提示词，可直接拿到网页版里对比
     private var promptText: String {
-        AIPrompt.render(model.aiPrompt, row: row, surname: model.surname, count: model.aiConfig.count, tap: tap)
+        AIPrompt.render(model.aiPrompt, row: row, surname: model.surname,
+                        count: model.aiConfig.count, tap: tap, kind: kind)
     }
 
     private func copyPrompt() {
@@ -469,7 +476,8 @@ struct AIFlowView: View {
 
     private var tapText: String {
         let f = AIService.tapFormatter.string(from: tap)
-        return String(f.prefix(16)).replacingOccurrences(of: "-", with: "/")
+        let minute = String(f.prefix(16)).replacingOccurrences(of: "-", with: "/")
+        return kind.isNow ? minute + ":" + String(f.suffix(2)) : minute
     }
 
     private var elapsedNote: String {
@@ -496,10 +504,10 @@ struct AIFlowView: View {
             }
 
             VStack(spacing: 6) {
-                Text("正在按这一刻的八字取名")
+                Text(kind.isNow ? "正在按这一刻的八字取名" : "正在按指定时刻的八字取名")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(DS.ink)
-                Text("把 \(tapText) 的四柱与宜补发给 \(model.aiConfig.model)")
+                Text("把 \(kind.isNow ? "点击那一刻 " : "指定的 ")\(tapText) 的四柱与宜补发给 \(model.aiConfig.model)")
                     .font(.system(size: 11.5))
                     .foregroundStyle(DS.ink2)
                     .multilineTextAlignment(.center)
@@ -655,7 +663,7 @@ struct AIFlowView: View {
         logHint = ""
         Task {
             do {
-                let r = try await model.generateAI(for: row, tap: tap)
+                let r = try await model.generateAI(for: row, tap: tap, kind: kind)
                 guard current == attempt else { return }
                 result = r
                 phase = .done

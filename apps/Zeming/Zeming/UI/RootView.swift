@@ -108,6 +108,15 @@ struct RootView: View {
             model.aiTap = now
             model.aiRow = model.momentRow(at: now)
             model.showAIFlow = true
+        case "aitime", "aitimefixed":
+            model.tab = 0
+            if Probe.target == "aitimefixed" {
+                model.aiMomentKind = .fixed
+                model.aiFixedDate = BaziCalc.stamp.date(from: "2027-03-01 10:00") ?? Date()
+            } else {
+                model.aiMomentKind = .now
+            }
+            model.showAITimeSheet = true
         case "bazi":
             BaziCalc.selfTest()
         case "aipanel":

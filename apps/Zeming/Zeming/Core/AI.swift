@@ -232,6 +232,15 @@ struct AINameRaw: Decodable {
 
 // MARK: - 一次 AI 取名结果（整体可收藏）
 
+/// 这次取名用的是哪一刻：点按钮的瞬间，还是用户自己指定的时间
+enum AIMomentKind: String, Codable {
+    case now
+    case fixed
+
+    var isNow: Bool { self == .now }
+    var shortName: String { self == .now ? "现在" : "指定" }
+}
+
 struct AIResult: Codable, Hashable, Identifiable {
     var id: String
     var createdAt: Date
@@ -249,10 +258,14 @@ struct AIResult: Codable, Hashable, Identifiable {
     var summary: String
     var names: [AIName]
     var model: String
-    /// 点「AI 取名」那一秒，精确到秒；老收藏没有这个字段
+    /// 取名的时刻，精确到秒；老收藏没有这个字段
     var tapStamp: String? = nil
+    /// now / fixed；老收藏都是「点击那一刻」，没有这个字段时按 now 处理
+    var momentKind: String? = nil
     /// 模型这次的原话，留着调提示词用；老收藏没有
     var raw: String? = nil
+
+    var isNowMoment: Bool { momentKind != AIMomentKind.fixed.rawValue }
 
     var dayText: String {
         let p = date.split(separator: "-")
@@ -333,13 +346,18 @@ enum AIPrompt {
     }
     """
 
-    static func render(_ template: String, row: BaziRow, surname: String, count: Int, tap: Date? = nil) -> String {
+    static func render(_ template: String, row: BaziRow, surname: String, count: Int,
+                       tap: Date? = nil, kind: AIMomentKind = .now) -> String {
         var out = template
         let moment: String
         if let tap = tap {
             let full = AIService.tapFormatter.string(from: tap)
             let hm = String(full.suffix(8).prefix(5))
-            moment = "\(row.date)（\(row.week)）出生/点击时刻 \(hm)（\(full)），排盘按 \(row.time) 这一格，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
+            if kind.isNow {
+                moment = "\(row.date)（\(row.week)）取名时刻 \(hm)（\(full)），取自点击按钮那一秒；排盘按 \(row.time) 这一格，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
+            } else {
+                moment = "\(row.date)（\(row.week)）指定时刻 \(hm)（\(full)），排盘按 \(row.time) 这一格，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
+            }
         } else {
             moment = "\(row.date)（\(row.week)）北京时间 \(row.time)，真太阳时 \(clock(row.trueTime))，\(row.shichen)"
         }
@@ -676,7 +694,8 @@ enum AIService {
         return f
     }()
 
-    static func generate(config: AIConfig, prompt: String, row: BaziRow, surname: String, tap: Date? = nil) async throws -> AIResult {
+    static func generate(config: AIConfig, prompt: String, row: BaziRow, surname: String,
+                         tap: Date? = nil, kind: AIMomentKind = .now) async throws -> AIResult {
         let messages: [[String: String]] = [
             ["role": "system", "content": prompt],
             ["role": "user", "content": "请严格按约定格式只输出 JSON。"]
@@ -738,6 +757,7 @@ enum AIService {
             names: names,
             model: config.model,
             tapStamp: tap.map { tapFormatter.string(from: $0) },
+            momentKind: tap == nil ? nil : kind.rawValue,
             raw: text
         )
     }

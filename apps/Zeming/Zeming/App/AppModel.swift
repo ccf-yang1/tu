@@ -26,10 +26,15 @@ final class AppModel: ObservableObject {
     @Published var aiConfig: AIConfig = .fallback
     @Published var aiPrompt: String = AIPrompt.template
     @Published var showAIFlow = false
+    @Published var showAITimeSheet = false
     @Published var aiSheet: AIResult?
+    /// 上一次用的时间来源与指定时刻，下次打开时沿用
+    @Published var aiMomentKind: AIMomentKind = .now
+    @Published var aiFixedDate: Date = Date()
     /// 点「AI 取名」那一瞬间的排盘与时刻
     @Published var aiRow: BaziRow?
     @Published var aiTap: Date?
+    private var pendingAITime: Date?
 
     /// 姓氏，可改。默认「杨」。
     @Published var surname: String = "杨" {
@@ -54,6 +59,8 @@ final class AppModel: ObservableObject {
     private let surnameKey = "zeming.surname"
     private let aiConfigKey = "zeming.ai.config"
     private let aiPromptKey = "zeming.ai.prompt"
+    private let aiMomentKindKey = "zeming.ai.momentKind"
+    private let aiFixedDateKey = "zeming.ai.fixedDate"
 
     init() {
         surname = UserDefaults.standard.string(forKey: "zeming.surname") ?? "杨"
@@ -121,11 +128,31 @@ final class AppModel: ObservableObject {
         return rowIndex[day + "|" + time]
     }
 
-    /// 首页按钮：记下点击瞬间，而不是选择器里的时刻
-    func startAIFlow() {
-        let now = Date()
-        aiTap = now
-        aiRow = momentRow(at: now)
+    /// 首页按钮：先让用户选「现在」还是「指定时间」，不直接开跑
+    func presentAITimeChooser() {
+        aiFixedDate = BaziCalc.clampToSupported(aiFixedDate)
+        showAITimeSheet = true
+    }
+
+    /// 选好时刻：记下偏好，收起选择页；真正的排盘放在 onDismiss 之后做
+    func pickAITime(_ date: Date, kind: AIMomentKind) {
+        let d = BaziCalc.clampToSupported(date)
+        aiMomentKind = kind
+        if kind == .fixed { aiFixedDate = d }
+        defaults.set(kind.rawValue, forKey: aiMomentKindKey)
+        if kind == .fixed {
+            defaults.set(d.timeIntervalSince1970, forKey: aiFixedDateKey)
+        }
+        pendingAITime = d
+        showAITimeSheet = false
+    }
+
+    /// 选择页收起后，再打开取名面板——避免两个弹层同时出现
+    func commitAITimePick() {
+        guard let date = pendingAITime else { return }
+        pendingAITime = nil
+        aiTap = date
+        aiRow = momentRow(at: date)
         showAIFlow = true
     }
 
@@ -315,9 +342,9 @@ final class AppModel: ObservableObject {
         aiPrompt.trimmingCharacters(in: .whitespacesAndNewlines) != AIPrompt.template.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    func generateAI(for row: BaziRow, tap: Date? = nil) async throws -> AIResult {
-        let prompt = AIPrompt.render(aiPrompt, row: row, surname: surname, count: aiConfig.count, tap: tap)
-        return try await AIService.generate(config: aiConfig, prompt: prompt, row: row, surname: surname, tap: tap)
+    func generateAI(for row: BaziRow, tap: Date? = nil, kind: AIMomentKind = .now) async throws -> AIResult {
+        let prompt = AIPrompt.render(aiPrompt, row: row, surname: surname, count: aiConfig.count, tap: tap, kind: kind)
+        return try await AIService.generate(config: aiConfig, prompt: prompt, row: row, surname: surname, tap: tap, kind: kind)
     }
 
     private func persistAI() {
@@ -341,6 +368,14 @@ final class AppModel: ObservableObject {
         }
         if let p = defaults.string(forKey: aiPromptKey), !p.isEmpty {
             aiPrompt = p
+        }
+        if let raw = defaults.string(forKey: aiMomentKindKey),
+           let kind = AIMomentKind(rawValue: raw) {
+            aiMomentKind = kind
+        }
+        let savedDate = defaults.double(forKey: aiFixedDateKey)
+        if savedDate > 0 {
+            aiFixedDate = BaziCalc.clampToSupported(Date(timeIntervalSince1970: savedDate))
         }
         if let data = defaults.data(forKey: favAIKey),
            let list = try? JSONDecoder().decode([AIResult].self, from: data) {

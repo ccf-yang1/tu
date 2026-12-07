@@ -10,8 +10,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.8"
-    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "1.9"
+    CURRENT_PROJECT_VERSION: "9"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     # 自用项目不要开严格并发，否则 actor/闭包到处报错
@@ -52,8 +52,8 @@ targets:
       path: Zeming/Info.plist
       properties:
         CFBundleDisplayName: 择名
-        CFBundleShortVersionString: "1.8"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "1.9"
+        CFBundleVersion: "9"
         # 没有 UILaunchScreen 会以兼容模式运行（黑边、小分辨率）
         UILaunchScreen:
           UIColorName: ""

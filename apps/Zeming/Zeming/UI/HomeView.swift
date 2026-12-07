@@ -45,9 +45,17 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $model.showAIFlow) {
             if let row = model.aiRow {
-                AIFlowView(row: row, tap: model.aiTap ?? Date())
+                AIFlowView(row: row, tap: model.aiTap ?? Date(), kind: model.aiMomentKind)
                     .environmentObject(model)
             }
+        }
+        .sheet(isPresented: $model.showAITimeSheet, onDismiss: {
+            model.commitAITimePick()
+        }) {
+            AITimeChooserSheet()
+                .environmentObject(model)
+                .presentationDetents([.height(600), .large])
+                .presentationDragIndicator(.visible)
         }
         .fullScreenCover(item: $model.aiSheet) { result in
             AIFavoriteView(result: result)
@@ -268,7 +276,7 @@ struct HomeView: View {
 
     private var aiButton: some View {
         Button {
-            model.startAIFlow()
+            model.presentAITimeChooser()
         } label: {
             HStack(spacing: 11) {
                 ZStack {
@@ -284,7 +292,7 @@ struct HomeView: View {
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(DS.ink)
                     Text(model.aiConfig.isReady
-                         ? "把这一刻的四柱发给大模型，再挑 \(model.aiConfig.count) 个"
+                         ? "选「现在」或指定时刻，再挑 \(model.aiConfig.count) 个"
                          : "先填一个 API Token，就能用大模型取名")
                         .font(.system(size: 10.5))
                         .foregroundStyle(DS.ink2)
