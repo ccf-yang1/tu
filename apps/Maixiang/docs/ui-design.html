@@ -3,343 +3,1356 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>脉象 · 界面设计稿</title>
+<title>脉象大全 · 界面设计稿</title>
 <style>
-/* ============ 设计令牌：改这里就能整体换肤 ============ */
-:root{
-  --bg:#0b0c0f; --panel:#14161b; --panel-2:#1b1e25; --line:#262a33;
-  --text:#f2f4f8; --text-2:#a8b0bf; --text-3:#6c7484;
-  --accent:#5b8cff; --accent-soft:#1e2a4a;
-  --danger:#ff5f57; --ok:#37c37f; --warn:#f0b429;
-  --r-s:8px; --r-m:14px; --r-l:22px;
-  --phone-w:390px; --phone-h:844px;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0}
-body{
-  background:
-    radial-gradient(900px 500px at 15% -10%, #1a2340 0%, transparent 60%),
-    radial-gradient(700px 400px at 95% 10%, #1d2b26 0%, transparent 55%),
-    var(--bg);
-  color:var(--text);
-  font:14px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",Arial,sans-serif;
-  min-height:100vh;
-}
-/* ============ 页头 ============ */
-.top{
-  max-width:1180px;margin:0 auto;padding:44px 32px 8px;
-  display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
-}
-.top h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
-.top p{margin:0;color:var(--text-2);font-size:13px;max-width:640px}
-.badge{
-  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
-  background:var(--panel);border:1px solid var(--line);color:var(--text-2);font-size:12px;
-}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
-/* ============ 主体两栏 ============ */
-.wrap{
-  max-width:1180px;margin:0 auto;padding:24px 32px 96px;
-  display:grid;grid-template-columns:440px 1fr;gap:64px;align-items:start;
-}
-@media (max-width:980px){ .wrap{grid-template-columns:1fr;gap:32px} .stage{position:static!important} }
+  :root{
+    --paper:#F6F1E6; --card:#FFFDF7; --ink:#25221C; --ink2:#615A4D; --ink3:#9C9384;
+    --line:#E7DCC9; --line2:#F0E8D9; --cinnabar:#B2402C; --cinnabar-soft:#F3E2DC;
+    --bamboo:#4E6B57; --bamboo-soft:#E4EAE2; --ochre:#A5793F; --ochre-soft:#F1E6D2;
+    --wash:#F1E9D9; --phone-w:390px;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{
+    margin:0;background:#E8E1D2;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;
+  }
+  .serif{font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif}
 
-/* ============ 手机 ============ */
-.stage{position:sticky;top:32px;display:flex;flex-direction:column;gap:14px;align-items:center}
-.phone{
-  width:var(--phone-w);height:var(--phone-h);position:relative;
-  background:#000;border:10px solid #17181c;border-radius:56px;
-  box-shadow:0 0 0 2px #2b2d34 inset, 0 40px 80px -20px rgba(0,0,0,.9), 0 0 0 1px #000;
-  overflow:hidden;
-}
-/* 灵动岛 */
-.island{
-  position:absolute;top:12px;left:50%;transform:translateX(-50%);
-  width:118px;height:34px;background:#000;border-radius:20px;z-index:60;
-}
-/* 状态栏 */
-.statusbar{
-  position:absolute;top:0;left:0;right:0;height:54px;z-index:50;
-  display:flex;align-items:center;justify-content:space-between;
-  padding:20px 30px 0;font-size:13px;font-weight:600;letter-spacing:.2px;
-  color:#fff;pointer-events:none;
-}
-.statusbar .right{display:flex;align-items:center;gap:5px}
-.statusbar svg{width:16px;height:11px;fill:#fff}
-/* 屏幕容器 */
-.screens{position:absolute;inset:0;background:var(--bg)}
-.screen{
-  position:absolute;inset:0;display:none;flex-direction:column;
-  background:var(--bg);color:var(--text);
-}
-.screen.active{display:flex}
-/* 导航栏 */
-.nav{
-  height:88px;padding:54px 12px 0;display:flex;align-items:center;gap:4px;
-  flex:0 0 auto;background:rgba(11,12,15,.82);backdrop-filter:blur(18px);
-  border-bottom:.5px solid var(--line);position:relative;z-index:20;
-}
-.nav h2{font-size:17px;font-weight:600;margin:0;position:absolute;left:0;right:0;text-align:center;pointer-events:none}
-.nav .lead,.nav .trail{display:flex;align-items:center;gap:14px;z-index:1;color:var(--accent)}
-.nav .trail{margin-left:auto}
-.nav button{background:none;border:0;color:var(--accent);font:inherit;padding:6px;display:flex;align-items:center;cursor:pointer}
-.icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center}
-.icon-btn:active{background:#ffffff14}
-/* 内容区 */
-.body{flex:1;overflow:auto;padding:18px 16px 110px;overscroll-behavior:contain}
-.body::-webkit-scrollbar{width:0}
-/* tabbar */
-.tabbar{
-  position:absolute;left:0;right:0;bottom:0;height:84px;z-index:30;
-  display:flex;align-items:flex-start;padding-top:9px;
-  background:rgba(16,17,21,.9);backdrop-filter:blur(22px);
-  border-top:.5px solid var(--line);
-}
-.tabbar .home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#fff;opacity:.85}
-.tab{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;
-  background:none;border:0;color:var(--text-3);font-size:10px;cursor:pointer;
-}
-.tab svg{width:23px;height:23px}
-.tab.on{color:var(--accent)}
-/* ============ 通用组件 ============ */
-.btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  height:48px;padding:0 20px;border-radius:var(--r-m);border:0;
-  background:var(--accent);color:#fff;font:600 15px/1 inherit;cursor:pointer;
-  transition:transform .12s ease, filter .12s ease;width:100%;
-}
-.btn:active{transform:scale(.975);filter:brightness(.92)}
-.btn.ghost{background:var(--panel-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
-.btn.subtle{background:transparent;color:var(--accent);height:40px}
-.btn.danger{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px #4a2422;height:44px}
-.btn[disabled]{opacity:.38;pointer-events:none}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:18px}
-.row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--r-m);background:var(--panel);border:1px solid var(--line)}
-.row + .row{margin-top:8px}
-.row .grow{flex:1;min-width:0}
-.row .t{font-size:15px}
-.row .s{font-size:12px;color:var(--text-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chev{color:var(--text-3);flex:0 0 auto}
-.field{
-  height:50px;border-radius:var(--r-m);background:var(--panel);
-  border:1px solid var(--line);display:flex;align-items:center;padding:0 14px;gap:10px;
-}
-.field input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:16px/1 inherit;letter-spacing:.02em}
-.field input::placeholder{color:var(--text-3)}
-.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #5b8cff22}
-.label{font-size:12px;color:var(--text-2);margin:0 0 8px 2px;letter-spacing:.03em}
-.hint{font-size:12px;color:var(--text-3);line-height:1.6}
-.title-lg{font-size:24px;font-weight:700;margin:0 0 8px;letter-spacing:.2px}
-.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100%;gap:14px;color:var(--text-2);padding-bottom:40px}
-.empty .glyph{width:74px;height:74px;border-radius:22px;background:var(--panel-2);display:grid;place-items:center;color:var(--text-3);border:1px solid var(--line)}
-.empty .glyph svg{width:34px;height:34px}
-.empty h3{margin:4px 0 0;font-size:17px;color:var(--text)}
-.empty p{margin:0;font-size:13px;max-width:240px;line-height:1.65}
-/* 遮罩 / 弹窗 */
-.sheet-mask{position:absolute;inset:0;background:#000a;backdrop-filter:blur(2px);display:none;z-index:70}
-.sheet-mask.on{display:block}
-.sheet{
-  position:absolute;left:12px;right:12px;bottom:12px;z-index:80;
-  background:var(--panel-2);border:1px solid var(--line);border-radius:24px;
-  padding:22px 18px 18px;display:none;box-shadow:0 30px 60px #000a;
-}
-.sheet.on{display:block}
-.sheet h4{margin:0 0 6px;font-size:17px}
-.sheet p{margin:0 0 18px;font-size:13px;color:var(--text-2);line-height:1.6}
-.sheet .acts{display:flex;flex-direction:column;gap:8px}
-/* ============ 右侧标注 ============ */
-.specs{display:flex;flex-direction:column;gap:18px;padding-top:4px}
-.spec{
-  border:1px solid var(--line);border-radius:var(--r-l);background:linear-gradient(180deg,#14161bcc,#10121699);
-  padding:22px 24px;cursor:pointer;transition:border-color .15s ease, transform .15s ease;
-}
-.spec:hover{border-color:#39414f;transform:translateY(-1px)}
-.spec.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.spec header{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-.spec .no{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);letter-spacing:.06em}
-.spec h3{margin:0;font-size:16px}
-.spec .tags{margin-left:auto;display:flex;gap:6px}
-.tag{font-size:11px;padding:3px 9px;border-radius:999px;background:#ffffff0d;color:var(--text-2);border:1px solid var(--line)}
-.tag.warn{color:var(--warn);border-color:#4a3c14;background:#2a2208}
-.tag.danger{color:var(--danger);border-color:#4a2422;background:#2a1210}
-.spec dl{margin:0;display:grid;grid-template-columns:64px 1fr;gap:8px 14px;font-size:13px}
-.spec dt{color:var(--text-3)}
-.spec dd{margin:0;color:var(--text-2);line-height:1.65}
-.spec dd b{color:var(--text);font-weight:600}
-.kbd{font:12px/1 ui-monospace,Menlo,monospace;background:#ffffff12;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--text-2)}
-.foot{max-width:1180px;margin:0 auto;padding:0 32px 60px;color:var(--text-3);font-size:12px}
+  /* ---------- 文档外壳 ---------- */
+  .wrap{max-width:1080px;margin:0 auto;padding:64px 28px 140px}
+  .doc-head{max-width:820px;margin:0 auto 64px}
+  .doc-kicker{font-size:12px;letter-spacing:.22em;color:var(--cinnabar);font-weight:600}
+  .doc-head h1{font-size:46px;line-height:1.25;margin:10px 0 12px;font-weight:600;letter-spacing:.02em}
+  .doc-head p{font-size:15px;color:var(--ink2);margin:0;max-width:680px}
+  .doc-meta{display:flex;gap:22px;margin-top:22px;flex-wrap:wrap;font-size:12px;color:var(--ink3)}
+  .doc-meta b{color:var(--ink2);font-weight:600}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+  .toc a{font-size:12px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);
+    background:#F3EDE0;border-radius:999px;padding:5px 11px}
+  .toc a:hover{border-color:var(--ochre);color:var(--cinnabar)}
+
+  .flow{display:flex;flex-direction:column;align-items:center;gap:76px}
+  .item{width:100%;max-width:820px}
+  .cap{display:flex;align-items:baseline;gap:10px;margin:0 0 12px 2px}
+  .cap .no{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--cinnabar);
+    border:1px solid #DCC3B8;background:#F6E7E1;border-radius:5px;padding:2px 7px}
+  .cap h2{font-size:17px;margin:0;font-weight:600;letter-spacing:.01em}
+  .cap .hint{font-size:12px;color:var(--ink3);margin-left:auto;text-align:right;max-width:52%}
+
+  .device{
+    width:390px;margin:0 auto;background:var(--paper);border-radius:38px;overflow:hidden;
+    border:1px solid #D6CBB7;box-shadow:0 22px 45px -18px rgba(60,48,30,.35),0 2px 6px rgba(60,48,30,.06);
+    position:relative;
+  }
+  .status{height:44px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;font-size:12px;font-weight:600;color:var(--ink)}
+  .status .dots{display:flex;gap:4px;align-items:center}
+  .status .dots i{width:3px;height:6px;background:var(--ink);border-radius:1px;display:block}
+  .status .dots i:nth-child(2){height:8px}
+  .status .dots i:nth-child(3){height:10px}
+  .status .batt{width:20px;height:10px;border:1px solid var(--ink);border-radius:3px;position:relative;margin-left:5px}
+  .status .batt::after{content:"";position:absolute;inset:1.5px;right:5px;background:var(--ink);border-radius:1px}
+  .navbar{display:flex;align-items:center;gap:10px;padding:4px 20px 10px}
+  .navbar .t{font-size:15px;font-weight:600;letter-spacing:.02em}
+  .navbar .sub{font-size:10.5px;color:var(--ink3);margin-top:1px}
+  .navbar .act{margin-left:auto;display:flex;gap:14px;align-items:center;color:var(--ink2)}
+  .body{padding:2px 18px 16px}
+  .body.flush{padding:0 0 16px}
+
+  .tabbar{display:flex;border-top:1px solid var(--line);background:rgba(255,252,244,.94);
+    padding:8px 0 18px}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-size:10px;color:var(--ink3);letter-spacing:.04em}
+  .tab.on{color:var(--cinnabar);font-weight:600}
+  .tab svg{width:21px;height:21px;stroke-width:1.5}
+
+  .caption{margin-top:14px;font-size:11.5px;color:var(--ink3);line-height:1.8;padding:0 6px}
+  .caption b{color:var(--ink2)}
+
+  /* ---------- 通用组件 ---------- */
+  .hero{background:#2F3A31;color:#F3EDDF;border-radius:18px;padding:22px 20px;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;width:190px;height:190px;border-radius:50%;
+    border:1px solid rgba(240,230,210,.18);right:-60px;top:-70px}
+  .hero::before{content:"";position:absolute;width:120px;height:120px;border-radius:50%;
+    border:1px solid rgba(240,230,210,.12);right:-18px;bottom:-56px}
+  .hero .k{font-size:10px;letter-spacing:.28em;color:#C9BFA8}
+  .hero h3{font-size:30px;margin:8px 0 6px;font-weight:500;letter-spacing:.12em}
+  .hero p{font-size:11.5px;color:#CFC6B2;margin:0;line-height:1.7;max-width:250px}
+  .hero .stat{display:flex;gap:16px;margin-top:16px;position:relative;z-index:1}
+  .hero .stat div{font-size:10px;color:#BDB49F}
+  .hero .stat b{display:block;font-size:16px;color:#F3EDDF;font-weight:500;margin-bottom:1px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card+.card{margin-top:9px}
+  .sec{display:flex;align-items:baseline;gap:8px;margin:20px 2px 9px}
+  .sec h4{font-size:14px;margin:0;font-weight:600}
+  .sec span{font-size:10.5px;color:var(--ink3)}
+  .sec .more{margin-left:auto;font-size:10.5px;color:var(--ochre)}
+
+  .grid4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  .mini .lab{font-size:10px;color:var(--ink3);letter-spacing:.06em}
+  .mini .val{font-size:15px;font-weight:600;margin:2px 0 1px}
+  .mini .des{font-size:10px;color:var(--ink2);line-height:1.55}
+
+  .tag{display:inline-block;font-size:9.5px;padding:2px 7px;border-radius:5px;
+    background:var(--wash);color:var(--ink2);margin:0 4px 4px 0;line-height:1.5}
+  .tag.red{background:var(--cinnabar-soft);color:#8E3323}
+  .tag.green{background:var(--bamboo-soft);color:#3C5847}
+  .tag.gold{background:var(--ochre-soft);color:#7D5A28}
+
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:5px 11px;
+    border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);white-space:nowrap}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#FBF7EC}
+  .chip.line{background:transparent}
+  .chiprow{display:flex;gap:7px;overflow:hidden;margin:0 -18px;padding:0 18px}
+  .chiprow.wrap{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+
+  .search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;color:var(--ink3);font-size:12px}
+  .search svg{width:16px;height:16px;flex:none}
+  .search .cursor{width:1px;height:14px;background:var(--cinnabar);margin-left:1px}
+
+  .prow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+    border-radius:13px;padding:11px 13px;margin-bottom:8px}
+  .prow .name{font-size:16px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+  .prow .py{font-size:9.5px;color:var(--ink3);letter-spacing:.04em}
+  .prow .desc{font-size:10.5px;color:var(--ink2);margin-top:2px;line-height:1.5}
+  .prow .right{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px}
+  .prow .arrow{color:#C3B9A6;font-size:15px}
+  .prow .score{font-size:12px;font-weight:700;color:var(--cinnabar)}
+
+  .grouphead{display:flex;align-items:baseline;gap:7px;margin:15px 2px 7px}
+  .grouphead b{font-size:11px;letter-spacing:.1em;color:var(--ink2)}
+  .grouphead span{font-size:10px;color:var(--ink3)}
+  .grouphead em{margin-left:auto;font-style:normal;font-size:10px;color:var(--ochre)}
+
+  .quote{background:var(--wash);border-left:2px solid #C9A87C;border-radius:0 8px 8px 0;
+    padding:9px 11px;font-size:11px;color:#6C5A3E;line-height:1.75}
+  .quote .src{display:block;font-size:9.5px;color:#9C8868;margin-top:4px}
+
+  .num{display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--wash);
+    color:var(--ochre);font-size:10px;align-items:center;justify-content:center;font-weight:700;flex:none}
+
+  .tabbar+ .caption{margin-top:10px}
+  .note{font-size:9.5px;color:var(--ink3);line-height:1.7;padding:0 2px}
+  .warn{display:flex;gap:7px;background:#FBF0EA;border:1px solid #EBCFC2;border-radius:10px;
+    padding:9px 10px;font-size:10px;color:#8E3F2C;line-height:1.65}
+  .warn svg{width:13px;height:13px;flex:none;margin-top:2px}
+
+  .btn{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:11px;
+    padding:11px;font-size:13px;font-weight:600;background:var(--ink);color:#FBF7EC}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink2);font-weight:500}
+
+  .pulse-fig{background:linear-gradient(180deg,#FBF7EC,#F4EDDD);border:1px solid var(--line);
+    border-radius:12px;padding:10px 8px 6px;position:relative}
+  .pulse-fig .layers{position:absolute;inset:10px 8px 26px;display:flex;flex-direction:column;justify-content:space-between}
+  .pulse-fig .layers i{display:block;border-top:1px dashed #DCCFB8;height:0;position:relative}
+  .pulse-fig .layers i b{position:absolute;right:0;top:-13px;font-size:8px;color:#B7A88D;
+    font-weight:500;background:#F7F0E0;padding:0 3px}
+  .pulse-fig svg{display:block;width:100%;height:96px;position:relative;z-index:1}
+  .pulse-fig svg use,.pulse-fig svg path.beat{fill:none;stroke:#B2402C;stroke-width:1.45;stroke-linejoin:round;stroke-linecap:round}
+  .pulse-fig svg path.axis{stroke:#D9CBB2;stroke-width:1;fill:none}
+  .pulse-fig .legend{display:flex;justify-content:space-between;font-size:8.5px;color:var(--ink3);
+    padding:0 4px;margin-top:-2px}
+  .pulse-fig .hl{position:absolute;left:0;right:0;height:26px;background:rgba(178,64,44,.07);
+    border-top:1px solid rgba(178,64,44,.25);border-bottom:1px solid rgba(178,64,44,.25)}
+
+  /* 寸关尺 */
+  .hands{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hand{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .hand .who{font-size:10px;color:var(--ink3);margin-bottom:6px;display:flex;justify-content:space-between}
+  .hand .who b{color:var(--ink2);font-weight:600;font-size:10.5px}
+  .slots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;text-align:center}
+  .slot{border-radius:8px;padding:6px 2px 5px}
+  .slot .p{font-size:11px;font-weight:700}
+  .slot .o{font-size:8.5px;line-height:1.45;color:var(--ink2);margin-top:2px}
+  .s-cun{background:#F6E3DC}
+  .s-guan{background:#F2E7D3}
+  .s-chi{background:#E2E9E1}
+  .s-cun .p{color:#9B3A28}.s-guan .p{color:#8A6428}.s-chi .p{color:#3E5B49}
+
+  .ruler{position:relative;height:66px;margin:6px 2px 0}
+  .ruler .bar{position:absolute;left:0;right:0;top:26px;height:8px;border-radius:4px;
+    background:linear-gradient(90deg,#D9C9AE 0 18%,#9DBBA9 18% 52%,#E0B49C 52% 78%,#C98C7E 78% 100%)}
+  .ruler .tick{position:absolute;top:20px;width:1px;height:20px;background:#BFAF94}
+  .ruler .tick span{position:absolute;top:22px;left:50%;transform:translateX(-50%);
+    font-size:8.5px;color:var(--ink3);white-space:nowrap}
+  .ruler .band{position:absolute;top:0;font-size:9px;color:var(--ink2);transform:translateX(-50%);white-space:nowrap}
+
+  .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+  .three .t{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 8px;text-align:center}
+  .three .t b{display:block;font-size:12px;margin-bottom:2px}
+  .three .t span{font-size:9px;color:var(--ink3);line-height:1.45;display:block}
+
+  .list-line{display:flex;gap:8px;font-size:10.5px;color:var(--ink2);line-height:1.7;padding:5px 0;
+    border-bottom:1px dashed var(--line2)}
+  .list-line:last-child{border-bottom:none}
+  .list-line b{color:var(--ink);font-weight:600;flex:none;width:52px}
+
+  .empty{padding:34px 20px;text-align:center}
+  .empty .ic{width:52px;height:52px;border-radius:50%;background:var(--wash);margin:0 auto 12px;
+    display:flex;align-items:center;justify-content:center;color:#B7A88D}
+  .empty h5{margin:0 0 4px;font-size:14px;font-weight:600}
+  .empty p{margin:0;font-size:10.5px;color:var(--ink3);line-height:1.7}
+
+  .meter{height:4px;border-radius:2px;background:#EFE5D3;overflow:hidden;margin-top:6px}
+  .meter i{display:block;height:100%;border-radius:2px;background:var(--cinnabar)}
+
+  .kv{display:flex;font-size:10.5px;line-height:1.7;padding:2px 0}
+  .kv b{flex:none;width:46px;color:var(--ink3);font-weight:500}
+  .kv span{color:var(--ink2)}
+
+  .sechead{display:flex;align-items:center;gap:7px;margin:16px 1px 7px}
+  .sechead .bar{width:3px;height:13px;border-radius:2px;background:var(--cinnabar)}
+  .sechead b{font-size:13px;letter-spacing:.02em}
+  .sechead span{margin-left:auto;font-size:9.5px;color:var(--ink3)}
 </style>
 </head>
 <body>
-
-<!-- ===== 图标库：全部内联，禁止外链 ===== -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="ic-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
-  <symbol id="ic-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M8 10V7.5a4 4 0 018 0V10"/></symbol>
-  <symbol id="ic-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="13" y="4" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="4" y="13" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="13" y="13" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
-  <symbol id="ic-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6"/></symbol>
-  <symbol id="ic-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></symbol>
-  <symbol id="ic-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4 7h9M18 7h2M4 12h3M12 12h8M4 17h8M17 17h3"/><circle cx="15.5" cy="7" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9.5" cy="12" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="14.5" cy="17" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
-  <symbol id="ic-chev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></symbol>
-  <symbol id="ic-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.5l5 5 10-11"/></symbol>
-  <symbol id="ic-photo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="8.6" cy="9.6" r="1.7" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4.5 17l4.4-4.2 3.4 3.2 2.8-2.4 4.4 4"/></symbol>
-  <symbol id="ic-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
-  <symbol id="ic-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
-  <symbol id="ic-wifi" viewBox="0 0 24 16"><path fill="currentColor" d="M12 12.6a1.6 1.6 0 110 3.2 1.6 1.6 0 010-3.2zm0-4.4c1.7 0 3.2.6 4.4 1.7l-1.5 1.6A4.6 4.6 0 0012 10.3c-1.1 0-2.1.4-2.9 1.2l-1.5-1.6A6.5 6.5 0 0112 8.2zm0-4.6c3 0 5.8 1.1 7.9 3l-1.5 1.6A9.4 9.4 0 0012 5.6c-2.5 0-4.7.9-6.4 2.6L4.1 6.6a11.3 11.3 0 017.9-3z"/></symbol>
-  <symbol id="ic-batt" viewBox="0 0 28 14"><rect x="1" y="1" width="22" height="12" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="3" y="3" width="15" height="8" rx="2" fill="currentColor"/><path fill="currentColor" opacity=".45" d="M25 4.4c1.3.4 2 1.4 2 2.6s-.7 2.2-2 2.6V4.4z"/></symbol>
-</svg>
-
-<header class="top">
-  <div>
-    <h1>脉象 · 界面设计稿</h1>
-    <p>左边可以直接点。<b>每一屏、每个按钮、每种状态都在这里</b>，包括空态、错误态和二次确认。图标全部内联，断网也能看。</p>
-  </div>
-  <span class="badge"><i class="dot"></i> 2 / 待补屏数</span>
-</header>
-
 <div class="wrap">
-  <!-- ============ 手机 ============ -->
-  <div class="stage">
-    <div class="phone">
-      <div class="island"></div>
-      <div class="statusbar">
-        <span>9:41</span>
-        <span class="right">
-          <svg><use href="#ic-wifi"/></svg>
-          <svg><use href="#ic-batt"/></svg>
-        </span>
-      </div>
 
-      <div class="screens" id="live">
-        <!-- ---------- S01 锁屏 ---------- -->
-        <section class="screen active" id="s01">
-          <div class="body" style="display:flex;flex-direction:column;justify-content:center;align-items:center;padding-bottom:60px;text-align:center;gap:6px">
-            <div style="width:76px;height:76px;border-radius:24px;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent);margin-bottom:18px">
-              <svg style="width:34px;height:34px"><use href="#ic-lock"/></svg>
+  <header class="doc-head">
+    <div class="doc-kicker">界面设计稿 · v1.1</div>
+    <h1 class="serif">脉象大全</h1>
+    <p>中医脉诊的随身手册：先把「浮沉迟数」这些字变成了手指上的感觉，再把每一种脉连到它常见的主病、证型与调养方向。所有页面按真实滚动顺序平铺，从第一屏读到底。</p>
+    <div class="doc-meta">
+      <div><b>形态</b> iPhone · 390×844</div>
+      <div><b>系统</b> iOS 16+</div>
+      <div><b>数据</b> 28 脉 · 50 证型 · 52 食疗</div>
+      <div><b>标签</b> 131 个 · 常见病 34</div>
+    </div>
+    <nav class="toc">
+      <a href="#s01">01 把脉基础</a>
+      <a href="#s02">02 指法与至数</a>
+      <a href="#s03">03 脉象大全</a>
+      <a href="#s04">04 标签筛选</a>
+      <a href="#s05">05 常见病反查</a>
+      <a href="#s06">06 症状匹配</a>
+      <a href="#s07">07 无结果</a>
+      <a href="#s08">08 浮脉详情</a>
+      <a href="#s09">09 方药与食疗</a>
+      <a href="#s10">10 弦脉</a>
+      <a href="#s11">11 节律专题</a>
+      <a href="#s12">12 相似脉鉴别</a>
+      <a href="#s13">13 关于与免责</a>
+    </nav>
+  </header>
+
+  <div class="flow">
+
+    <!-- ============ 01 基础 ============ -->
+    <section class="item" id="s01">
+      <div class="cap"><span class="no">01</span><h2>把脉基础 · 上</h2>
+        <span class="hint">Tab 1 首屏：先建立“脉在看什么”的框架</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div><div class="t">把脉基础</div><div class="sub">指下三寸，辨表里寒热</div></div>
+          <div class="act">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </div>
+        </div>
+        <div class="body">
+
+          <div class="hero">
+            <div class="k">脉 学 入 门</div>
+            <h3 class="serif">二十八脉</h3>
+            <p>位、数、形、势四个维度，足够把绝大多数脉说清楚。</p>
+            <div class="stat">
+              <div><b>28</b>脉象</div>
+              <div><b>3</b>指定位</div>
+              <div><b>1</b>息为准</div>
             </div>
-            <h2 class="title-lg">输入密码</h2>
-            <p class="hint" style="margin:0 0 26px">用于解锁本地保险库</p>
-            <div style="width:100%;max-width:300px">
-              <div class="field" style="justify-content:center;letter-spacing:.5em;font-size:20px;padding-left:calc(14px + .5em)">
-                <span>••••••</span>
+          </div>
+
+          <div class="sec"><h4>脉诊在摸什么</h4><span>四个维度，先记这四组反义词</span></div>
+          <div class="grid4">
+            <div class="mini"><div class="lab">脉位 · 深浅</div><div class="val">浮 / 沉</div><div class="des">轻搭即得是浮，重按才得是沉</div></div>
+            <div class="mini"><div class="lab">至数 · 快慢</div><div class="val">迟 / 数</div><div class="des">一息不足四至为迟，五至以上为数</div></div>
+            <div class="mini"><div class="lab">脉力 · 强弱</div><div class="val">虚 / 实</div><div class="des">举按无力为虚，举按有力为实</div></div>
+            <div class="mini"><div class="lab">脉形 · 手感</div><div class="val">滑 / 涩</div><div class="des">往来流利为滑，艰涩不畅为涩</div></div>
+          </div>
+
+          <div class="sec"><h4>三指落何处</h4><span>中指定关，食指候寸，无名指候尺</span></div>
+          <div class="hands">
+            <div class="hand">
+              <div class="who"><b>左手</b><span>心 · 肝 · 肾</span></div>
+              <div class="slots">
+                <div class="slot s-cun"><div class="p">寸</div><div class="o">心<br>小肠</div></div>
+                <div class="slot s-guan"><div class="p">关</div><div class="o">肝<br>胆</div></div>
+                <div class="slot s-chi"><div class="p">尺</div><div class="o">肾<br>膀胱</div></div>
               </div>
-              <p class="hint" style="color:var(--danger);margin-top:10px;height:18px">密码不对，还可以再试 4 次</p>
-              <button class="btn" style="margin-top:6px">解锁</button>
-              <button class="btn subtle" style="margin-top:6px">用图案解锁</button>
+            </div>
+            <div class="hand">
+              <div class="who"><b>右手</b><span>肺 · 脾 · 命门</span></div>
+              <div class="slots">
+                <div class="slot s-cun"><div class="p">寸</div><div class="o">肺<br>大肠</div></div>
+                <div class="slot s-guan"><div class="p">关</div><div class="o">脾<br>胃</div></div>
+                <div class="slot s-chi"><div class="p">尺</div><div class="o">肾<br>命门</div></div>
+              </div>
             </div>
           </div>
-        </section>
+          <div class="note" style="margin-top:7px">口诀：左寸心小肠，左关肝胆藏，左尺肾膀胱；右寸肺大肠，右关脾胃强，右尺命门帮。</div>
 
-        <!-- ---------- S02 空库 ---------- -->
-        <section class="screen" id="s02">
-          <div class="nav">
-            <div class="lead"><button class="icon-btn"><svg style="width:22px;height:22px"><use href="#ic-grid"/></svg></button></div>
-            <h2>保险库</h2>
-            <div class="trail"><button class="icon-btn"><svg style="width:22px;height:22px"><use href="#ic-gear"/></svg></button></div>
+          <div class="sec"><h4>手指怎么放</h4><span>不是按住，是“搭”上去</span></div>
+          <div class="card">
+            <div class="list-line"><b>定位</b><span>中指先按掌后高骨内侧的关部，食指落在关前为寸，无名指落在关后为尺。</span></div>
+            <div class="list-line"><b>布指</b><span>三指微屈呈弓形，指端齐平，用指目（指尖与指腹交界）贴脉；身高臂长者指距放宽，瘦小者收紧。</span></div>
+            <div class="list-line"><b>总按</b><span>三指同时用力，先体会三部整体的大小、快慢、强弱。</span></div>
+            <div class="list-line"><b>单按</b><span>再逐部单按，比较寸关尺哪一部独大、独小、独快、独沉。</span></div>
           </div>
-          <div class="body" style="padding-bottom:100px">
-            <div class="empty">
-              <div class="glyph"><svg><use href="#ic-photo"/></svg></div>
-              <h3>还没有照片</h3>
-              <p>从系统相册选图导入。导入后原图需要你自己去相册删除，App 不会碰你的相册。</p>
-              <button class="btn" style="width:auto;margin-top:8px;padding:0 22px" data-go="s01">
-                <svg style="width:18px;height:18px"><use href="#ic-plus"/></svg> 导入照片
-              </button>
-            </div>
-          </div>
-          <nav class="tabbar">
-            <button class="tab on"><svg><use href="#ic-grid"/></svg>图库</button>
-            <button class="tab"><svg><use href="#ic-trash"/></svg>待清理</button>
-            <button class="tab"><svg><use href="#ic-share"/></svg>导出</button>
-            <button class="tab"><svg><use href="#ic-gear"/></svg>设置</button>
-            <div class="home"></div>
-          </nav>
-        </section>
-      </div>
 
-      <!-- 弹窗示例 -->
-      <div class="sheet-mask" id="mask"></div>
-      <div class="sheet" id="sheet">
-        <h4>确定删除这 3 张？</h4>
-        <p>删除后无法恢复。如果这是唯一一份，建议先导出加密备份。</p>
-        <div class="acts">
-          <button class="btn danger">删除 3 张</button>
-          <button class="btn ghost" data-close>取消</button>
+          <div class="warn" style="margin-top:10px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>脉诊只是四诊之一。单凭一个脉象不能定病，更不能直接对号入座抓药。</span>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg>
+            <span>把脉基础</span>
+          </div>
+          <div class="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg>
+            <span>脉象大全</span>
+          </div>
         </div>
       </div>
-    </div>
-    <p class="hint" style="text-align:center">点右侧标注卡片可以跳到对应屏幕</p>
-  </div>
+      <div class="caption"><b>交互：</b>整页纵向滚动；右上放大镜跳到「脉象大全」并聚焦搜索框；寸关尺三块可点，弹出该部所候脏腑与常见脉。</div>
+    </section>
 
-  <!-- ============ 标注 ============ -->
-  <div class="specs">
-    <article class="spec" data-screen-link="s01">
-      <header><span class="no">S01</span><h3>锁屏 / 密码</h3><span class="tags"><span class="tag">启动必现</span></span></header>
-      <dl>
-        <dt>元素</dt><dd>App 图标位、标题、密码框（圆点掩码）、错误提示位、主按钮、图案解锁入口</dd>
-        <dt>状态</dt><dd>空输入时主按钮 <b>禁用</b>；输错显示剩余次数；连续 5 次进入冷却倒计时</dd>
-        <dt>交互</dt><dd>后台切回必须重新验证；输入即校验，不用点按钮</dd>
-        <dt>注意</dt><dd>密码框要设 <code class="kbd">textContentType=nil</code>，否则系统会弹「存储密码」</dd>
-      </dl>
-    </article>
+    <!-- ============ 02 指法与至数 ============ -->
+    <section class="item" id="s02">
+      <div class="cap"><span class="no">02</span><h2>把脉基础 · 下</h2>
+        <span class="hint">继续下滑：力度、至数、平脉、误区</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar"><div><div class="t">把脉基础</div><div class="sub">力度 · 至数 · 平脉</div></div></div>
+        <div class="body">
 
-    <article class="spec" data-screen-link="s02">
-      <header><span class="no">S02</span><h3>图库 · 空态</h3><span class="tags"><span class="tag">空态</span></span></header>
-      <dl>
-        <dt>元素</dt><dd>导航栏（左图标 / 标题 / 右设置）、插画位、标题、说明、主按钮、底部 tab</dd>
-        <dt>状态</dt><dd>内容区垂直居中；说明文案必须点明「App 不删相册」</dd>
-        <dt>交互</dt><dd>点导入 → 系统相册选择器；点设置 → 设置页</dd>
-        <dt>注意</dt><dd>内容区底部留 110px，避免最后一项被 tabbar 盖住</dd>
-      </dl>
-    </article>
+          <div class="sec"><h4>举、按、寻：三种力度</h4><span>浮取看表，沉取看里</span></div>
+          <div class="card" style="padding:12px">
+            <div style="background:#F7E9E2;border-radius:8px;padding:8px 11px;display:flex;align-items:center">
+              <div><div style="font-size:10.5px;font-weight:600;color:#8E3A28">举 · 浮取</div>
+                <div style="font-size:9px;color:#8E6A5E">轻搭皮肤，看有没有浮脉</div></div>
+              <div style="margin-left:auto;font-size:8.5px;color:#B08A7C;letter-spacing:.1em">皮 层</div>
+            </div>
+            <div style="background:#F3EBD9;border-radius:8px;padding:8px 11px;display:flex;align-items:center;margin-top:5px">
+              <div><div style="font-size:10.5px;font-weight:600;color:#7D5A28">寻 · 中取</div>
+                <div style="font-size:9px;color:#8A7A5E">中等力度，在肌肉层前后推寻</div></div>
+              <div style="margin-left:auto;font-size:8.5px;color:#A08B60;letter-spacing:.1em">肌 层</div>
+            </div>
+            <div style="background:#E4EAE1;border-radius:8px;padding:8px 11px;display:flex;align-items:center;margin-top:5px">
+              <div><div style="font-size:10.5px;font-weight:600;color:#3C5847">按 · 沉取</div>
+                <div style="font-size:9px;color:#5E7263">重按至筋骨，看脉有没有根</div></div>
+              <div style="margin-left:auto;font-size:8.5px;color:#7E9484;letter-spacing:.1em">筋 骨</div>
+            </div>
+            <div class="note" style="margin-top:8px">每次诊脉，三部都要走一遍“举—寻—按”，不能只按一个深度。</div>
+          </div>
 
-    <article class="spec" style="cursor:default">
-      <header><span class="no">TODO</span><h3>继续补屏</h3></header>
-      <dl>
-        <dt>复制</dt><dd>复制一个 <code class="kbd">&lt;section class="screen" id="sXX"&gt;</code>，改内容，再加一张对应的 spec 卡片</dd>
-        <dt>跳转</dt><dd>按钮上写 <code class="kbd">data-go="sXX"</code>，不要绑 onclick</dd>
-        <dt>图标</dt><dd>新增 <code class="kbd">&lt;symbol id="ic-xxx"&gt;</code>，用 <code class="kbd">&lt;use href="#ic-xxx"/&gt;</code> 引用</dd>
-      </dl>
-    </article>
+          <div class="sec"><h4>一息几至</h4><span>医生自然呼吸一次，数病人的搏动</span></div>
+          <div class="card" style="padding:14px 14px 10px">
+            <div class="ruler">
+              <div class="band" style="left:9%">迟</div>
+              <div class="band" style="left:35%;color:#3C5847">平</div>
+              <div class="band" style="left:64%">数</div>
+              <div class="band" style="left:90%;color:#9B3A28">疾</div>
+              <div class="bar"></div>
+              <div class="tick" style="left:9%"><span>60</span></div>
+              <div class="tick" style="left:35%"><span>90</span></div>
+              <div class="tick" style="left:64%"><span>120</span></div>
+              <div class="tick" style="left:90%"><span>140</span></div>
+              <div class="tick" style="left:2%"><span>40</span></div>
+            </div>
+            <div class="kv" style="margin-top:2px"><b>迟脉</b><span>一息不足四至，每分钟少于 60 次</span></div>
+            <div class="kv"><b>平脉</b><span>一息四至五至，每分钟 60–90 次</span></div>
+            <div class="kv"><b>数脉</b><span>一息五至以上，每分钟 90 次以上</span></div>
+            <div class="kv"><b>疾脉</b><span>一息七八至以上，每分钟 120 次以上</span></div>
+            <div class="note">运动员、重体力劳动者静息心率偏慢，可为生理性迟脉；紧张、运动后偏快，也不一定是病。</div>
+          </div>
+
+          <div class="sec"><h4>平脉：有胃、有神、有根</h4><span>不浮不沉、不快不慢、从容和缓</span></div>
+          <div class="three">
+            <div class="t"><b style="color:#4E6B57">有胃</b><span>从容和缓<br>不硬不弱</span></div>
+            <div class="t"><b style="color:#A5793F">有神</b><span>柔和有力<br>节律整齐</span></div>
+            <div class="t"><b style="color:#B2402C">有根</b><span>尺脉沉取<br>仍有力量</span></div>
+          </div>
+
+          <div class="sec"><h4>诊脉四条</h4><span>做不到就重来</span></div>
+          <div class="card">
+            <div class="list-line"><b>静</b><span>先坐 5 分钟，不说话、不看手机；饭后、运动后、情绪激动时不宜。</span></div>
+            <div class="list-line"><b>平</b><span>前臂与心脏同高，腕下垫脉枕，手心向上，手腕放松。</span></div>
+            <div class="list-line"><b>久</b><span>每手不少于 1 分钟，一般 3 分钟；太快容易漏掉歇止。</span></div>
+            <div class="list-line"><b>比</b><span>左右手都比，三部都比，再和上一次的脉比。</span></div>
+          </div>
+
+          <div class="sec"><h4>三个常见误区</h4></div>
+          <div class="card" style="background:#FBF6EA;border-style:dashed">
+            <div class="list-line"><b>一号脉</b><span>就说出病名——脉象提供的是病位、病性线索，不是 CT。</span></div>
+            <div class="list-line"><b>对号</b><span>把“滑脉”直接等同“痰湿”——孕妇、青壮年也可见滑脉。</span></div>
+            <div class="list-line"><b>自行</b><span>照着 App 抓药——方药需辨证加减，剂量须医师定。</span></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg>
+            <span>把脉基础</span>
+          </div>
+          <div class="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg>
+            <span>脉象大全</span>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>状态：</b>至数标尺随实时心率演示可动（点击“测一测”用摄像头/手动计时 30 秒）；<b>空态：</b>无；<b>错误：</b>无。</div>
+    </section>
+
+    <!-- ============ 03 大全 ============ -->
+    <section class="item" id="s03">
+      <div class="cap"><span class="no">03</span><h2>脉象大全 · 默认</h2>
+        <span class="hint">Tab 2：搜索 · 分类 · 按组浏览</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div><div class="t">脉象大全</div><div class="sub">28 脉 · 点进去看主病与调养</div></div>
+          <div class="act">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+          </div>
+        </div>
+        <div class="body">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="color:#B4AA99">搜脉名、病名或症状，如「感冒」</span>
+          </div>
+
+          <div class="chiprow wrap" style="margin-top:10px">
+            <span class="chip on">全部</span>
+            <span class="chip">脉位</span>
+            <span class="chip">至数</span>
+            <span class="chip">脉力</span>
+            <span class="chip">脉形</span>
+            <span class="chip">节律</span>
+          </div>
+
+          <div class="sec" style="margin-top:14px"><h4>常见病 · 按标签找</h4><span>34 个 · 口语也能搜</span></div>
+          <div class="chiprow wrap">
+            <span class="chip line">感冒</span><span class="chip line">咳嗽</span><span class="chip line">发热</span>
+            <span class="chip line">咽痛</span><span class="chip line">鼻塞</span><span class="chip line">头痛</span>
+            <span class="chip line">头晕</span><span class="chip line">乏力</span><span class="chip line">怕冷</span>
+            <span class="chip line">心慌</span><span class="chip line">胸闷</span><span class="chip line">失眠</span>
+            <span class="chip line">胃胀</span><span class="chip line">腹泻</span><span class="chip line">便秘</span>
+            <span class="chip line">没胃口</span><span class="chip line">痛经</span><span class="chip line">焦虑</span>
+          </div>
+
+          <div class="grouphead"><b>脉 位</b><span>浮沉 · 脉动在哪一层</span><em>4 脉</em></div>
+          <div class="prow">
+            <div><div><span class="name">浮脉</span> <span class="py">fú mài</span></div><div class="desc">轻搭即得，重按稍减</div></div>
+            <div class="right"><div class="tag red">表证</div><div class="arrow">›</div></div>
+          </div>
+          <div class="prow">
+            <div><div><span class="name">沉脉</span> <span class="py">chén mài</span></div><div class="desc">轻按不应，重按始得</div></div>
+            <div class="right"><div class="tag green">里证</div><div class="arrow">›</div></div>
+          </div>
+          <div class="prow">
+            <div><div><span class="name">伏脉</span> <span class="py">fú mài</span></div><div class="desc">推筋着骨，重按始得</div></div>
+            <div class="right"><div class="tag red">厥证</div><div class="arrow">›</div></div>
+          </div>
+          <div class="prow">
+            <div><div><span class="name">牢脉</span> <span class="py">láo mài</span></div><div class="desc">沉取实大弦长，坚牢不移</div></div>
+            <div class="right"><div class="tag gold">寒积</div><div class="arrow">›</div></div>
+          </div>
+
+          <div class="grouphead"><b>至 数</b><span>迟数 · 一息几至</span><em>4 脉</em></div>
+          <div class="prow">
+            <div><div><span class="name">迟脉</span> <span class="py">chí mài</span></div><div class="desc">一息不足四至，跳得慢</div></div>
+            <div class="right"><div class="tag green">寒证</div><div class="arrow">›</div></div>
+          </div>
+          <div class="prow">
+            <div><div><span class="name">数脉</span> <span class="py">shuò mài</span></div><div class="desc">一息五至以上，跳得快</div></div>
+            <div class="right"><div class="tag red">热证</div><div class="arrow">›</div></div>
+          </div>
+          <div class="note" style="text-align:center;padding:6px 0 2px">继续下滑：脉力 5 脉 · 脉形 12 脉 · 节律 3 脉</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg>
+            <span>把脉基础</span>
+          </div>
+          <div class="tab on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg>
+            <span>脉象大全</span>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>交互：</b>列表按「脉位 → 至数 → 脉力 → 脉形 → 节律」五组排列，组头吸顶；点行进入详情；右上书签进入“只看收藏”。</div>
+    </section>
+
+    <!-- ============ 04 标签筛选 ============ -->
+    <section class="item" id="s04">
+      <div class="cap"><span class="no">04</span><h2>脉象大全 · 标签筛选</h2>
+        <span class="hint">点「痰湿」后：只剩相关脉，并给出命中理由</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div><div class="t">脉象大全</div><div class="sub">筛选 · 痰湿</div></div>
+          <div class="act"><span style="font-size:11px;color:var(--cinnabar)">清除</span></div>
+        </div>
+        <div class="body">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="color:#B4AA99">搜脉名、病名或症状</span>
+          </div>
+          <div class="chiprow wrap" style="margin-top:10px">
+            <span class="chip on">痰湿 ×</span>
+            <span class="chip">全部</span>
+            <span class="chip">脉位</span>
+            <span class="chip">至数</span>
+            <span class="chip">脉力</span>
+          </div>
+
+          <div style="display:flex;align-items:baseline;margin:16px 2px 8px">
+            <div style="font-size:12px;font-weight:600">痰湿 · 4 条脉象</div>
+            <div style="margin-left:auto;font-size:10px;color:var(--ink3)">按相关度排序</div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">滑脉</span> <span class="py">huá mài</span></div>
+              <div class="desc">往来流利，如盘走珠</div>
+              <div style="margin-top:5px"><span class="tag red">痰饮</span><span class="tag">食积</span><span class="tag">妊娠</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：痰湿 · 痰多 · 胸闷</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">濡脉</span> <span class="py">rú mài</span></div>
+              <div class="desc">浮细而软，如絮浮水</div>
+              <div style="margin-top:5px"><span class="tag green">湿困</span><span class="tag">虚证</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：痰湿 · 困倦 · 便溏</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">弦脉</span> <span class="py">xián mài</span></div>
+              <div class="desc">端直以长，如按琴弦</div>
+              <div style="margin-top:5px"><span class="tag gold">肝胆</span><span class="tag">痰饮</span><span class="tag">痛证</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：痰湿 · 眩晕 · 胸闷</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">结脉</span> <span class="py">jié mài</span></div>
+              <div class="desc">缓而时止，止无定数</div>
+              <div style="margin-top:5px"><span class="tag red">节律异常</span><span class="tag">寒痰</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：痰湿 · 心悸</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="note" style="margin-top:10px">标签可以叠加。再点「心悸」，就只剩「痰湿 + 心悸」同时命中的脉。</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>状态：</b>选中标签显示 ×，可单独取消；<b>空态：</b>叠加过多无结果时显示“去掉一个标签试试”；<b>记忆：</b>返回列表保留筛选。</div>
+    </section>
+
+    <!-- ============ 05 常见病反查 ============ -->
+    <section class="item" id="s05">
+      <div class="cap"><span class="no">05</span><h2>常见病反查 · 感冒</h2>
+        <span class="hint">点「感冒」后，按匹配度给出 4 条脉</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div><div class="t">脉象大全</div><div class="sub">常见病 · 感冒</div></div>
+          <div class="act"><span style="font-size:11px;color:var(--cinnabar)">清除</span></div>
+        </div>
+        <div class="body">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="color:var(--ink)">感冒</span>
+          </div>
+          <div class="chiprow wrap" style="margin-top:9px">
+            <span class="chip on">感冒 ×</span>
+            <span class="chip">咳嗽</span>
+            <span class="chip">发热</span>
+            <span class="chip">头痛</span>
+            <span class="chip">乏力</span>
+          </div>
+
+          <div style="background:#F6EEE0;border:1px solid #E4D3B8;border-radius:10px;padding:9px 10px;margin-top:11px;font-size:10px;color:#6B5B47;line-height:1.6">
+            同样是感冒，脉不一样：<b>风寒多浮紧，风热多浮数，暑湿多浮濡</b>。先看脉，再对症状。
+          </div>
+
+          <div style="display:flex;align-items:baseline;margin:13px 2px 6px">
+            <div style="font-size:12px;font-weight:600">感冒 · 4 条脉象</div>
+            <div style="margin-left:auto;font-size:10px;color:var(--ink3)">按匹配度排序</div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">浮脉</span> <span class="py">fú mài</span></div>
+              <div class="desc">轻搭即得，重按稍减</div>
+              <div style="margin-top:5px"><span class="tag red">表证</span><span class="tag">风寒</span><span class="tag">风热</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：感冒 · 流感 · 咳嗽 · 发热</div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:1px">外邪在表，脉气趋外，故轻取即得</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">紧脉</span> <span class="py">jǐn mài</span></div>
+              <div class="desc">绷急弹指，如按绳索</div>
+              <div style="margin-top:5px"><span class="tag red">寒证</span><span class="tag">痛证</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：感冒 · 怕冷 · 关节痛</div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:1px">寒主收引，脉道拘急，多偏风寒</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">数脉</span> <span class="py">shuò mài</span></div>
+              <div class="desc">一息五至以上，跳得快</div>
+              <div style="margin-top:5px"><span class="tag red">热证</span><span class="tag">风热</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：感冒 · 发热 · 咽痛</div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:1px">正邪相争、血行加速，多偏风热</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div><span class="name">濡脉</span> <span class="py">rú mài</span></div>
+              <div class="desc">浮细而软，如絮浮水</div>
+              <div style="margin-top:5px"><span class="tag green">湿证</span><span class="tag">暑湿</span><span class="tag">虚证</span></div>
+              <div style="font-size:9.5px;color:var(--ochre);margin-top:3px">命中：感冒 · 乏力 · 出汗多</div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:1px">暑湿伤表，脉气被困，头身困重</div>
+            </div>
+            <div class="right" style="padding-top:3px"><div class="arrow">›</div></div>
+          </div>
+
+          <div class="note" style="margin-top:9px">感冒是<b>病名标签</b>。点进脉象仍要分证型；标签只帮你缩小范围，不能代替面诊。</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>规则：</b>病名标签（感冒、咳嗽、痛经…）与病机标签（表证、痰湿…）并存；命中后必须给出“为什么是这条脉”，否则用户只记住结论，不会用。</div>
+    </section>
+
+    <!-- ============ 06 症状匹配 ============ -->
+    <section class="item" id="s06">
+      <div class="cap"><span class="no">06</span><h2>症状匹配 · 有结果</h2>
+        <span class="hint">输入几个不舒服，反查可能对应的脉</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div><div class="t">脉象大全</div><div class="sub">症状反查 · 6 条</div></div>
+          <div class="act"><span style="font-size:11px;color:var(--ink3)">取消</span></div>
+        </div>
+        <div class="body">
+          <div class="search" style="border-color:#D9BFAF">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="color:var(--ink)">头晕 心慌 乏力</span><span class="cursor"></span>
+          </div>
+          <div class="chiprow wrap" style="margin-top:8px">
+            <span class="chip on" style="font-size:10px;padding:3px 8px">头晕 ×</span>
+            <span class="chip on" style="font-size:10px;padding:3px 8px">心慌 ×</span>
+            <span class="chip on" style="font-size:10px;padding:3px 8px">乏力 ×</span>
+            <span class="chip line" style="font-size:10px;padding:3px 8px">+ 加一个</span>
+          </div>
+
+          <div style="display:flex;align-items:baseline;margin:15px 2px 8px">
+            <div style="font-size:12px;font-weight:600">6 条相关脉象</div>
+            <div style="margin-left:auto;font-size:10px;color:var(--ink3)">匹配度降序</div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div style="display:flex;align-items:baseline"><span class="name">细脉</span><span class="py" style="margin-left:6px">xì mài</span>
+                <span class="score" style="margin-left:auto">92%</span></div>
+              <div class="desc">细如丝线，应指明显 · 气血两虚</div>
+              <div class="meter"><i style="width:92%"></i></div>
+              <div style="margin-top:6px"><span class="tag red">乏力</span><span class="tag red">头晕</span><span class="tag">心悸</span></div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:3px">可能提示：气血不足，脉道不充，常伴面色淡、易累。</div>
+            </div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div style="display:flex;align-items:baseline"><span class="name">虚脉</span><span class="py" style="margin-left:6px">xū mài</span>
+                <span class="score" style="margin-left:auto">88%</span></div>
+              <div class="desc">举按皆无力，按之空软 · 气血两虚</div>
+              <div class="meter"><i style="width:88%"></i></div>
+              <div style="margin-top:6px"><span class="tag red">乏力</span><span class="tag red">头晕</span><span class="tag">自汗</span></div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:3px">可能提示：久病或失血后体虚，活动后心慌加重。</div>
+            </div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div style="display:flex;align-items:baseline"><span class="name">弱脉</span><span class="py" style="margin-left:6px">ruò mài</span>
+                <span class="score" style="margin-left:auto">81%</span></div>
+              <div class="desc">沉细而软，重按方得 · 阳气虚衰</div>
+              <div class="meter"><i style="width:81%"></i></div>
+              <div style="margin-top:6px"><span class="tag red">乏力</span><span class="tag red">心慌</span><span class="tag">怕冷</span></div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:3px">可能提示：气血俱虚兼阳虚，常伴手脚凉、喜暖。</div>
+            </div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div style="display:flex;align-items:baseline"><span class="name">结脉</span><span class="py" style="margin-left:6px">jié mài</span>
+                <span class="score" style="margin-left:auto">74%</span></div>
+              <div class="desc">缓而时止，止无定数 · 节律异常</div>
+              <div class="meter"><i style="width:74%"></i></div>
+              <div style="margin-top:6px"><span class="tag red">心慌</span><span class="tag">脉搏漏跳</span></div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:3px">可能提示：早搏或传导问题，建议做一次心电图。</div>
+            </div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div style="display:flex;align-items:baseline"><span class="name">弦脉</span><span class="py" style="margin-left:6px">xián mài</span>
+                <span class="score" style="margin-left:auto">66%</span></div>
+              <div class="desc">端直以长，如按琴弦 · 肝郁/阳亢</div>
+              <div class="meter"><i style="width:66%"></i></div>
+              <div style="margin-top:6px"><span class="tag red">头晕</span><span class="tag">易怒</span><span class="tag">口苦</span></div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:3px">可能提示：压力大、情绪紧时常见，血压偏高者尤需留意。</div>
+            </div>
+          </div>
+
+          <div class="prow" style="align-items:flex-start">
+            <div style="flex:1">
+              <div style="display:flex;align-items:baseline"><span class="name">濡脉</span><span class="py" style="margin-left:6px">rú mài</span>
+                <span class="score" style="margin-left:auto">58%</span></div>
+              <div class="desc">浮细而软，如絮浮水 · 湿困</div>
+              <div class="meter"><i style="width:58%"></i></div>
+              <div style="margin-top:6px"><span class="tag red">乏力</span><span class="tag">头重</span><span class="tag">便溏</span></div>
+              <div style="font-size:9.5px;color:var(--ink3);margin-top:3px">可能提示：湿气重、脾胃运化差，雨天与油腻饮食后更明显。</div>
+            </div>
+          </div>
+
+          <div class="warn" style="margin-top:6px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>匹配度只看关键词重合，不是诊断结论。真正的辨证要脉、症、舌一起看。</span>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>交互：</b>输入即搜，支持空格分词与同义词（心慌 → 心悸）；点标签可删；点结果进详情并高亮命中的证型。<b>限制：</b>最多取 6 条，避免给出“什么都像”的挫败感。</div>
+    </section>
+
+    <!-- ============ 06 空态 ============ -->
+    <section class="item" id="s07">
+      <div class="cap"><span class="no">07</span><h2>搜索无结果 · 空态</h2>
+        <span class="hint">别让用户对着空白猜，给三条出路</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar"><div><div class="t">脉象大全</div><div class="sub">症状反查 · 0 条</div></div></div>
+        <div class="body">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="color:var(--ink)">脱发 耳鸣</span>
+          </div>
+
+          <div class="empty">
+            <div class="ic">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8.5 11h5"/></svg>
+            </div>
+            <h5>没有找到「脱发 耳鸣」对应的脉象</h5>
+            <p>这两个词更偏症状描述，脉象里通常记为「精血亏虚」「肝肾不足」。<br>换一个说法，或按分类翻一翻。</p>
+          </div>
+
+          <div class="sec"><h4>换这些词试试</h4><span>口语也能搜</span></div>
+          <div class="chiprow wrap">
+            <span class="chip">头晕</span><span class="chip">乏力</span><span class="chip">心悸</span>
+            <span class="chip">失眠</span><span class="chip">怕冷</span><span class="chip">腰酸</span>
+            <span class="chip">腹胀</span><span class="chip">痰多</span>
+            <span class="chip">普通感冒</span><span class="chip">拉肚子</span><span class="chip">睡不着</span>
+          </div>
+          <div class="note" style="margin-top:8px;font-size:9.5px">「普通感冒」会按「感冒」搜，「拉肚子」按「腹泻」搜，「睡不着」按「失眠」搜。</div>
+
+          <div class="sec"><h4>或者按分类找</h4></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="list-line" style="padding:11px 13px"><b style="width:auto;color:var(--cinnabar)">脉位</b><span style="margin-left:auto;color:var(--ink3)">浮 · 沉 · 伏 · 牢</span><span style="color:#C3B9A6;margin-left:8px">›</span></div>
+            <div class="list-line" style="padding:11px 13px"><b style="width:auto;color:var(--cinnabar)">至数</b><span style="margin-left:auto;color:var(--ink3)">迟 · 缓 · 数 · 疾</span><span style="color:#C3B9A6;margin-left:8px">›</span></div>
+            <div class="list-line" style="padding:11px 13px"><b style="width:auto;color:var(--cinnabar)">脉力</b><span style="margin-left:auto;color:var(--ink3)">虚 · 实 · 微 · 弱 · 散</span><span style="color:#C3B9A6;margin-left:8px">›</span></div>
+            <div class="list-line" style="padding:11px 13px"><b style="width:auto;color:var(--cinnabar)">脉形</b><span style="margin-left:auto;color:var(--ink3)">滑 · 涩 · 弦 · 紧 · 洪 …</span><span style="color:#C3B9A6;margin-left:8px">›</span></div>
+            <div class="list-line" style="padding:11px 13px"><b style="width:auto;color:var(--cinnabar)">节律</b><span style="margin-left:auto;color:var(--ink3)">促 · 结 · 代</span><span style="color:#C3B9A6;margin-left:8px">›</span></div>
+          </div>
+
+          <div style="margin-top:14px" class="btn ghost">按分类浏览全部 28 脉</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>空态规则：</b>先解释为什么没有，再给替代词，最后给分类入口；三样都不给，用户就会认为 App 坏了。</div>
+    </section>
+
+    <!-- ============ 07 浮脉详情上 ============ -->
+    <section class="item" id="s08">
+      <div class="cap"><span class="no">08</span><h2>脉象详情 · 浮脉（上）</h2>
+        <span class="hint">指感 + 脉象特征 + 主病，先让人“摸得着”</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div class="act" style="margin-left:0">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
+          </div>
+          <div style="margin-left:4px"><div class="t">浮脉</div><div class="sub">脉位 · 第 1 脉</div></div>
+          <div class="act">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+          </div>
+        </div>
+        <div class="body">
+          <div class="card" style="background:#2F3A31;border:none;color:#F3EDDF;padding:16px 16px 14px">
+            <div style="display:flex;align-items:flex-end;gap:10px">
+              <div class="serif" style="font-size:34px;letter-spacing:.1em">浮脉</div>
+              <div style="font-size:11px;color:#BDB49F;padding-bottom:6px;letter-spacing:.08em">fú mài</div>
+              <div style="margin-left:auto;font-size:9px;border:1px solid rgba(240,230,210,.3);border-radius:5px;padding:2px 7px;color:#D8CEB8">脉位</div>
+            </div>
+            <div style="font-size:12px;color:#D6CCB6;margin-top:6px;line-height:1.7">轻搭即得，重按稍减。像木头浮在水面，随波而动。</div>
+          </div>
+
+          <div class="sec"><h4>指下是什么样</h4><span>示意 · 非真实波形</span></div>
+          <div class="pulse-fig">
+            <div class="layers">
+              <i><b>浮</b></i><i><b>中</b></i><i><b>沉</b></i>
+            </div>
+            <div class="hl" style="top:22px"></div>
+            <svg viewBox="0 0 340 96" preserveAspectRatio="none">
+              <defs>
+                <path id="beat-fu" d="M0 62 C3 62 5 24 10 24 C15 24 17 62 20 62 L30 62"/>
+              </defs>
+              <use href="#beat-fu" x="0"/><use href="#beat-fu" x="30"/><use href="#beat-fu" x="60"/>
+              <use href="#beat-fu" x="90"/><use href="#beat-fu" x="120"/><use href="#beat-fu" x="150"/>
+              <use href="#beat-fu" x="180"/><use href="#beat-fu" x="210"/><use href="#beat-fu" x="240"/>
+              <use href="#beat-fu" x="270"/><use href="#beat-fu" x="300"/>
+              <path d="M0 62 L340 62" stroke="#D9CBB2" stroke-width="1" stroke-dasharray="2 3" fill="none"/>
+            </svg>
+            <div class="legend"><span>轻取 · 即得</span><span>重按 · 稍减不空</span></div>
+          </div>
+
+          <div class="sec"><h4>脉象特征</h4></div>
+          <div class="quote">举之有余，按之不足。<span class="src">《脉经》· 王叔和</span></div>
+          <div style="font-size:11.5px;color:var(--ink2);line-height:1.8;margin-top:8px">
+            手指刚触到皮肤就能觉出搏动，稍加力反而减弱，但按下去不空。与“浮而无根”不同，浮脉重按虽减，仍能感到脉体。
+          </div>
+
+          <div class="sec"><h4>主病</h4><span>先看表里，再看虚实</span></div>
+          <div class="card">
+            <div class="kv"><b>多见于</b><span>表证——外邪袭表，正气抗邪于外</span></div>
+            <div class="kv"><b>有力</b><span>表实证，多见风寒、风热初起</span></div>
+            <div class="kv"><b>无力</b><span>表虚证，或气血不足而受邪</span></div>
+            <div class="kv"><b>久病</b><span>浮大无根，多为虚阳外越，属危候</span></div>
+          </div>
+
+          <div style="margin-top:10px">
+            <span class="tag red">表证</span><span class="tag">感冒</span><span class="tag">咳嗽</span>
+            <span class="tag">发热</span><span class="tag">怕冷</span><span class="tag">头痛</span>
+            <span class="tag">鼻塞</span><span class="tag">咽痛</span><span class="tag green">生理性</span>
+          </div>
+
+          <div class="note" style="margin-top:12px">瘦人、夏秋之季脉偏浮，属正常。判断表证还要看有没有恶寒发热、鼻塞、咽痛。</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>交互：</b>顶部返回；书签收藏（离线保存，重启仍在）；点标签跳到对应筛选；下滑进入证型与食疗。</div>
+    </section>
+
+    <!-- ============ 08 浮脉详情下 ============ -->
+    <section class="item" id="s09">
+      <div class="cap"><span class="no">09</span><h2>脉象详情 · 浮脉（下）</h2>
+        <span class="hint">证型 → 方药 → 食疗 → 鉴别 → 警示</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div class="act" style="margin-left:0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+          <div style="margin-left:4px"><div class="t">浮脉</div><div class="sub">证型与调养</div></div>
+        </div>
+        <div class="body">
+
+          <div class="sechead"><div class="bar"></div><b>常见证型</b><span>2 型 · 左右滑动</span></div>
+
+          <div class="card" style="border-color:#DCC9B4">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="num">1</span>
+              <div style="font-size:13px;font-weight:600">风寒束表</div>
+              <span class="tag red" style="margin-left:auto">表实寒</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:7px">
+              恶寒重、发热轻、无汗、头身酸痛、鼻塞清涕、苔薄白。
+            </div>
+            <div class="kv" style="margin-top:7px"><b>治法</b><span>辛温解表</span></div>
+            <div class="kv"><b>方药</b><span>荆防败毒散加减</span></div>
+            <div class="kv"><b>组成</b><span>荆芥、防风、羌活、独活、柴胡、前胡、川芎、枳壳、茯苓、桔梗、甘草</span></div>
+            <div style="font-size:9.5px;color:var(--ink3);margin-top:6px;line-height:1.7">轻证可用生姜葱白煮水；中成药可参考正柴胡饮颗粒。剂量由医师定。</div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="num">2</span>
+              <div style="font-size:13px;font-weight:600">风热犯表</div>
+              <span class="tag gold" style="margin-left:auto">表实热</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:7px">
+              发热重、微恶风、汗出不畅、咽痛、流黄涕、舌尖红、苔薄黄。
+            </div>
+            <div class="kv" style="margin-top:7px"><b>治法</b><span>辛凉解表</span></div>
+            <div class="kv"><b>方药</b><span>银翘散加减</span></div>
+            <div class="kv"><b>组成</b><span>金银花、连翘、薄荷、牛蒡子、淡豆豉、竹叶、桔梗、芦根、甘草</span></div>
+            <div style="font-size:9.5px;color:var(--ink3);margin-top:6px;line-height:1.7">咽痛明显加射干、马勃；咳嗽加杏仁、前胡。</div>
+          </div>
+
+          <div class="sechead"><div class="bar" style="background:var(--bamboo)"></div><b>食疗</b><span>只作辅助，不替代治疗</span></div>
+
+          <div class="card">
+            <div style="display:flex;align-items:baseline">
+              <div style="font-size:12.5px;font-weight:600">生姜葱白粥</div>
+              <div style="margin-left:auto;font-size:9.5px;color:var(--bamboo)">风寒</div>
+            </div>
+            <div class="kv" style="margin-top:5px"><b>食材</b><span>生姜 3 片、葱白 2 段、粳米 50g</span></div>
+            <div class="kv"><b>做法</b><span>粳米煮粥将熟时下姜葱，再煮 3 分钟，趁温热服，微微出汗即止。</span></div>
+            <div class="kv"><b>忌</b><span>咽痛、黄痰、口干者不宜。</span></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:baseline">
+              <div style="font-size:12.5px;font-weight:600">薄荷芦根饮</div>
+              <div style="margin-left:auto;font-size:9.5px;color:var(--bamboo)">风热</div>
+            </div>
+            <div class="kv" style="margin-top:5px"><b>食材</b><span>鲜薄荷 5g、芦根 15g</span></div>
+            <div class="kv"><b>做法</b><span>芦根先煮 10 分钟，关火前下薄荷，闷 3 分钟，温饮。</span></div>
+            <div class="kv"><b>忌</b><span>脾胃虚寒、易腹泻者少饮。</span></div>
+          </div>
+
+          <div class="sechead"><div class="bar" style="background:var(--ochre)"></div><b>相近脉鉴别</b></div>
+          <div class="card" style="background:#FBF6EA">
+            <div class="list-line"><b>芤脉</b><span>浮大中空如按葱管；浮脉重按虽减，但不空。</span></div>
+            <div class="list-line"><b>濡脉</b><span>浮细而软、重按不显；浮脉不一定细。</span></div>
+            <div class="list-line"><b>散脉</b><span>浮散无根、至数不齐；浮脉有根。</span></div>
+          </div>
+
+          <div class="warn" style="margin-top:10px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>久病、失血后见浮大无根、散乱，多为虚阳外越，属危候，须立即就医。</span>
+          </div>
+
+          <div class="note" style="margin-top:10px;text-align:center">
+            本页内容据《中医诊断学》《脉经》《濒湖脉学》整理，仅供学习。<br>方药含处方药，请勿自行抓服。
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>交互：</b>证型卡可左右滑；方药“组成”默认折叠，点开显示；食疗可长按复制到备忘录；<b>免责：</b>页尾固定一行，不折叠。</div>
+    </section>
+
+    <!-- ============ 09 弦脉 ============ -->
+    <section class="item" id="s10">
+      <div class="cap"><span class="no">10</span><h2>脉象详情 · 弦脉</h2>
+        <span class="hint">三个证型同屏：肝郁 / 阳亢 / 痰饮，教人分清</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div class="act" style="margin-left:0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+          <div style="margin-left:4px"><div class="t">弦脉</div><div class="sub">脉形 · 第 9 脉</div></div>
+          <div class="act"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 4h12v17l-6-4-6 4z"/></svg></div>
+        </div>
+        <div class="body">
+          <div class="card" style="background:#2F3A31;border:none;color:#F3EDDF;padding:16px">
+            <div style="display:flex;align-items:flex-end;gap:10px">
+              <div class="serif" style="font-size:34px;letter-spacing:.1em">弦脉</div>
+              <div style="font-size:11px;color:#BDB49F;padding-bottom:6px;letter-spacing:.08em">xián mài</div>
+              <div style="margin-left:auto;font-size:9px;border:1px solid rgba(240,230,210,.3);border-radius:5px;padding:2px 7px;color:#D8CEB8">脉形</div>
+            </div>
+            <div style="font-size:12px;color:#D6CCB6;margin-top:6px;line-height:1.7">端直以长，如按琴弦。脉道绷紧挺直，起落分明。</div>
+          </div>
+
+          <div class="pulse-fig" style="margin-top:12px">
+            <div class="layers"><i><b>浮</b></i><i><b>中</b></i><i><b>沉</b></i></div>
+            <div class="hl" style="top:38px"></div>
+            <svg viewBox="0 0 340 96" preserveAspectRatio="none">
+              
+              <path class="beat" d="M0 64 L9 64 L12 20 L15 64 L28 64"/>
+              <path class="beat" d="M28 64 L37 64 L40 20 L43 64 L56 64"/>
+              <path class="beat" d="M56 64 L65 64 L68 20 L71 64 L84 64"/>
+              <path class="beat" d="M84 64 L93 64 L96 20 L99 64 L112 64"/>
+              <path class="beat" d="M112 64 L121 64 L124 20 L127 64 L140 64"/>
+              <path class="beat" d="M140 64 L149 64 L152 20 L155 64 L168 64"/>
+              <path class="beat" d="M168 64 L177 64 L180 20 L183 64 L196 64"/>
+              <path class="beat" d="M196 64 L205 64 L208 20 L211 64 L224 64"/>
+              <path class="beat" d="M224 64 L233 64 L236 20 L239 64 L252 64"/>
+              <path class="beat" d="M252 64 L261 64 L264 20 L267 64 L280 64"/>
+              <path class="beat" d="M280 64 L289 64 L292 20 L295 64 L308 64"/>
+              <path class="beat" d="M308 64 L317 64 L320 20 L323 64 L336 64"/>
+              <path d="M0 64 L340 64" stroke="#D9CBB2" stroke-width="1" stroke-dasharray="2 3" fill="none"/>
+            </svg>
+            <div class="legend"><span>端直 · 紧张度高</span><span>按之不移</span></div>
+          </div>
+
+          <div class="sec"><h4>脉象特征</h4></div>
+          <div class="quote">端直以长，如按琴弦。<span class="src">《素问·玉机真脏论》</span></div>
+          <div style="font-size:11.5px;color:var(--ink2);line-height:1.8;margin-top:8px">
+            指下像按在琴弦上，脉体挺直、张力大，起落清楚。老年人脉偏弦而柔和，未必是病。
+          </div>
+
+          <div class="sec"><h4>主病 · 三种常见走向</h4><span>同样是弦，治法完全不同</span></div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="num">1</span><div style="font-size:13px;font-weight:600">肝郁气滞</div>
+              <span class="tag red" style="margin-left:auto">情绪相关</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:6px">胁肋胀痛、善太息、胸闷、口苦、情绪抑郁，舌淡红苔薄白。</div>
+            <div class="kv"><b>治法</b><span>疏肝解郁</span></div>
+            <div class="kv"><b>方药</b><span>逍遥散 / 柴胡疏肝散</span></div>
+            <div class="kv"><b>组成</b><span>柴胡、当归、白芍、白术、茯苓、甘草、薄荷、生姜</span></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="num">2</span><div style="font-size:13px;font-weight:600">肝阳上亢</div>
+              <span class="tag gold" style="margin-left:auto">血压相关</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:6px">头晕胀痛、面红目赤、耳鸣、心烦失眠，舌红，脉弦有力。</div>
+            <div class="kv"><b>治法</b><span>平肝潜阳</span></div>
+            <div class="kv"><b>方药</b><span>天麻钩藤饮</span></div>
+            <div class="kv"><b>组成</b><span>天麻、钩藤、石决明、栀子、黄芩、牛膝、杜仲、桑寄生、夜交藤、茯神</span></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="num">3</span><div style="font-size:13px;font-weight:600">痰饮内停</div>
+              <span class="tag green" style="margin-left:auto">水饮相关</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:6px">胸胁满闷、眩晕、心悸、咳吐清稀痰、苔白滑。</div>
+            <div class="kv"><b>治法</b><span>温阳化饮</span></div>
+            <div class="kv"><b>方药</b><span>苓桂术甘汤</span></div>
+            <div class="kv"><b>组成</b><span>茯苓、桂枝、白术、甘草</span></div>
+          </div>
+
+          <div class="sechead"><div class="bar" style="background:var(--bamboo)"></div><b>食疗</b></div>
+          <div class="card">
+            <div style="font-size:12.5px;font-weight:600">玫瑰花佛手茶 <span style="font-size:9.5px;color:var(--bamboo);font-weight:400">· 肝郁</span></div>
+            <div class="kv" style="margin-top:5px"><b>食材</b><span>玫瑰花 5g、佛手片 5g</span></div>
+            <div class="kv"><b>做法</b><span>沸水冲泡 10 分钟，午后饮。</span></div>
+            <div class="kv"><b>忌</b><span>阴虚火旺、经量过多者少饮。</span></div>
+          </div>
+          <div class="card">
+            <div style="font-size:12.5px;font-weight:600">菊花决明子茶 <span style="font-size:9.5px;color:var(--bamboo);font-weight:400">· 阳亢</span></div>
+            <div class="kv" style="margin-top:5px"><b>食材</b><span>菊花 5g、炒决明子 10g</span></div>
+            <div class="kv"><b>做法</b><span>决明子略炒后与菊花冲泡，代茶。</span></div>
+            <div class="kv"><b>忌</b><span>脾虚便溏、低血压者慎用。</span></div>
+          </div>
+
+          <div class="warn" style="margin-top:10px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>弦而劲急、头痛剧烈伴呕吐，须排除脑血管急症；血压持续偏高请按高血压规范治疗。</span>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>设计意图：</b>同一个脉名下的证型差异必须摆在一起看，否则用户会把“弦脉 = 肝病”记死。三型用颜色区分情绪 / 血压 / 水饮，不靠文字堆。</div>
+    </section>
+
+    <!-- ============ 10 节律专题 ============ -->
+    <section class="item" id="s11">
+      <div class="cap"><span class="no">11</span><h2>节律专题 · 促结代</h2>
+        <span class="hint">三种“漏跳”放在一起比，规律还是不规律一眼看出</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar"><div><div class="t">节律异常</div><div class="sub">促 · 结 · 代</div></div>
+          <div class="act"><span style="font-size:10.5px;color:var(--ochre)">3 脉</span></div></div>
+        <div class="body">
+          <div class="card" style="background:#FBF6EA;border-style:dashed">
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75">
+              摸脉时“漏了一下”，先别慌。要分清三件事：<b>跳得快还是慢</b>、<b>停得有没有规律</b>、<b>停下来多久</b>。
+            </div>
+          </div>
+
+          <div class="sec"><h4>促脉 · 数而时止</h4><span>快 + 不规律停</span></div>
+          <div class="card" style="padding:12px">
+            <div class="pulse-fig" style="border:none;background:transparent;padding:0">
+              <svg viewBox="0 0 340 62" preserveAspectRatio="none">
+                <defs><path id="beat-cu" d="M0 44 C2 44 3 16 6 16 C9 16 10 44 13 44 L19 44"/></defs>
+                <use href="#beat-cu" x="0"/><use href="#beat-cu" x="19"/><use href="#beat-cu" x="38"/>
+                <use href="#beat-cu" x="57"/><use href="#beat-cu" x="76"/>
+                <use href="#beat-cu" x="129"/><use href="#beat-cu" x="148"/><use href="#beat-cu" x="167"/>
+                <use href="#beat-cu" x="186"/><use href="#beat-cu" x="205"/>
+                <use href="#beat-cu" x="258"/><use href="#beat-cu" x="277"/><use href="#beat-cu" x="296"/>
+                <use href="#beat-cu" x="315"/>
+                <path d="M0 44 L340 44" stroke="#D9CBB2" stroke-width="1" stroke-dasharray="2 3"/>
+                <path d="M99 12 L99 54 M228 12 L228 54" stroke="#D9BFAF" stroke-width="1" stroke-dasharray="3 2"/>
+              </svg>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <span class="tag red">阳热亢盛</span><span class="tag">痰食瘀滞</span><span class="tag">脏气衰败</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:6px">脉快，停无定数，停一下就回来。多见于发热、甲亢、房颤、频发早搏。</div>
+          </div>
+
+          <div class="sec"><h4>结脉 · 缓而时止</h4><span>慢 + 不规律停</span></div>
+          <div class="card" style="padding:12px">
+            <div class="pulse-fig" style="border:none;background:transparent;padding:0">
+              <svg viewBox="0 0 340 62" preserveAspectRatio="none">
+                <defs><path id="beat-jie" d="M0 44 C3 44 5 16 9 16 C13 16 15 44 19 44 L28 44"/></defs>
+                <use href="#beat-jie" x="0"/><use href="#beat-jie" x="28"/><use href="#beat-jie" x="56"/>
+                <use href="#beat-jie" x="84"/>
+                <use href="#beat-jie" x="152"/><use href="#beat-jie" x="180"/><use href="#beat-jie" x="208"/>
+                <use href="#beat-jie" x="236"/><use href="#beat-jie" x="264"/><use href="#beat-jie" x="292"/>
+                <use href="#beat-jie" x="320"/>
+                <path d="M0 44 L340 44" stroke="#D9CBB2" stroke-width="1" stroke-dasharray="2 3"/>
+                <path d="M120 12 L120 54" stroke="#D9BFAF" stroke-width="1" stroke-dasharray="3 2"/>
+              </svg>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <span class="tag green">阴盛气结</span><span class="tag">寒痰血瘀</span><span class="tag">气血虚</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:6px">脉偏慢，停无定数。有力多寒痰瘀阻，无力多气血不足。</div>
+          </div>
+
+          <div class="sec"><h4>代脉 · 止有定数</h4><span>停得很有规律</span></div>
+          <div class="card" style="padding:12px">
+            <div class="pulse-fig" style="border:none;background:transparent;padding:0">
+              <svg viewBox="0 0 340 62" preserveAspectRatio="none">
+                <defs><path id="beat-dai" d="M0 44 C3 44 5 16 9 16 C13 16 15 44 19 44 L26 44"/></defs>
+                <use href="#beat-dai" x="0"/><use href="#beat-dai" x="26"/><use href="#beat-dai" x="52"/>
+                <use href="#beat-dai" x="78"/>
+                <use href="#beat-dai" x="132"/><use href="#beat-dai" x="158"/><use href="#beat-dai" x="184"/>
+                <use href="#beat-dai" x="210"/>
+                <use href="#beat-dai" x="264"/><use href="#beat-dai" x="290"/><use href="#beat-dai" x="316"/>
+                <path d="M0 44 L340 44" stroke="#D9CBB2" stroke-width="1" stroke-dasharray="2 3"/>
+                <path d="M94 12 L94 54 M224 12 L224 54" stroke="#C98C7E" stroke-width="1.2" stroke-dasharray="3 2"/>
+              </svg>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <span class="tag red">脏气衰微</span><span class="tag">风证痛证</span><span class="tag green">妊娠可见</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75;margin-top:6px">每几个搏动固定停一次，停的时间较长。多提示器质性心脏病或传导阻滞。</div>
+          </div>
+
+          <div class="sechead"><div class="bar" style="background:var(--ochre)"></div><b>一张表分清</b></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div style="display:grid;grid-template-columns:52px 1fr 1fr;font-size:9.5px;color:var(--ink3);
+              padding:8px 11px;background:var(--wash);border-bottom:1px solid var(--line)">
+              <span>脉</span><span>快慢</span><span>停顿</span>
+            </div>
+            <div style="display:grid;grid-template-columns:52px 1fr 1fr;font-size:10.5px;padding:9px 11px;border-bottom:1px dashed var(--line2)">
+              <b style="color:var(--cinnabar)">促</b><span>快（数）</span><span>无定数，停得短</span>
+            </div>
+            <div style="display:grid;grid-template-columns:52px 1fr 1fr;font-size:10.5px;padding:9px 11px;border-bottom:1px dashed var(--line2)">
+              <b style="color:var(--bamboo)">结</b><span>慢（缓）</span><span>无定数，停得短</span>
+            </div>
+            <div style="display:grid;grid-template-columns:52px 1fr 1fr;font-size:10.5px;padding:9px 11px">
+              <b style="color:#8E3A28">代</b><span>多偏慢</span><span>有定数，停得久</span>
+            </div>
+          </div>
+
+          <div class="warn" style="margin-top:12px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>偶发一次漏跳，可能只是期前收缩；频发、成对、伴黑蒙晕厥，必须做心电图与动态心电图。别用“气血虚”自我解释。</span>
+          </div>
+
+          <div class="note" style="margin-top:10px">妊娠期见代脉，古人不作病论；但仍需产科常规检查确认。</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>入口：</b>Tab 2 分类「节律」；也可从促/结/代任一详情页顶部进入专题。<b>动效：</b>波形可播放，速度对应真实心率，帮助理解“快慢”。</div>
+    </section>
+
+    <!-- ============ 11 鉴别 ============ -->
+    <section class="item" id="s12">
+      <div class="cap"><span class="no">12</span><h2>相似脉鉴别</h2>
+        <span class="hint">最容易混的几组，放一张表里对照</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div class="act" style="margin-left:0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+          <div style="margin-left:4px"><div class="t">相似脉鉴别</div><div class="sub">4 组 · 12 脉</div></div>
+        </div>
+        <div class="body">
+
+          <div class="card" style="background:#FBF6EA;border-style:dashed">
+            <div style="font-size:10.5px;color:var(--ink2);line-height:1.75">鉴别不靠背定义，靠<b>换一个维度再摸一遍</b>：浮脉换力度，滑脉换流利度，弦脉换紧张度，结脉数停顿。</div>
+          </div>
+
+          <div class="sec"><h4>浮 · 芤 · 濡 · 散</h4><span>都在浅层，差别在“空不空、细不细、有没有根”</span></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:9px;color:var(--ink3);
+              padding:7px 10px;background:var(--wash);border-bottom:1px solid var(--line)">
+              <span>脉</span><span>指感</span><span>一句话区别</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>浮</b><span>轻取即得，重按稍减</span><span style="color:var(--ink3)">不空、有根</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>芤</b><span>浮大中空，如按葱管</span><span style="color:#8E3A28">中间是空的</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>濡</b><span>浮细而软，如絮浮水</span><span style="color:#7D5A28">细而软</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;align-items:center">
+              <b>散</b><span>浮散无根，稍按则无</span><span style="color:#8E3A28">散乱无根</span>
+            </div>
+          </div>
+
+          <div class="sec"><h4>滑 · 数 · 动</h4><span>都“跳得热闹”，差别在流利度、至数、长度</span></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:9px;color:var(--ink3);
+              padding:7px 10px;background:var(--wash);border-bottom:1px solid var(--line)">
+              <span>脉</span><span>指感</span><span>一句话区别</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>滑</b><span>往来流利，如盘走珠</span><span style="color:#7D5A28">圆滑，至数可正常</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>数</b><span>一息五至以上</span><span style="color:#8E3A28">只是快</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;align-items:center">
+              <b>动</b><span>短小如豆，滑数动摇</span><span style="color:var(--ink3)">短、只在关部</span>
+            </div>
+          </div>
+
+          <div class="sec"><h4>弦 · 紧 · 革</h4><span>都“绷得紧”，差别在弹手与中空</span></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:9px;color:var(--ink3);
+              padding:7px 10px;background:var(--wash);border-bottom:1px solid var(--line)">
+              <span>脉</span><span>指感</span><span>一句话区别</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>弦</b><span>端直以长，如按琴弦</span><span style="color:var(--ink3)">挺直，少弹手</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>紧</b><span>绷急弹指，状如转索</span><span style="color:#8E3A28">左右弹手</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;align-items:center">
+              <b>革</b><span>浮而搏指，中空外坚</span><span style="color:#7D5A28">外硬内空</span>
+            </div>
+          </div>
+
+          <div class="sec"><h4>结 · 代 · 促</h4><span>差别只有一个：快慢 + 有没有定数</span></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:9px;color:var(--ink3);
+              padding:7px 10px;background:var(--wash);border-bottom:1px solid var(--line)">
+              <span>脉</span><span>至数</span><span>停顿规律</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>促</b><span>数（快）</span><span>无定数</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;border-bottom:1px dashed var(--line2);align-items:center">
+              <b>结</b><span>缓（慢）</span><span>无定数</span>
+            </div>
+            <div style="display:grid;grid-template-columns:44px 1fr 1fr;font-size:10px;padding:8px 10px;align-items:center">
+              <b>代</b><span>多偏慢</span><span style="color:#8E3A28">有定数、停得久</span>
+            </div>
+          </div>
+
+          <div class="note" style="margin-top:12px">记不住也没关系：任意一个脉的详情页底部，都会自动列出与它最易混的 2–3 个脉，点进去直接对照。</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>入口：</b>Tab 1 底部「相似脉鉴别」；详情页「相近脉」也跳到这里并定位到对应组。</div>
+    </section>
+
+    <!-- ============ 12 关于与免责 ============ -->
+    <section class="item" id="s13">
+      <div class="cap"><span class="no">13</span><h2>关于 · 免责与边界</h2>
+        <span class="hint">把“不能做什么”写清楚，比多写十条功效重要</span></div>
+      <div class="device">
+        <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><span class="batt"></span></span></div>
+        <div class="navbar">
+          <div class="act" style="margin-left:0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+          <div style="margin-left:4px"><div class="t">关于</div><div class="sub">脉象大全 1.0</div></div>
+        </div>
+        <div class="body">
+          <div style="text-align:center;padding:14px 0 10px">
+            <div style="width:64px;height:64px;border-radius:16px;background:#2F3A31;margin:0 auto 10px;
+              display:flex;align-items:center;justify-content:center">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F3EDDF" stroke-width="1.6">
+                <path d="M2 13h3l2-6 3 12 2.5-8 2 4h5.5"/>
+              </svg>
+            </div>
+            <div class="serif" style="font-size:20px;letter-spacing:.14em">脉象大全</div>
+            <div style="font-size:10.5px;color:var(--ink3);margin-top:3px">二十八脉 · 指感 · 主病 · 方药与食疗</div>
+            <div style="font-size:9.5px;color:var(--ink3);margin-top:2px">v1.0 · 全离线 · 无账号</div>
+          </div>
+
+          <div class="warn" style="background:#F9EDE7;border-color:#E3C3B5">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span><b>本应用不是医疗器械，也不提供诊疗。</b>所有内容仅作中医脉学知识科普。脉象必须四诊合参，由执业中医师面诊判断；所列方药含处方药，请勿自行抓服。</span>
+          </div>
+
+          <div class="sechead"><div class="bar" style="background:var(--cinnabar)"></div><b>这些情况请立即就医</b></div>
+          <div class="card" style="background:#FBF0EA;border-color:#EBCFC2">
+            <div class="list-line"><b style="color:#8E3A28">胸痛</b><span>胸痛压榨感、放射到左臂或下颌，持续不缓解</span></div>
+            <div class="list-line"><b style="color:#8E3A28">晕厥</b><span>突然黑蒙、意识丧失、跌倒</span></div>
+            <div class="list-line"><b style="color:#8E3A28">喘促</b><span>不能平卧、说话断续、口唇发紫</span></div>
+            <div class="list-line"><b style="color:#8E3A28">出血</b><span>呕血、咯血、便血、崩漏不止</span></div>
+            <div class="list-line"><b style="color:#8E3A28">脉绝</b><span>脉微欲绝、四肢厥冷、大汗、血压测不到</span></div>
+          </div>
+          <div class="note" style="margin-top:6px">以上任一情况，请拨打 120 或前往急诊，不要在家“再摸摸脉看看”。</div>
+
+          <div class="sechead"><div class="bar" style="background:var(--ochre)"></div><b>内容来源</b></div>
+          <div class="card">
+            <div class="list-line"><b>教材</b><span>《中医诊断学》新世纪第四版，脉象特征与主病</span></div>
+            <div class="list-line"><b>古籍</b><span>《脉经》《濒湖脉学》《素问·平人气象论》《素问·三部九候论》</span></div>
+            <div class="list-line"><b>方剂</b><span>《伤寒论》《金匮要略》及规划教材方剂学，仅列方名与组成，不列剂量</span></div>
+            <div class="list-line"><b>整理</b><span>交叉核对科普中国、中国医药信息查询平台等公开资料</span></div>
+          </div>
+
+          <div class="sechead"><div class="bar" style="background:var(--bamboo)"></div><b>隐私</b></div>
+          <div class="card">
+            <div class="list-line"><b>联网</b><span>不需要网络，全部内容打包在 App 内</span></div>
+            <div class="list-line"><b>账号</b><span>无注册、无登录、无埋点</span></div>
+            <div class="list-line"><b>记录</b><span>收藏只存在本机，卸载即清空</span></div>
+          </div>
+
+          <div style="margin-top:16px" class="btn ghost">查看完整免责声明</div>
+          <div class="note" style="text-align:center;margin-top:12px">发现内容有误，欢迎指出；下一版会标注修订记录。</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12h3.2l1.9-5.4 2.9 10.8 2.4-7.2 1.7 3.8h6.9"/></svg><span>把脉基础</span></div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 11h16M4 16h8.5"/><circle cx="17.4" cy="16.9" r="2.6"/><path d="M19.3 18.8l2.2 2.2"/></svg><span>脉象大全</span></div>
+        </div>
+      </div>
+      <div class="caption"><b>入口：</b>Tab 1 右上「…」；首次启动时以半屏弹层展示一次核心免责，需点“我知道了”。</div>
+    </section>
+
   </div>
 </div>
-
-<p class="foot">单文件设计稿 · 无外部依赖 · 图标为内联 SVG</p>
-
-<script>
-const live = document.getElementById('live');
-function show(id){
-  const target = document.getElementById(id);
-  if(!target) return;
-  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-  document.querySelectorAll('[data-screen-link]').forEach(el =>
-    el.classList.toggle('on', el.dataset.screenLink === id));
-  live.scrollTop = 0;
-  const badge = document.querySelector('.badge');
-  if (badge) {
-    const total = document.querySelectorAll('.screen').length;
-    const idx = [...document.querySelectorAll('.screen')].findIndex(s => s.id === id) + 1;
-    badge.innerHTML = '<i class="dot"></i> ' + String(idx).padStart(2,'0') + ' / ' + total;
-  }
-}
-document.addEventListener('click', e => {
-  const go = e.target.closest('[data-go]');
-  if (go) { show(go.dataset.go); return; }
-  const link = e.target.closest('[data-screen-link]');
-  if (link) { show(link.dataset.screenLink); return; }
-  if (e.target.closest('[data-close]')) {
-    document.getElementById('sheet').classList.remove('on');
-    document.getElementById('mask').classList.remove('on');
-  }
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    document.getElementById('sheet').classList.remove('on');
-    document.getElementById('mask').classList.remove('on');
-  }
-});
-</script>
 </body>
 </html>
