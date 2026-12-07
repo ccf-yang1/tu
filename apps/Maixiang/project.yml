@@ -56,7 +56,7 @@ targets:
         CFBundleVersion: "1"
         # 没有 UILaunchScreen 会以兼容模式运行（黑边、小分辨率）
         UILaunchScreen:
-          UIColorName: ""
+          UIColorName: LaunchBackground
         UIViewControllerBasedStatusBarAppearance: true
         UIStatusBarStyle: UIStatusBarStyleDarkContent
         UIUserInterfaceStyle: Light
