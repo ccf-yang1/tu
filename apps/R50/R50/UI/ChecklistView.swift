@@ -43,6 +43,8 @@ struct ChecklistView: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 5)
                         .fill(store.isChecked(item.id) ? DS.green : DS.card2)
+                        .frame(width: 17, height: 17)
+                    RoundedRectangle(cornerRadius: 5)
                         .stroke(store.isChecked(item.id) ? DS.green : DS.line, lineWidth: 1.2)
                         .frame(width: 17, height: 17)
                     if store.isChecked(item.id) {

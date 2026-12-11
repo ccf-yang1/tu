@@ -13,7 +13,7 @@ struct SceneDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func content(_ s: Scene) -> some View {
+    private func content(_ s: TravelScene) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 ViewfinderCard(

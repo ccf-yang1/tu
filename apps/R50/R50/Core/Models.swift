@@ -8,7 +8,7 @@ struct RootData: Codable {
     let crop: Double
     let safeShutter: [String: String]
     let groups: [SceneGroup]
-    let scenes: [Scene]
+    let scenes: [TravelScene]
     let lenses: [LensItem]
     let basics: [Article]
     let meta: Meta
@@ -36,7 +36,7 @@ struct SceneGroup: Codable, Identifiable {
     let desc: String
 }
 
-struct Scene: Codable, Identifiable {
+struct TravelScene: Codable, Identifiable {
     let id: String
     let name: String
     let group: String

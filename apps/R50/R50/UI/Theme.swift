@@ -182,7 +182,7 @@ struct CornerBracket: View {
 
 /// 场景行
 struct SceneRow: View {
-    let scene: Scene
+    let scene: TravelScene
 
     var body: some View {
         HStack(spacing: 10) {

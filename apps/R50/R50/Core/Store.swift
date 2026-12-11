@@ -59,11 +59,11 @@ final class Store: ObservableObject {
 
     // MARK: 数据访问
 
-    func scenes(in group: String) -> [Scene] {
+    func scenes(in group: String) -> [TravelScene] {
         data.scenes.filter { $0.group == group }
     }
 
-    func scene(id: String) -> Scene? {
+    func scene(id: String) -> TravelScene? {
         data.scenes.first { $0.id == id }
     }
 
@@ -72,7 +72,7 @@ final class Store: ObservableObject {
         return data.basics.filter { $0.cat == cat }
     }
 
-    func searchScenes(_ raw: String) -> [Scene] {
+    func searchScenes(_ raw: String) -> [TravelScene] {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return data.scenes }
         return data.scenes.filter { s in
@@ -84,7 +84,7 @@ final class Store: ObservableObject {
     }
 
     /// 按当前时段给场景建议
-    func todayScene(hour: Int) -> Scene? {
+    func todayScene(hour: Int) -> TravelScene? {
         let id: String
         switch hour {
         case 5..<8:      id = "sunrise"
