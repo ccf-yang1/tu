@@ -75,4 +75,21 @@ struct Article: Codable, Identifiable {
     let icon: String
     let body: [String]
     let kw: [String]
+    /// 对照表（场景/参数/说明），可选
+    let table: [ArticleRow]?
+    /// 分组条目（什么时候用/注意什么），可选
+    let groups: [ArticleGroup]?
+}
+
+struct ArticleRow: Codable, Identifiable {
+    let k: String
+    let v: String
+    let n: String?
+    var id: String { k + v }
+}
+
+struct ArticleGroup: Codable, Identifiable {
+    let title: String
+    let items: [String]
+    var id: String { title }
 }

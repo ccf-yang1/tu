@@ -5,7 +5,9 @@ struct BasicsView: View {
     @EnvironmentObject private var store: Store
     @State private var cat = "全部"
 
-    private let cats = ["全部", "构图", "用光", "曝光", "对焦抓拍"]
+    private var cats: [String] {
+        ["全部"] + store.data.meta.basicCats
+    }
 
     var body: some View {
         NavigationStack {
@@ -68,10 +70,10 @@ struct BasicsView: View {
 
     private func grouped() -> [(String, [Article])] {
         let list = store.articles(cat: cat)
-        var order = ["构图", "用光", "曝光", "对焦抓拍"]
         var dict: [String: [Article]] = [:]
         for a in list { dict[a.cat, default: []].append(a) }
-        order = order.filter { dict[$0] != nil }
+        var order = store.data.meta.basicCats.filter { dict[$0] != nil }
+        for key in dict.keys where !order.contains(key) { order.append(key) }
         return order.map { ($0, dict[$0]!) }
     }
 
@@ -79,7 +81,8 @@ struct BasicsView: View {
         switch c {
         case "构图": return "让人站对地方"
         case "用光": return "光是免费的化妆师"
-        case "曝光": return "拍完别只看屏幕"
+        case "曝光": return "光圈快门怎么调"
+        case "色彩": return "白平衡与格式"
         case "对焦抓拍": return "拍人最常用"
         default: return "每篇 2 分钟"
         }
@@ -102,7 +105,10 @@ struct BasicsView: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold)).foregroundColor(DS.dim)
         }
-        .padding(.vertical, 7)
+        .padding(.horizontal, 2)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -145,6 +151,38 @@ struct ArticleView: View {
                         }
                     }
                 }
+                if let groups = a.groups {
+                    ForEach(groups) { g in
+                        Card(title: g.title, dot: .green) {
+                            VStack(alignment: .leading, spacing: 7) {
+                                ForEach(Array(g.items.enumerated()), id: \.offset) { _, item in
+                                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                        Text("·")
+                                            .font(.system(size: 12, weight: .heavy))
+                                            .foregroundColor(DS.greenSoft)
+                                        Text(item)
+                                            .font(.system(size: 11.5))
+                                            .foregroundColor(DS.txt)
+                                            .lineSpacing(3)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if let table = a.table {
+                    Card(title: "速查表", dot: .amber) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(table.enumerated()), id: \.offset) { i, row in
+                                ArticleTableRow(row: row)
+                                if i < table.count - 1 {
+                                    Rectangle().fill(DS.line.opacity(0.5)).frame(height: 0.7)
+                                }
+                            }
+                        }
+                    }
+                }
                 Card(title: "关键词", dot: .amber) {
                     FlowChips(tags: a.kw)
                 }
@@ -153,5 +191,35 @@ struct ArticleView: View {
             .padding(.bottom, 24)
         }
         .navigationTitle(a.cat)
+    }
+}
+
+
+/// 速查表行：左项 / 右值 / 小注
+struct ArticleTableRow: View {
+    let row: ArticleRow
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(row.k)
+                .font(.system(size: 11))
+                .foregroundColor(DS.sub)
+                .frame(width: 92, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.v)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(DS.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let n = row.n, !n.isEmpty {
+                    Text(n)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(DS.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 7)
     }
 }

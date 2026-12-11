@@ -137,50 +137,11 @@ struct ViewfinderCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.20, green: 0.23, blue: 0.27), lineWidth: 1)
         )
-        .overlay(alignment: .topLeading) { corner(.topLeft) }
-        .overlay(alignment: .topTrailing) { corner(.topRight) }
-        .overlay(alignment: .bottomLeading) { corner(.bottomLeft) }
-        .overlay(alignment: .bottomTrailing) { corner(.bottomRight) }
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
-
-    private func corner(_ c: UIRectCorner) -> some View {
-        CornerBracket(corner: c)
-            .padding(7)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignmentFor(c))
-    }
-
-    private func alignmentFor(_ c: UIRectCorner) -> Alignment {
-        switch c {
-        case .topLeft: .topLeading
-        case .topRight: .topTrailing
-        case .bottomLeft: .bottomLeading
-        default: .bottomTrailing
-        }
-    }
 }
 
-struct CornerBracket: View {
-    let corner: UIRectCorner
-
-    var body: some View {
-        Rectangle()
-            .stroke(DS.amber.opacity(0.75), lineWidth: 2)
-            .frame(width: 14, height: 14)
-            .clipShape(cornerShape)
-    }
-
-    private var cornerShape: some Shape {
-        UnevenRoundedRectangle(
-            topLeadingRadius: corner == .topLeft ? 4 : 0,
-            bottomLeadingRadius: corner == .bottomLeft ? 4 : 0,
-            bottomTrailingRadius: corner == .bottomRight ? 4 : 0,
-            topTrailingRadius: corner == .topRight ? 4 : 0
-        )
-    }
-}
-
-/// 场景行
+/// 场景行（整行可点）
 struct SceneRow: View {
     let scene: TravelScene
 
@@ -202,7 +163,10 @@ struct SceneRow: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(DS.dim)
         }
-        .padding(.vertical, 7)
+        .padding(.horizontal, 2)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
