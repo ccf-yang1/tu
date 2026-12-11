@@ -11,6 +11,7 @@
 |---|---|---|---|---|
 | [Zeming](apps/Zeming/README.md) | 择名 · AI 取名 | `com.zeming.app` | iOS 16.0 | Actions → **Build Zeming** |
 | [Maixiang](apps/Maixiang/README.md) | 脉象大全 · 中医脉学手册 | `com.maixiang.app` | iOS 16.0 | Actions → **Build Maixiang** |
+| [R50](apps/R50/README.md) | R50助手 | `com.r50.guide` | iOS 16.0 | Actions → **Build R50** |
 
 ## 目录结构
 

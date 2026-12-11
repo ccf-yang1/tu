@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>R50 拍摄助手 · 界面设计稿 v1.1</title>
+<style>
+  :root{
+    --bg:#232529; --ink:#16181c; --ink2:#1d2025; --ink3:#24272d;
+    --line:#3a3e46; --txt:#e8e6e0; --sub:#9a998f; --dim:#6b6a62;
+    --red:#d3402f; --red2:#b83324; --amber:#e8a33d; --green:#5ba97a; --blue:#5a8fd0;
+    --card:#1d2025; --card2:#24272d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:var(--txt);padding:48px 24px 80px}
+  .hero{max-width:760px;margin:0 auto 28px;text-align:center}
+  .hero h1{font-size:26px;letter-spacing:1px}
+  .hero h1 b{color:var(--red)}
+  .hero p{color:var(--sub);font-size:13px;margin-top:8px;line-height:1.7}
+  .hero .meta{display:flex;gap:18px;justify-content:center;margin-top:14px;font-size:12px;color:var(--dim)}
+  .hero .meta b{color:var(--sub)}
+  nav.toc{max-width:820px;margin:0 auto 40px;background:var(--ink2);border:1px solid var(--line);border-radius:14px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:8px 6px}
+  nav.toc a{color:var(--sub);text-decoration:none;font-size:12.5px;padding:5px 10px;border-radius:8px;background:var(--ink3);border:1px solid var(--line)}
+  nav.toc a:hover{color:var(--txt);border-color:var(--red)}
+  main{display:flex;flex-direction:column;align-items:center;gap:56px}
+  section.item{width:430px}
+  .cap{margin-bottom:14px;text-align:center}
+  .cap .no{display:inline-block;font-size:11px;color:#fff;background:var(--red);border-radius:6px;padding:3px 9px;letter-spacing:1px;font-weight:700}
+  .cap h3{margin-top:8px;font-size:16px;font-weight:600}
+  .cap p{color:var(--sub);font-size:12px;margin-top:4px}
+  /* ---------- 手机框 ---------- */
+  .device{width:390px;margin:0 auto;background:var(--ink);border:10px solid #0b0c0e;border-radius:44px;overflow:hidden;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:118px;height:26px;background:#0b0c0e;border-radius:0 0 15px 15px;z-index:9}
+  .statusbar{height:44px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 24px 5px;font-size:11.5px;color:var(--txt);font-weight:600}
+  .statusbar .sig{letter-spacing:1px}
+  .screen{min-height:760px;padding:0 0 74px;display:flex;flex-direction:column}
+  .screen.novbar{padding-bottom:16px}
+  .nav{display:flex;align-items:center;gap:10px;padding:10px 16px 8px}
+  .nav .back{width:26px;height:26px;border-radius:8px;background:var(--ink3);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--sub)}
+  .nav .ttl{font-size:15px;font-weight:700;letter-spacing:.5px}
+  .nav .right{margin-left:auto;font-size:11px;color:var(--dim)}
+  /* tab bar */
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:62px;background:rgba(13,14,16,.96);border-top:1px solid var(--line);display:flex;z-index:8;backdrop-filter:blur(6px)}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9.5px;color:var(--dim)}
+  .tab.on{color:var(--red)}
+  .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .body{padding:6px 14px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+  /* ---------- 通用组件 ---------- */
+  .viewfinder{position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#2b3340 0%,#1a1f27 60%,#101318 100%);padding:18px 16px 16px;border:1px solid #343a44}
+  .viewfinder .corners i{position:absolute;width:14px;height:14px;border:2px solid rgba(232,163,61,.75)}
+  .viewfinder .corners i:nth-child(1){top:8px;left:8px;border-right:0;border-bottom:0;border-radius:4px 0 0 0}
+  .viewfinder .corners i:nth-child(2){top:8px;right:8px;border-left:0;border-bottom:0;border-radius:0 4px 0 0}
+  .viewfinder .corners i:nth-child(3){bottom:8px;left:8px;border-right:0;border-top:0;border-radius:0 0 0 4px}
+  .viewfinder .corners i:nth-child(4){bottom:8px;right:8px;border-left:0;border-top:0;border-radius:0 0 4px 0}
+  .vf-tag{font-size:9px;color:var(--amber);letter-spacing:2px;text-transform:uppercase}
+  .vf-h{font-size:17px;font-weight:800;margin-top:4px;line-height:1.35}
+  .vf-sub{font-size:11px;color:var(--sub);margin-top:5px;line-height:1.6}
+  .afbox{position:absolute;border:1.5px solid #ff5544;border-radius:2px;width:26px;height:26px;top:52px;right:26px}
+  .afbox::after{content:"";position:absolute;inset:0;margin:auto;width:6px;height:6px;background:#ff5544;border-radius:50%}
+  .grid3{position:absolute;inset:0;pointer-events:none}
+  .grid3 i{position:absolute;background:rgba(255,255,255,.10)}
+  .grid3 i:nth-child(1){left:33.3%;top:0;bottom:0;width:1px}
+  .grid3 i:nth-child(2){left:66.6%;top:0;bottom:0;width:1px}
+  .grid3 i:nth-child(3){top:33.3%;left:0;right:0;height:1px}
+  .grid3 i:nth-child(4){top:66.6%;left:0;right:0;height:1px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px}
+  .card h4{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .card h4 .dot{width:7px;height:7px;border-radius:2px;background:var(--red);flex:none}
+  .card h4 .dot.amber{background:var(--amber)} .card h4 .dot.green{background:var(--green)} .card h4 .dot.blue{background:var(--blue)}
+  .card .desc{font-size:10.5px;color:var(--sub);margin-top:3px}
+  .secrow{display:flex;align-items:center;gap:8px;margin-top:2px}
+  .secrow h4{font-size:12.5px;font-weight:700}
+  .secrow span{font-size:10px;color:var(--dim);margin-left:auto}
+  /* 参数行 */
+  .params{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}
+  .pcell{background:var(--ink3);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center}
+  .pcell .k{font-size:9px;color:var(--dim);letter-spacing:1px}
+  .pcell .v{font-size:14px;font-weight:800;margin-top:3px;color:var(--amber)}
+  .pcell .v.red{color:var(--red)} .pcell .v.white{color:var(--txt)}
+  .pcell .n{font-size:8.5px;color:var(--dim);margin-top:2px}
+  .prow{display:flex;align-items:baseline;gap:8px;padding:5.5px 0;border-bottom:1px dashed #2e323a;font-size:11px}
+  .prow:last-child{border-bottom:0}
+  .prow .k{color:var(--dim);flex:none;width:74px}
+  .prow .v{color:var(--txt);font-weight:600}
+  .prow .v b{color:var(--amber)}
+  .prow .v .rl{color:var(--red)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:10.5px;padding:5px 10px;border-radius:9px;background:var(--ink3);border:1px solid var(--line);color:var(--sub)}
+  .chip.on{background:rgba(211,64,47,.16);border-color:var(--red);color:#ff8a75}
+  .chip.hot{background:rgba(232,163,61,.14);border-color:rgba(232,163,61,.6);color:var(--amber)}
+  .tip{background:rgba(232,163,61,.08);border:1px solid rgba(232,163,61,.35);border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.65;color:#ecd9ae}
+  .warn{background:rgba(211,64,47,.10);border:1px solid rgba(211,64,47,.45);border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.65;color:#ffb1a3}
+  .ok{background:rgba(91,169,122,.10);border:1px solid rgba(91,169,122,.4);border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.65;color:#a9d9ba}
+  .quote{font-size:10px;color:var(--dim);text-align:center;padding:6px 0 0;letter-spacing:.5px}
+  .list .row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #2e323a}
+  .list .row:last-child{border-bottom:0}
+  .list .ic{width:30px;height:30px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;background:var(--ink3);border:1px solid var(--line)}
+  .list .tx{flex:1;min-width:0}
+  .list .tx b{font-size:11.5px;font-weight:700}
+  .list .tx p{font-size:10px;color:var(--sub);margin-top:2px;line-height:1.55}
+  .list .ar{color:var(--dim);font-size:12px;align-self:center}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .split .card{padding:10px}
+  .badge{display:inline-block;font-size:9px;padding:2px 7px;border-radius:6px;background:var(--ink3);border:1px solid var(--line);color:var(--sub);letter-spacing:.5px}
+  .badge.red{background:rgba(211,64,47,.14);border-color:rgba(211,64,47,.5);color:#ff8a75}
+  .badge.amber{background:rgba(232,163,61,.12);border-color:rgba(232,163,61,.5);color:var(--amber)}
+  .badge.green{background:rgba(91,169,122,.12);border-color:rgba(91,169,122,.5);color:#8fd0a5}
+  svg .st{stroke:#c8c5bb;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  svg .st2{stroke:#8a877d;fill:none;stroke-width:1.2;stroke-linecap:round}
+  svg .fillr{fill:var(--red)} svg .filla{fill:var(--amber)} svg .fillg{fill:var(--green)} svg .fillb{fill:var(--blue)}
+  .svgwrap{display:flex;justify-content:center;background:var(--ink3);border:1px solid var(--line);border-radius:12px;padding:10px 6px}
+  .ck{display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #2e323a}
+  .ck:last-child{border-bottom:0}
+  .ck .box{width:16px;height:16px;flex:none;border-radius:5px;border:1.5px solid var(--line);margin-top:1px;background:var(--ink3)}
+  .ck.on .box{background:var(--green);border-color:var(--green)}
+  .ck.on .box::after{content:"✓";color:#0e1114;font-size:11px;font-weight:900;display:block;text-align:center;line-height:14px}
+  .ck .t{flex:1}
+  .ck .t b{font-size:11.5px;font-weight:600}
+  .ck .t p{font-size:9.5px;color:var(--dim);margin-top:1px}
+  .search{display:flex;align-items:center;gap:8px;background:var(--ink3);border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-size:11px;color:var(--dim)}
+  .lenshead{display:flex;gap:12px;align-items:center}
+  .lenshead .draw{flex:none}
+  .lenshead .nm{min-width:0}
+  .lenshead .nm b{font-size:14px;font-weight:800;display:block}
+  .lenshead .nm span{font-size:10px;color:var(--sub)}
+  .spec4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+  .spec4 .s{background:var(--ink3);border:1px solid var(--line);border-radius:9px;text-align:center;padding:7px 3px}
+  .spec4 .s b{display:block;font-size:12px;color:var(--amber);font-weight:800}
+  .spec4 .s span{font-size:8.5px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>R50 拍摄助手 <b>·</b> 界面设计稿 v1.1</h1>
+  <p>佳能 R50 掌上拍摄手册 · 器材：EOS R50 + RF-S 18-45 f/4.5-6.3 + 小痰盂（EF 50 f/1.8 STM + 转接环）<br>
+  17 屏全部平铺，从上往下滚动即完整浏览 · 深色取景器视觉 · 数据来自佳能官网规格页</p>
+  <div class="meta"><span><b>17</b> 屏</span><span><b>3</b> Tab + 详情</span><span>纯离线</span><span>iOS 16+</span></div>
+</div>
+
+<nav class="toc">
+  <a href="#s01">01 拍摄台首页</a>
+  <a href="#s02">02 题材速查</a>
+  <a href="#s03">03 人像卡</a>
+  <a href="#s04">04 夜景卡</a>
+  <a href="#s05">05 美食卡</a>
+  <a href="#s06">06 曝光三要素</a>
+  <a href="#s07">07 对焦指南</a>
+  <a href="#s08">08 白平衡</a>
+  <a href="#s09">09 姿势与稳定</a>
+  <a href="#s10">10 模式转盘</a>
+  <a href="#s11">11 镜头 18-45</a>
+  <a href="#s12">12 镜头小痰盂</a>
+  <a href="#s13">13 清单与排查</a>
+  <a href="#s14">14 旅行场景库</a>
+  <a href="#s15">15 场景卡示例</a>
+  <a href="#s16">16 基础知识</a>
+  <a href="#s17">17 知识文章</a>
+</nav>
+
+<main>
+
+<!-- ============ 01 拍摄台首页 ============ -->
+<section class="item" id="s01">
+  <div class="cap"><span class="no">01</span><h3>拍摄台 · 首页</h3><p>按时段给建议 + 题材入口 + 器材状态</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="body">
+        <div class="viewfinder">
+          <div class="corners"><i></i><i></i><i></i><i></i></div>
+          <div class="grid3"><i></i><i></i><i></i><i></i></div>
+          <span class="vf-tag">SHOOTING DESK</span>
+          <div class="vf-h">晚上 8 点，拍夜景街道<br>建议挂 RF-S 18-45</div>
+          <div class="vf-sub">蓝调时刻已过，路灯为主光源。快门 1/40s 起步靠 IS 稳住，ISO 上限拉到 3200。</div>
+          <div class="afbox"></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>当前时段建议</h4>
+          <div class="prow"><span class="k">曝光</span><span class="v">Av 光圈优先 · <b>f/4.5</b> · 快门下限 <b>1/40s</b></span></div>
+          <div class="prow"><span class="k">ISO</span><span class="v">自动，上限 <b>3200</b>（R50 暗光可接受）</span></div>
+          <div class="prow"><span class="k">白平衡</span><span class="v">钨丝灯，或拍 RAW 后期调</span></div>
+          <div class="prow"><span class="k">注意</span><span class="v"><span class="rl">机身无防抖，务必靠 IS 镜头</span></span></div>
+        </div>
+        <div class="secrow"><h4>题材速查</h4><span>9 类 · 点开即拍</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">👤</div><div class="tx"><b>人像 · 半身 / 大头</b><p>小痰盂 f/1.8 等效 80mm · 眼部对焦</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🏔️</div><div class="tx"><b>风景 · 山水城市</b><p>18-45 广角端 · f/8 · 三分线构图</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌆</div><div class="tx"><b>夜景 · 街道 / 车流</b><p>蓝调时刻 20 分钟黄金窗 · 慢门</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🍜</div><div class="tx"><b>美食 · 餐桌静物</b><p>18 端 MF 近摄 0.15m · 45° 俯拍</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🐕</div><div class="tx"><b>宠物 · 猫狗抓拍</b><p>SERVO 追焦 + 动物识别 · 快门优先</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🎤</div><div class="tx"><b>演唱会 / 室内暗光</b><p>高感 ISO 3200 · 电子快门静音</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌅</div><div class="tx"><b>逆光 / 剪影</b><p>点测光对亮部 · 曝光补偿 -1</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>我的器材</h4>
+          <div class="prow"><span class="k">机身</span><span class="v">R50 · 电量 72% · 剩余约 410 张</span></div>
+          <div class="prow"><span class="k">当前镜头</span><span class="v">RF-S 18-45 · 等效 <b>29-72</b> · IS 开</span></div>
+          <div class="prow"><span class="k">备用</span><span class="v">小痰盂 + 转接环 · 等效 80mm</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 题材速查 ============ -->
+<section class="item" id="s02">
+  <div class="cap"><span class="no">02</span><h3>题材速查 · 列表</h3><p>每个题材一张卡：镜头 / 参数 / 距离 一行说清</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="back">‹</span><span class="ttl">题材速查</span><span class="right">9 类</span></div>
+      <div class="body">
+        <div class="search">🔍 搜题材或关键词，如「逆光」「娃」「路灯」</div>
+        <div class="chips">
+          <span class="chip on">全部</span><span class="chip">人像</span><span class="chip">风景</span>
+          <span class="chip">夜景</span><span class="chip">美食</span><span class="chip">动态</span>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">人像 · 半身</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">小痰盂 · f/2.0 · 1/200s · ISO 自动 · 眼部 AF<br>距离 <b style="color:var(--amber)">1.2–1.5m</b> · 蹲到与眼睛齐平</p>
+            </div>
+            <span class="badge red">主推 50/1.8</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">人像 · 大头照</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">小痰盂 · f/1.8–2.2 · 1/250s · 眼部 AF<br>距离 <b style="color:var(--amber)">0.8–1.0m</b> · 别低于 0.35m 最近对焦</p>
+            </div>
+            <span class="badge red">主推 50/1.8</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">风景 · 广角大场面</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">18-45 广角端 · f/8 · 1/125s · ISO 100<br>对焦放前 1/3 画面 · 前景压住下边</p>
+            </div>
+            <span class="badge amber">主推 18-45</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">夜景 · 蓝调城市</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">18-45 · f/4.5–5.6 · 1/30s+IS · ISO ≤3200<br>日落后 20–40 分钟拍天色最蓝</p>
+            </div>
+            <span class="badge amber">主推 18-45</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">美食 · 桌面特写</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">18-45 18 端 · MF 近摄 0.15m · f/4.5<br>45° 俯拍 · 靠窗侧光 · 别开闪光</p>
+            </div>
+            <span class="badge amber">主推 18-45</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">宠物 / 儿童 · 动态抓拍</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">18-45 45 端 · Tv 1/500s · SERVO 追焦<br>开动物 / 人物识别 · 连拍高速</p>
+            </div>
+            <span class="badge">追焦优先</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">演唱会 · 暗光舞台</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">小痰盂 f/1.8 尽量开 · 1/160s+<br>ISO 3200–6400 · 电子快门静音连拍</p>
+            </div>
+            <span class="badge red">主推 50/1.8</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lenshead">
+            <div class="tx" style="flex:1">
+              <b style="font-size:13px">逆光 · 剪影</b>
+              <p style="font-size:10px;color:var(--sub);margin-top:3px;line-height:1.6">任一镜头 · 点测光对亮天空 · 补偿 -1EV<br>人站在光源正后方 · 对焦对人</p>
+            </div>
+            <span class="badge">测光技巧</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 人像速查卡 ============ -->
+<section class="item" id="s03">
+  <div class="cap"><span class="no">03</span><h3>题材详情 · 人像半身</h3><p>六段式：镜头 → 曝光 → 对焦 → 姿势 → 口诀 → 翻车</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen novbar">
+      <div class="nav"><span class="back">‹</span><span class="ttl">人像 · 半身</span><span class="right">♡ 收藏</span></div>
+      <div class="body">
+        <div class="viewfinder">
+          <div class="corners"><i></i><i></i><i></i><i></i></div>
+          <span class="vf-tag">PORTRAIT · HALF BODY</span>
+          <div class="vf-h">小痰盂 f/2.0，等效 80mm<br>正是一支人像头</div>
+          <div class="vf-sub">在 R50（APS-C）上乘 1.6 裁切，虚化不少、脸不变形，距离 1.2–1.5m 就能拍半身。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>曝光起点（往哪调）</h4>
+          <div class="params">
+            <div class="pcell"><div class="k">光圈</div><div class="v">f/2.0</div><div class="n">虚化够且脸都清晰</div></div>
+            <div class="pcell"><div class="k">快门</div><div class="v">1/200s</div><div class="n">怕糊就升到 1/250</div></div>
+            <div class="pcell"><div class="k">ISO</div><div class="v white">自动</div><div class="n">室内上限 3200</div></div>
+          </div>
+          <div class="tip" style="margin-top:8px">想要背景更糊 → 光圈开到 f/1.8 并<b>离主体更近</b>；想要整张脸都实 → 收到 f/2.8。眼睛亮一点就 +0.3EV。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>对焦</h4>
+          <div class="prow"><span class="k">对焦模式</span><span class="v"><b>ONE SHOT</b> 单次（人不动）</span></div>
+          <div class="prow"><span class="k">被摄体识别</span><span class="v">开「人物」· 自动对<b>眼睛</b></span></div>
+          <div class="prow"><span class="k">不识别时</span><span class="v">触摸屏幕选脸，或中央对焦后重构图</span></div>
+          <div class="prow"><span class="k">连拍</span><span class="v">高速连拍，多拍几张选最自然的</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>姿势与距离</h4>
+          <div class="svgwrap">
+            <svg width="300" height="108" viewBox="0 0 300 108">
+              <line x1="20" y1="86" x2="280" y2="86" class="st2"/>
+              <circle cx="60" cy="34" r="12" class="st"/>
+              <path d="M60 46 v26 M60 56 l-16 8 M60 56 l16 -4 M60 72 l-12 14 M60 72 l12 14" class="st"/>
+              <text x="42" y="18" font-size="9" fill="#9a998f">被摄者</text>
+              <circle cx="196" cy="40" r="10" class="st"/>
+              <path d="M196 50 v22 M196 56 l-14 6 M196 56 l14 6 M196 72 l-10 14 M196 72 l10 14" class="st"/>
+              <rect x="228" y="52" width="18" height="12" rx="2.5" class="st" transform="rotate(-12 237 58)"/>
+              <circle cx="243" cy="50" r="3.2" class="fillr"/>
+              <text x="222" y="100" font-size="9" fill="#e8a33d">相机与眼睛齐平</text>
+              <line x1="74" y1="40" x2="184" y2="40" stroke="#5ba97a" stroke-dasharray="4 3"/>
+              <text x="106" y="34" font-size="9.5" fill="#8fd0a5">1.2 – 1.5 m</text>
+            </svg>
+          </div>
+          <div class="prow" style="margin-top:6px"><span class="k">相机高度</span><span class="v">与被摄者<b>眼睛齐平</b>，小孩蹲下拍</span></div>
+          <div class="prow"><span class="k">站姿</span><span class="v">双肘夹紧肋骨，左手托镜头下方</span></div>
+          <div class="prow"><span class="k">避坑</span><span class="v"><span class="rl">别低于 0.35m</span>——小痰盂最近对焦距离</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot blue"></span>口诀</h4>
+          <div class="tip" style="background:rgba(90,143,208,.08);border-color:rgba(90,143,208,.4);color:#b9d2ee">「八十毫米拍半身，两米以内脸不变形；<br>光圈二点零，对焦对眼睛，肘夹紧。」</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>常见翻车</h4>
+          <div class="prow"><span class="k">脸糊背景实</span><span class="v">对焦点没落在眼睛 → 重选对焦框</span></div>
+          <div class="prow"><span class="k">室内慢门糊</span><span class="v">快门低于 1/80s → 提 ISO 别降快门</span></div>
+          <div class="prow"><span class="k">脸一侧发黄</span><span class="v">受窗户色温影响 → 拍 RAW 或自定义白平衡</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 夜景卡 ============ -->
+<section class="item" id="s04">
+  <div class="cap"><span class="no">04</span><h3>题材详情 · 夜景蓝调</h3><p>蓝调时刻 + 慢门 + 防抖对策</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen novbar">
+      <div class="nav"><span class="back">‹</span><span class="ttl">夜景 · 蓝调城市</span><span class="right">♡ 收藏</span></div>
+      <div class="body">
+        <div class="viewfinder">
+          <div class="corners"><i></i><i></i><i></i><i></i></div>
+          <span class="vf-tag">BLUE HOUR</span>
+          <div class="vf-h">日落后 20–40 分钟<br>天最蓝、灯最亮</div>
+          <div class="vf-sub">R50 无机身防抖，暗夜全靠 18-45 的 4 级 IS 和「能站多稳站多稳」。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>曝光起点</h4>
+          <div class="params">
+            <div class="pcell"><div class="k">光圈</div><div class="v">f/4.5</div><div class="n">广角端最大</div></div>
+            <div class="pcell"><div class="k">快门</div><div class="v">1/30s</div><div class="n">IS 下限，更暗就加 ISO</div></div>
+            <div class="pcell"><div class="k">ISO</div><div class="v">≤3200</div><div class="n">再高噪点明显</div></div>
+          </div>
+          <div class="warn" style="margin-top:8px">手持安全快门 = 1/等效焦距。18 端约 <b>1/30s</b>、45 端约 <b>1/80s</b>；有 IS 可放宽 2–3 档，但呼吸、按快门仍会把 1/8s 以下的手持废掉。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>慢门玩法（有依托时）</h4>
+          <div class="prow"><span class="k">依托</span><span class="v">栏杆、台面、背包上，或上三脚架</span></div>
+          <div class="prow"><span class="k">车流灯轨</span><span class="v">f/8 · 2–8s · ISO 100 · 2 秒自拍</span></div>
+          <div class="prow"><span class="k">静音</span><span class="v">用电子快门 + 2s 延时，避免按动抖动</span></div>
+          <div class="prow"><span class="k">RAW</span><span class="v">夜景必开 RAW，高光救灯箱、暗部救天空</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>构图要点</h4>
+          <div class="list">
+            <div class="row"><div class="ic">▦</div><div class="tx"><b>开九宫格网格线</b><p>设置 → 网格线显示，地平线放 1/3 处</p></div></div>
+            <div class="row"><div class="ic">◉</div><div class="tx"><b>找一个亮前景</b><p>路灯、招牌当锚点，别只拍大空天空</p></div></div>
+            <div class="row"><div class="ic">≡</div><div class="tx"><b>水平仪校正</b><p>电子水平仪防楼歪，后期拉直会裁像素</p></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>常见翻车</h4>
+          <div class="prow"><span class="k">整张都糊</span><span class="v">快门太慢又没依托 → 找支撑或提 ISO</span></div>
+          <div class="prow"><span class="k">灯箱死白</span><span class="v">高光溢出 → 曝光补偿 -0.7 拍 RAW</span></div>
+          <div class="prow"><span class="k">颜色发灰</span><span class="v">自动白平衡被灯光带偏 → 钨丝灯或后期</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 美食卡 ============ -->
+<section class="item" id="s05">
+  <div class="cap"><span class="no">05</span><h3>题材详情 · 美食静物</h3><p>18-45 的 MF 近摄是隐藏王牌</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen novbar">
+      <div class="nav"><span class="back">‹</span><span class="ttl">美食 · 桌面特写</span><span class="right">♡ 收藏</span></div>
+      <div class="body">
+        <div class="card">
+          <h4><span class="dot amber"></span>为什么用 18-45 不用小痰盂</h4>
+          <div class="prow"><span class="k">近摄</span><span class="v">18 端 MF 可到 <b>0.15m</b> / 0.26x，比小痰盂 0.35m 近得多</span></div>
+          <div class="prow"><span class="k">景深</span><span class="v">f/4.5–5.6 桌面小吃整盘清晰，f/1.8 反而虚掉一半</span></div>
+          <div class="prow"><span class="k">视角</span><span class="v">广角端俯拍整桌，45 端拍单杯单品</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>曝光起点</h4>
+          <div class="params">
+            <div class="pcell"><div class="k">光圈</div><div class="v">f/4.5</div><div class="n">要氛围感收到 f/5.6</div></div>
+            <div class="pcell"><div class="k">快门</div><div class="v">1/60s</div><div class="n">端稳即可</div></div>
+            <div class="pcell"><div class="k">ISO</div><div class="v white">自动</div><div class="n">餐厅内常到 1600</div></div>
+          </div>
+          <div class="tip" style="margin-top:8px">近摄三步：<b>① 切 MF</b> → ② 缓慢凑近到放大提示最清晰 → ③ 身体或桌面借力再按快门。AF 在这种近距离容易拉风箱。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>摆盘与光线</h4>
+          <div class="svgwrap">
+            <svg width="290" height="104" viewBox="0 0 290 104">
+              <rect x="30" y="20" width="150" height="70" rx="8" fill="#24272d" stroke="#3a3e46"/>
+              <ellipse cx="86" cy="52" rx="26" ry="16" class="st"/>
+              <circle cx="140" cy="46" r="9" class="st"/>
+              <rect x="132" y="60" width="34" height="14" rx="3" class="st"/>
+              <line x1="205" y1="16" x2="205" y2="90" stroke="#e8a33d" stroke-width="5" stroke-linecap="round"/>
+              <line x1="214" y1="16" x2="214" y2="90" stroke="#8a877d" stroke-width="1.4"/>
+              <text x="222" y="30" font-size="9.5" fill="#e8a33d">主光：窗光</text>
+              <text x="222" y="46" font-size="9" fill="#9a998f">菜放窗边</text>
+              <text x="222" y="60" font-size="9" fill="#9a998f">相机逆侧</text>
+              <text x="222" y="74" font-size="9" fill="#9a998f">45° 俯角</text>
+            </svg>
+          </div>
+          <div class="list" style="margin-top:6px">
+            <div class="row"><div class="ic">☀</div><div class="tx"><b>关闪光灯，蹭窗光</b><p>侧逆光让热气、油光有立体感</p></div></div>
+            <div class="row"><div class="ic">📐</div><div class="tx"><b>两种机位就够</b><p>45° 俯拍「吃着香」，90° 正俯拍「摆得齐」</p></div></div>
+            <div class="row"><div class="ic">✋</div><div class="tx"><b>白纸补光</b><p>菜单立起来当反光板，压暗部</p></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>常见翻车</h4>
+          <div class="prow"><span class="k">对焦来回拉</span><span class="v">AF 纠结 → 改 MF，凑近到合焦提示</span></div>
+          <div class="prow"><span class="k">颜色发绿</span><span class="v">餐厅灯光杂 → 拍 RAW，后期统一色温</span></div>
+          <div class="prow"><span class="k">边角发虚</span><span class="v">太贴近边缘画质下降 → 中心对焦后构图</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 曝光三要素 ============ -->
+<section class="item" id="s06">
+  <div class="cap"><span class="no">06</span><h3>曝光三要素</h3><p>光圈 · 快门 · ISO 互易关系与安全快门</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">曝光三要素</span><span class="right">基础课</span></div>
+      <div class="body">
+        <div class="svgwrap" style="padding:14px 6px">
+          <svg width="330" height="150" viewBox="0 0 330 150">
+            <path d="M165 18 L92 122 L238 122 Z" fill="none" stroke="#3a3e46" stroke-width="1.4"/>
+            <circle cx="165" cy="34" r="20" fill="#24272d" stroke="#d3402f" stroke-width="1.6"/>
+            <text x="165" y="30" font-size="10" fill="#ff8a75" text-anchor="middle" font-weight="700">光圈</text>
+            <text x="165" y="43" font-size="8" fill="#9a998f" text-anchor="middle">虚化 / 清晰范围</text>
+            <circle cx="106" cy="118" r="20" fill="#24272d" stroke="#e8a33d" stroke-width="1.6"/>
+            <text x="106" y="114" font-size="10" fill="#e8a33d" text-anchor="middle" font-weight="700">快门</text>
+            <text x="106" y="127" font-size="8" fill="#9a998f" text-anchor="middle">凝固 / 拖影</text>
+            <circle cx="224" cy="118" r="20" fill="#24272d" stroke="#5ba97a" stroke-width="1.6"/>
+            <text x="224" y="114" font-size="10" fill="#8fd0a5" text-anchor="middle" font-weight="700">ISO</text>
+            <text x="224" y="127" font-size="8" fill="#9a998f" text-anchor="middle">亮度 / 噪点</text>
+            <text x="165" y="98" font-size="9.5" fill="#6b6a62" text-anchor="middle">动一个，另两个找补</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>每个旋钮管什么</h4>
+          <div class="prow"><span class="k">光圈 f/</span><span class="v">数字越小越亮越虚。f/1.8 大虚化 · f/8 风景全清晰</span></div>
+          <div class="prow"><span class="k">快门 s</span><span class="v">1/500 冻结动作 · 1/30 手持底线 · 2s+ 拍灯轨</span></div>
+          <div class="prow"><span class="k">ISO</span><span class="v">100 最干净 · 3200 可用 · 6400+ 出片率下降</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>等量互换（1 档 = 亮度×2）</h4>
+          <div class="prow"><span class="k">光圈档</span><span class="v">1.8 → 2.8 → 4 → 5.6 → 8 → 11</span></div>
+          <div class="prow"><span class="k">快门档</span><span class="v">1/500 → 1/250 → 1/125 → 1/60 → 1/30</span></div>
+          <div class="prow"><span class="k">ISO 档</span><span class="v">100 → 200 → 400 → 800 → 1600 → 3200</span></div>
+          <div class="tip" style="margin-top:8px">例：f/4 · 1/60 · ISO 400 改成 f/2.8 后，快门可收 1/125 或 ISO 降 200，亮度不变。暗光下「先光圈开大、再提 ISO、最后慢快门」。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>安全快门速查（R50 等效焦距 ×1.6）</h4>
+          <div class="params" style="grid-template-columns:repeat(4,1fr)">
+            <div class="pcell"><div class="k">18mm</div><div class="v white">1/30</div><div class="n">等效29</div></div>
+            <div class="pcell"><div class="k">45mm</div><div class="v white">1/80</div><div class="n">等效72</div></div>
+            <div class="pcell"><div class="k">50定</div><div class="v red">1/80</div><div class="n">等效80·无IS</div></div>
+            <div class="pcell"><div class="k">有IS</div><div class="v">÷4</div><div class="n">可再慢2-3档</div></div>
+          </div>
+          <div class="warn" style="margin-top:8px">小痰盂<b>没有防抖</b>，等效 80mm 时手持别低于 1/80s；实在暗，背靠墙、肘夹紧，宁可糊 ISO 也不糊快门。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot blue"></span>曝光补偿 ± 按钮</h4>
+          <div class="prow"><span class="k">何时用</span><span class="v">P / Av / Tv 模式下画面不合意时直接加減</span></div>
+          <div class="prow"><span class="k">雪景 / 亮背景</span><span class="v"><b>+0.7 ~ +1</b>，不然相机会拍灰</span></div>
+          <div class="prow"><span class="k">夜景 / 逆光剪影</span><span class="v"><b>-0.7 ~ -1</b>，保高光、出气氛</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 对焦指南 ============ -->
+<section class="item" id="s07">
+  <div class="cap"><span class="no">07</span><h3>对焦指南</h3><p>模式 / 区域 / 被摄体识别 / 触摸选择</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">对焦怎么设</span><span class="right">AF / MF</span></div>
+      <div class="body">
+        <div class="card">
+          <h4><span class="dot"></span>三种对焦模式</h4>
+          <div class="prow"><span class="k">ONE SHOT</span><span class="v">拍静止：人像、美食、风景。<b>默认用它</b></span></div>
+          <div class="prow"><span class="k">SERVO</span><span class="v">拍运动：宠物、儿童、车、体育，按住追着对</span></div>
+          <div class="prow"><span class="k">MF 手动</span><span class="v">近摄美食、星空、AF 拉风箱时</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>对焦区域（从大到小）</h4>
+          <div class="svgwrap">
+            <svg width="316" height="96" viewBox="0 0 316 96">
+              <rect x="14" y="18" width="80" height="56" rx="4" fill="#1d2025" stroke="#3a3e46"/>
+              <rect x="20" y="24" width="68" height="44" rx="3" fill="none" stroke="#e8a33d" stroke-dasharray="3 2"/>
+              <text x="54" y="50" font-size="8.5" fill="#9a998f" text-anchor="middle">全域自动</text>
+              <rect x="118" y="18" width="80" height="56" rx="4" fill="#1d2025" stroke="#3a3e46"/>
+              <rect x="134" y="32" width="48" height="28" rx="3" fill="none" stroke="#5ba97a"/>
+              <text x="158" y="86" font-size="8.5" fill="#9a998f" text-anchor="middle" transform="translate(0,-12)"/>
+              <text x="158" y="50" font-size="8.5" fill="#8fd0a5" text-anchor="middle">区域 AF</text>
+              <rect x="222" y="18" width="80" height="56" rx="4" fill="#1d2025" stroke="#3a3e46"/>
+              <rect x="256" y="26" width="14" height="14" rx="2" fill="none" stroke="#d3402f" stroke-width="1.8"/>
+              <circle cx="263" cy="33" r="2.6" fill="#d3402f"/>
+              <text x="262" y="86" font-size="8.5" fill="#9a998f" text-anchor="middle" transform="translate(0,-12)"/>
+              <text x="262" y="56" font-size="8.5" fill="#ff8a75" text-anchor="middle">单点 / 触摸</text>
+            </svg>
+          </div>
+          <div class="prow" style="margin-top:6px"><span class="k">建议</span><span class="v">日常开<b>被摄体识别 + 全域</b>，识别错了再用触摸单点救</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>被摄体识别（R50 的强项）</h4>
+          <div class="prow"><span class="k">人物</span><span class="v">优先对<b>眼睛</b>，侧脸半遮挡也能咬住</span></div>
+          <div class="prow"><span class="k">动物</span><span class="v">猫狗鸟自动识别，宠物抓拍必开</span></div>
+          <div class="prow"><span class="k">车辆</span><span class="v">识别车头，街拍车流可靠</span></div>
+          <div class="prow"><span class="k">配合连拍</span><span class="v">SERVO + 高速连拍（电子快门 15fps）</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot blue"></span>实用技巧</h4>
+          <div class="list">
+            <div class="row"><div class="ic">👆</div><div class="tx"><b>触摸拍照可开可关</b><p>「触摸快门」开 = 点哪拍哪；想先对焦再构图就关掉</p></div></div>
+            <div class="row"><div class="ic">⟳</div><div class="tx"><b>先对焦后构图</b><p>单点中心对焦 → 半按快门不放 → 移动构图 → 全按</p></div></div>
+            <div class="row"><div class="ic">⤢</div><div class="tx"><b>MF 放大确认</b><p>手动对焦点「放大」按钮检查合焦，近摄和星空必需</p></div></div>
+            <div class="row"><div class="ic">≋</div><div class="tx"><b>拉风箱急救</b><p>低反差表面（白墙、天空）故意避开，找边缘对焦</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 白平衡 ============ -->
+<section class="item" id="s08">
+  <div class="cap"><span class="no">08</span><h3>白平衡</h3><p>情景对照 + 色温标尺 + 自定义</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">白平衡 WB</span><span class="right">颜色不偏</span></div>
+      <div class="body">
+        <div class="svgwrap" style="padding:12px 8px">
+          <svg width="320" height="86" viewBox="0 0 320 86">
+            <defs>
+              <linearGradient id="ct" x1="0" x2="1">
+                <stop offset="0" stop-color="#e8a33d"/><stop offset="0.35" stop-color="#efe3c8"/>
+                <stop offset="0.65" stop-color="#dfe6ef"/><stop offset="1" stop-color="#5a8fd0"/>
+              </linearGradient>
+            </defs>
+            <rect x="20" y="26" width="280" height="16" rx="8" fill="url(#ct)"/>
+            <g font-size="9" fill="#9a998f" text-anchor="middle">
+              <text x="34" y="62">2000K 烛光</text><text x="104" y="62">3200 钨丝灯</text>
+              <text x="176" y="62">5200 日光</text><text x="248" y="62">7000+ 阴天</text>
+            </g>
+            <line x1="176" y1="20" x2="176" y2="48" stroke="#d3402f" stroke-width="2"/>
+            <text x="176" y="14" font-size="9" fill="#ff8a75" text-anchor="middle">日常 ≈ 5200K</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>情景对照</h4>
+          <div class="prow"><span class="k">AWB 自动</span><span class="v">绝大多数场景够用，<b>默认</b></span></div>
+          <div class="prow"><span class="k">钨丝灯</span><span class="v">夜路灯、室内黄灯下用，压掉暖黄</span></div>
+          <div class="prow"><span class="k">阴天/阴影</span><span class="v">加暖，阴天人脸不发青</span></div>
+          <div class="prow"><span class="k">日光</span><span class="v">晴天户外，颜色最「实」</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>两个进阶玩法</h4>
+          <div class="prow"><span class="k">自定义 WB</span><span class="v">对白纸/灰卡拍一张注册，混合光最准</span></div>
+          <div class="prow"><span class="k">WB 偏移</span><span class="v">往 A(琥珀) 微移人像更暖，往 B(蓝) 夜景更冷</span></div>
+          <div class="tip" style="margin-top:8px">拍 <b>RAW</b> 时白平衡只是「标记」，后期随便改。拿不准就 AWB + RAW，最省心。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>常见翻车</h4>
+          <div class="prow"><span class="k">室内脸发黄</span><span class="v">钨丝灯 WB 或后期拉；开灯种类混合时用自定义</span></div>
+          <div class="prow"><span class="k">雪地发蓝</span><span class="v">阴天/阴影 WB 加暖</span></div>
+          <div class="prow"><span class="k">夜景太黄太乱</span><span class="v">故意保留一点暖调更「夜」，别全压白</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 姿势与稳定 ============ -->
+<section class="item" id="s09">
+  <div class="cap"><span class="no">09</span><h3>持机姿势与稳定</h3><p>站 / 蹲 / 靠 / 依托，R50 无防抖尤其重要</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">拿稳相机</span><span class="right">姿势课</span></div>
+      <div class="body">
+        <div class="card">
+          <h4><span class="dot"></span>站姿</h4>
+          <div class="svgwrap">
+            <svg width="300" height="120" viewBox="0 0 300 120">
+              <line x1="30" y1="104" x2="270" y2="104" class="st2"/>
+              <circle cx="96" cy="28" r="11" class="st"/>
+              <path d="M96 39 v34 M96 48 l-15 20 M96 48 l15 12 M96 73 l-12 31 M96 73 l12 31" class="st"/>
+              <rect x="112" y="52" width="16" height="11" rx="2.5" class="st" transform="rotate(-10 120 57)"/>
+              <text x="60" y="14" font-size="9.5" fill="#ff8a75" text-anchor="middle">肘夹紧肋骨 ✓</text>
+              <circle cx="196" cy="30" r="11" class="st" stroke="#6b6a62"/>
+              <path d="M196 41 v32 M196 50 l-18 -6 M196 50 l18 14 M196 73 l-12 31 M196 73 l12 31" class="st" stroke="#6b6a62"/>
+              <rect x="212" y="58" width="16" height="11" rx="2.5" class="st" stroke="#6b6a62" transform="rotate(-16 220 63)"/>
+              <text x="208" y="14" font-size="9.5" fill="#6b6a62" text-anchor="middle">胳膊悬空 ✗ 抖</text>
+            </svg>
+          </div>
+          <div class="list" style="margin-top:6px">
+            <div class="row"><div class="ic">🫱</div><div class="tx"><b>右手握柄，左手托镜头下方</b><p>左手承重 + 负责变焦/对焦环，不要捏机身左侧</p></div></div>
+            <div class="row"><div class="ic">🦵</div><div class="tx"><b>双脚与肩同宽，一前一后</b><p>重心沉下去；按快门用指腹「轻压」，别戳</p></div></div>
+            <div class="row"><div class="ic">😮‍💨</div><div class="tx"><b>呼吸节奏</b><p>呼气末按快门，屏息别超过 2 秒</p></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>低角度：蹲姿</h4>
+          <div class="prow"><span class="k">蹲法</span><span class="v">单膝跪地，另一膝抬起当<b>肘托</b></span></div>
+          <div class="prow"><span class="k">拍谁用</span><span class="v">儿童、宠物、花草——相机降到它们眼睛的高度</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>没有三脚架时的依托</h4>
+          <div class="list">
+            <div class="row"><div class="ic">🧱</div><div class="tx"><b>背靠墙 / 柱子</b><p>身体贴实，抖动立减</p></div></div>
+            <div class="row"><div class="ic">🪵</div><div class="tx"><b>相机放台面 + 2s 自拍</b><p>夜景慢门最快解法，连背包都能当「豆袋」</p></div></div>
+            <div class="row"><div class="ic">🪑</div><div class="tx"><b>椅背、栏杆当支撑</b><p>手肘架上去再按快门</p></div></div>
+            <div class="row"><div class="ic">⏱</div><div class="tx"><b>2 秒自拍 / 电子快门</b><p>消除按快门瞬间的机身抖动</p></div></div>
+          </div>
+        </div>
+        <div class="tip">顺序记忆：<b>能靠就靠 → 肘有支点 → 呼气轻按 → 太慢就上依托</b>。快门 1/15s 以下别硬手持。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10 模式转盘 ============ -->
+<section class="item" id="s10">
+  <div class="cap"><span class="no">10</span><h3>模式转盘指南</h3><p>每个模式什么时候用、相机管什么你管什么</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">转盘怎么拧</span><span class="right">7 个模式</span></div>
+      <div class="body">
+        <div class="svgwrap" style="padding:14px 6px">
+          <svg width="210" height="150" viewBox="0 0 210 150">
+            <circle cx="105" cy="86" r="58" fill="#1d2025" stroke="#3a3e46" stroke-width="2"/>
+            <circle cx="105" cy="86" r="46" fill="none" stroke="#2a2d33"/>
+            <g font-size="12" font-weight="700">
+              <text x="105" y="36" fill="#9a998f" text-anchor="middle">SCN</text>
+              <text x="150" y="56" fill="#e8a33d" text-anchor="middle">Fv</text>
+              <text x="166" y="92" fill="#d3402f" text-anchor="middle">M</text>
+              <text x="146" y="124" fill="#e8a33d" text-anchor="middle">Tv</text>
+              <text x="64" y="124" fill="#5ba97a" text-anchor="middle">Av</text>
+              <text x="44" y="92" fill="#5a8fd0" text-anchor="middle">P</text>
+              <text x="64" y="56" fill="#9a998f" text-anchor="middle">A+</text>
+            </g>
+            <circle cx="105" cy="86" r="7" fill="#d3402f"/>
+          </svg>
+        </div>
+        <div class="card">
+          <h4><span class="dot blue"></span>P · 程序自动（进阶第一站）</h4>
+          <div class="prow"><span class="k">谁管什么</span><span class="v">相机给光圈快门，<b>你管 ISO、补偿、白平衡</b></span></div>
+          <div class="prow"><span class="k">何时用</span><span class="v">街拍随手抓、不想想参数但想管色彩</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>Av · 光圈优先（最常用）</h4>
+          <div class="prow"><span class="k">谁管什么</span><span class="v"><b>你定光圈</b>，相机配快门</span></div>
+          <div class="prow"><span class="k">何时用</span><span class="v">人像 f/2、风景 f/8、美食 f/4.5——90% 时间挂它</span></div>
+          <div class="prow"><span class="k">护栏</span><span class="v">把「安全快门」设为 1/125，防止相机配出慢门糊片</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>Tv · 快门优先</h4>
+          <div class="prow"><span class="k">谁管什么</span><span class="v"><b>你定快门</b>，相机配光圈 ISO</span></div>
+          <div class="prow"><span class="k">何时用</span><span class="v">抓拍 1/500+、灯轨 2s+、室内防糊 1/125</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>M · 全手动</h4>
+          <div class="prow"><span class="k">谁管什么</span><span class="v">全归你，曝光补偿失效，看标尺条 -2~+2</span></div>
+          <div class="prow"><span class="k">何时用</span><span class="v">夜景慢门、灯光不变的场景（舞台、影棚）</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>Fv · 灵活优先（佳能特色）</h4>
+          <div class="prow"><span class="k">谁管什么</span><span class="v">四个值都显示，<b>想改哪个拨哪个</b>，不动就自动</span></div>
+          <div class="prow"><span class="k">何时用</span><span class="v">熟练后最好用的「半自动 M」，推荐进阶目标</span></div>
+        </div>
+        <div class="tip">成长路线：<b>A+ → P → Av/Tv → Fv → M</b>。每升一档玩两周，比一次背完更牢。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 镜头 18-45 ============ -->
+<section class="item" id="s11">
+  <div class="cap"><span class="no">11</span><h3>我的镜头 · RF-S 18-45</h3><p>Tab2：日常挂机头，防抖与近摄是王牌</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">RF-S 18-45 f/4.5-6.3</span><span class="right">IS STM</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="svgwrap" style="border:0;background:none;padding:4px 0 8px">
+            <svg width="330" height="72" viewBox="0 0 330 72">
+              <rect x="30" y="20" width="120" height="32" rx="9" fill="#24272d" stroke="#5ba97a" stroke-width="1.6"/>
+              <rect x="58" y="14" width="66" height="10" rx="4" fill="#1d2025" stroke="#3a3e46"/>
+              <text x="90" y="41" font-size="10" fill="#8fd0a5" text-anchor="middle" font-weight="700">18 – 45</text>
+              <line x1="30" y1="62" x2="150" y2="62" stroke="#5ba97a" stroke-width="2.4"/>
+              <circle cx="150" cy="62" r="3" fill="#5ba97a"/>
+              <text x="90" y="16" font-size="8.5" fill="#6b6a62">日常挂机 · 130g</text>
+              <rect x="180" y="20" width="120" height="32" rx="9" fill="#24272d" stroke="#3a3e46"/>
+              <rect x="208" y="14" width="66" height="10" rx="4" fill="#1d2025" stroke="#3a3e46"/>
+              <text x="240" y="41" font-size="10" fill="#9a998f" text-anchor="middle" font-weight="700">29 – 72 mm</text>
+              <line x1="180" y1="62" x2="300" y2="62" stroke="#3a3e46" stroke-width="2.4"/>
+              <text x="240" y="16" font-size="8.5" fill="#6b6a62">等效焦距 ×1.6</text>
+            </svg>
+          </div>
+          <div class="spec4">
+            <div class="s"><b>29-72</b><span>等效焦距</span></div>
+            <div class="s"><b>f/4.5-6.3</b><span>最大光圈</span></div>
+            <div class="s"><b>4 档</b><span>IS 防抖</span></div>
+            <div class="s"><b>0.2m</b><span>AF 最近</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>用它拍什么</h4>
+          <div class="prow"><span class="k">18 端(29)</span><span class="v">风景、室内、合影、美食整桌俯拍</span></div>
+          <div class="prow"><span class="k">35 左右</span><span class="v">扫街人文，接近人眼视角</span></div>
+          <div class="prow"><span class="k">45 端(72)</span><span class="v">单品特写、半身人像（虚化有限）</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>两个隐藏王牌</h4>
+          <div class="prow"><span class="k">MF 近摄</span><span class="v">手动对焦凑到 <b>0.15m</b>、0.26x 放大，拍花、菜、小物</span></div>
+          <div class="prow"><span class="k">控制环</span><span class="v">默认调光圈，可在菜单改成 ISO 或曝光补偿</span></div>
+          <div class="tip" style="margin-top:8px">防抖别忘开：菜单里 IS 设「启用」，配合安全快门 1/30s（18 端）手持夜景基本稳。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>局限（别硬上）</h4>
+          <div class="prow"><span class="k">虚化弱</span><span class="v">f/6.3 长焦端抠不出奶油背景 → 人像换小痰盂</span></div>
+          <div class="prow"><span class="k">暗光弱</span><span class="v">最大光圈小，演唱会里 ISO 会飙到 6400+</span></div>
+          <div class="prow"><span class="k">变焦环方向</span><span class="v">出厂反拧收纳，用前记得解锁旋出</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 镜头小痰盂 ============ -->
+<section class="item" id="s12">
+  <div class="cap"><span class="no">12</span><h3>我的镜头 · 小痰盂</h3><p>EF 50 f/1.8 STM + 转接环，人像虚化主力</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">EF 50 f/1.8 STM</span><span class="right">+ 转接环</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="svgwrap" style="border:0;background:none;padding:4px 0 8px">
+            <svg width="330" height="72" viewBox="0 0 330 72">
+              <rect x="60" y="20" width="86" height="32" rx="9" fill="#24272d" stroke="#d3402f" stroke-width="1.6"/>
+              <rect x="146" y="22" width="34" height="28" rx="4" fill="#1d2025" stroke="#e8a33d" stroke-width="1.4"/>
+              <text x="103" y="41" font-size="10" fill="#ff8a75" text-anchor="middle" font-weight="700">50 / 1.8</text>
+              <text x="163" y="41" font-size="8.5" fill="#e8a33d" text-anchor="middle">转接</text>
+              <text x="103" y="16" font-size="8.5" fill="#6b6a62" text-anchor="middle">EF 卡口</text>
+              <text x="163" y="16" font-size="8.5" fill="#6b6a62" text-anchor="middle">EF→R</text>
+              <line x1="60" y1="62" x2="180" y2="62" stroke="#d3402f" stroke-width="2.4"/>
+              <text x="215" y="42" font-size="11" fill="#e8a33d" font-weight="800">≈ 80mm</text>
+              <text x="215" y="56" font-size="8.5" fill="#9a998f">等效人像焦段</text>
+            </svg>
+          </div>
+          <div class="spec4">
+            <div class="s"><b>80</b><span>等效焦距</span></div>
+            <div class="s"><b>f/1.8</b><span>最大光圈</span></div>
+            <div class="s"><b>0.35m</b><span>最近对焦</span></div>
+            <div class="s"><b>无</b><span>防抖</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>用它拍什么</h4>
+          <div class="prow"><span class="k">人像</span><span class="v">半身 1.2–1.5m · 大头 0.8–1.0m · 眼部对焦</span></div>
+          <div class="prow"><span class="k">暗光</span><span class="v">f/1.8 是 18-45 进光量的 <b>5 倍以上</b>，室内不用死提 ISO</span></div>
+          <div class="prow"><span class="k">静物氛围</span><span class="v">f/1.8–2.2 拍咖啡杯、花，背景化开</span></div>
+        </div>
+        <div class="warn">三条铁律：<b>① 0.35m 内对不上焦</b>，拍特写退半步；② 无防抖，快门守住 1/80s；③ 转接环装拆都要按释放钮，别斜拔。</div>
+        <div class="card">
+          <h4><span class="dot amber"></span>虚化练习（新手三步）</h4>
+          <div class="prow"><span class="k">1</span><span class="v">f/1.8 拍人物 + 离背景<b>远</b>，虚化立刻明显</span></div>
+          <div class="prow"><span class="k">2</span><span class="v">f/2.8 拍两人合影，保证两张脸都实</span></div>
+          <div class="prow"><span class="k">3</span><span class="v">逆光位 f/2 拍发丝光，注意躲直射镜头的眩光</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>什么场景别用它</h4>
+          <div class="prow"><span class="k">大场景风景</span><span class="v">80mm 视角窄，退无可退时换 18-45</span></div>
+          <div class="prow"><span class="k">美食近摄</span><span class="v">0.35m 限制 + 虚化过头，18-45 MF 更合适</span></div>
+          <div class="prow"><span class="k">室内小房间</span><span class="v">等效 80mm 拍不开全身 → 换回变焦</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 清单与排查 ============ -->
+<section class="item" id="s13">
+  <div class="cap"><span class="no">13</span><h3>拍前清单 · 拍糊排查 · 关于</h3><p>出发前 8 项勾选；糊片按原因四问</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">出发前 2 分钟</span><span class="right">清單</span></div>
+      <div class="body">
+        <div class="card">
+          <h4><span class="dot green"></span>拍前清单</h4>
+          <div style="margin-top:4px">
+            <div class="ck on"><span class="box"></span><span class="t"><b>电池 ≥ 50%</b><p>提示续航约 410 张，出门拍一天带备用电</p></span></div>
+            <div class="ck on"><span class="box"></span><span class="t"><b>存储卡剩余空间</b><p>RAW 很吃卡，一天一 32G 起</p></span></div>
+            <div class="ck"><span class="box"></span><span class="t"><b>日期时间正确</b><p>错了照片排序和回忆都对不上</p></span></div>
+            <div class="ck"><span class="box"></span><span class="t"><b>格式选择 RAW+JPG 或 RAW</b><p>要后期就 RAW；只发朋友圈 JPG 也够</p></span></div>
+            <div class="ck"><span class="box"></span><span class="t"><b>镜头擦拭 + 遮光罩</b><p>逆光场景没罩子会一片白雾</p></span></div>
+            <div class="ck"><span class="box"></span><span class="t"><b>网格线 + 水平仪开启</b><p>设置里打开，构图横平竖直</p></span></div>
+            <div class="ck"><span class="box"></span><span class="t"><b>对焦模式与识别对准题材</b><p>拍娃开 SERVO+人物/动物识别</p></span></div>
+            <div class="ck"><span class="box"></span><span class="t"><b>拍一张试片看曝光</b><p>看直方图别只看屏幕，屏幕会骗人</p></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><span class="dot red"></span>拍糊了？四问排查</h4>
+          <div class="prow"><span class="k">糊成整体</span><span class="v">手抖 → 快门 > 安全快门 / 找依托 / 开 IS</span></div>
+          <div class="prow"><span class="k">主体糊背景清</span><span class="v">对焦错了 → 重选对焦框 / 开被摄体识别</span></div>
+          <div class="prow"><span class="k">运动拖影</span><span class="v">快门不够快 → Tv 1/500+，SERVO 追焦</span></div>
+          <div class="prow"><span class="k">噪点糊成油画</span><span class="v">ISO 太高 → 换大光圈镜头 / 补光</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>关于</h4>
+          <div class="prow"><span class="k">版本</span><span class="v">v1.0 · 数据来自佳能官网规格页</span></div>
+          <div class="prow"><span class="k">隐私</span><span class="v">纯离线，无网络、无账号、不收集任何数据</span></div>
+          <div class="prow"><span class="k">声明</span><span class="v">参数为经验起点，以实拍直方图为准微调</span></div>
+        </div>
+        <div class="quote">先拍下来，再拍好。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ============ 14 旅行拍人场景 ============ -->
+<section class="item" id="s14">
+  <div class="cap"><span class="no">14</span><h3>拍摄台 · 旅行拍人场景</h3><p>27 个场景按 5 组排：点开即拿全套参数</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">旅行拍人 · 场景库</span><span class="right">27 场景</span></div>
+      <div class="body">
+        <div class="search">🔍 搜场景或关键词，如「夕阳」「雾」「古镇」</div>
+        <div class="chips">
+          <span class="chip on">全部</span><span class="chip">海边水边</span><span class="chip">山野徒步</span>
+          <span class="chip">天气挑战</span><span class="chip">城市旅行</span><span class="chip">户外休闲</span>
+        </div>
+        <div class="secrow"><h4>🌊 海边水边</h4><span>6 场景</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">☀️</div><div class="tx"><b>海边烈日正午</b><p>f/5.6 · 1/1000s · -0.3EV · 顶光避正面</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌅</div><div class="tx"><b>海边夕阳逆光</b><p>小痰盂 f/2 · 点测脸 +1EV · 剪影或发丝光</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🔷</div><div class="tx"><b>海边蓝调时刻</b><p>18-45 · 1/30s+IS · 日落后 20 分钟</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌊</div><div class="tx"><b>浪花与礁石</b><p>1/1000s 定格 · 1/4s 雾化 · 低角度</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🏖️</div><div class="tx"><b>沙滩漫步抓拍</b><p>小痰盂 · SERVO 连拍 · 3–5m 吊拍</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🔥</div><div class="tx"><b>夜晚篝火沙滩</b><p>f/1.8 · 1/100s · ISO 3200 · 火光当侧光</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="secrow"><h4>⛰️ 山野徒步</h4><span>6 场景</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">⛰️</div><div class="tx"><b>爬山夕阳 · 山顶日落</b><p>提前 30 分钟 · 日落后快门提到 1/60s</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌫️</div><div class="tx"><b>云雾笼罩的山</b><p>+1EV · 亮色穿搭 · 45 端压缩雾层</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌲</div><div class="tx"><b>森林徒步</b><p>找光斑 · 点测脸 · 1/320s</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">❄️</div><div class="tx"><b>雪景人像</b><p>+1EV 铁律 · 红围巾 · 1/800s</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="secrow"><h4>☁️ 天气挑战</h4><span>4 场景</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">☁️</div><div class="tx"><b>阴天柔光人像</b><p>免费柔光棚 · f/2 · 肤色最均匀</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">☔</div><div class="tx"><b>雨天与伞</b><p>雨丝=逆光+深背景 · 倒影 · ISO 1600</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">💨</div><div class="tx"><b>大风天</b><p>顺着拍：发丝裙摆全在飞 · 1/800s 连拍</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="secrow"><h4>🏙️ 城市旅行</h4><span>6 场景</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">🏯</div><div class="tx"><b>古镇街巷</b><p>门洞框架 · 清晨 7 点清场 · 素色穿搭</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌃</div><div class="tx"><b>城市夜景人像</b><p>f/1.8 · 灯箱借光 · 背景光斑</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🏮</div><div class="tx"><b>夜市烟火气</b><p>拍吃的过程 · 烤炉蒸汽逆光</p></div><span class="ar">›</span></div>
+        </div>
+      </div>
+    </div>
+        <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 场景卡示例 ============ -->
+<section class="item" id="s15">
+  <div class="cap"><span class="no">15</span><h3>场景卡 · 海边夕阳逆光</h3><p>27 张场景卡统一口径：条件→曝光→对焦→姿势→要点→翻车</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen novbar">
+      <div class="nav"><span class="back">‹</span><span class="ttl">🌅 海边夕阳逆光</span><span class="right">♡</span></div>
+      <div class="body">
+        <div class="viewfinder">
+          <div class="corners"><i></i><i></i><i></i><i></i></div>
+          <span class="vf-tag">GOLDEN HOUR · SEASIDE</span>
+          <div class="vf-h">日落前 1 小时的海边<br>是自带滤镜的摄影棚</div>
+          <div class="vf-sub">太阳贴近海平线，光线又暖又柔。两种出片方向：纯剪影，或发丝金边的人像。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot amber"></span>曝光起点</h4>
+          <div class="params">
+            <div class="pcell"><div class="k">光圈</div><div class="v">f/2</div><div class="n">小痰盂等效80</div></div>
+            <div class="pcell"><div class="k">快门</div><div class="v">1/250s</div><div class="n">海风大人会动</div></div>
+            <div class="pcell"><div class="k">ISO</div><div class="v">100-200</div><div class="n">点测脸+1EV</div></div>
+          </div>
+          <div class="tip" style="margin-top:8px">测光点决定风格：<b>点测亮天空 -1EV</b> → 纯剪影；<b>点测人脸 +1EV</b> → 发丝光人像。先想好要哪种再测。</div>
+        </div>
+        <div class="card">
+          <h4><span class="dot"></span>站位与姿势</h4>
+          <div class="prow"><span class="k">太阳位置</span><span class="v">藏在人物<b>一侧肩后 30–45°</b>，别直射镜头</span></div>
+          <div class="prow"><span class="k">人物姿态</span><span class="v">侧身、抬手、眺望、裙摆飞扬——<b>四肢要舒展</b></span></div>
+          <div class="prow"><span class="k">构图</span><span class="v">人放三分线交点，太阳别在正中</span></div>
+          <div class="prow"><span class="k">补光</span><span class="v">水面倒影当反光板，脸会亮一截</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>出片要点</h4>
+          <div class="prow"><span class="k">①</span><span class="v">日落前 40 分钟到位，先拍顺光练手感</span></div>
+          <div class="prow"><span class="k">②</span><span class="v">快门守 1/125s 以上，海风大人物在动</span></div>
+          <div class="prow"><span class="k">③</span><span class="v">连拍 3–4 张选发丝光最亮那张</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot red"></span>常见翻车</h4>
+          <div class="prow"><span class="k">一片白雾</span><span class="v">太阳直射镜头 → 太阳被身体挡住</span></div>
+          <div class="prow"><span class="k">脸死黑</span><span class="v">忘了切点测 → 点测脸 +1EV</span></div>
+          <div class="prow"><span class="k">剪影粘团</span><span class="v">四肢蜷缩 → 张开手臂、拉开腿</span></div>
+        </div>
+      </div>
+    </div>
+        <div class="tabbar">
+      <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 基础知识列表 ============ -->
+<section class="item" id="s16">
+  <div class="cap"><span class="no">16</span><h3>Tab 基础知识 · 列表</h3><p>16 篇短课按 4 类组织，每篇 2 分钟读完</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen">
+      <div class="nav"><span class="ttl" style="margin-left:4px">基础摄影知识</span><span class="right">16 篇</span></div>
+      <div class="body">
+        <div class="chips">
+          <span class="chip on">全部</span><span class="chip">构图</span><span class="chip">用光</span>
+          <span class="chip">曝光</span><span class="chip">对焦抓拍</span>
+        </div>
+        <div class="secrow"><h4>▦ 构图</h4><span>4 篇</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">▦</div><div class="tx"><b>三分法与留白</b><p>人放交叉点 · 大场景留白 · 视线朝留白</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">➜</div><div class="tx"><b>引导线</b><p>公路、巷子、栅栏，人站线的尽头</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🖼</div><div class="tx"><b>框架构图</b><p>门洞窗框框住人，画中画</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🍃</div><div class="tx"><b>前景与层次</b><p>近中远三层 = 空气感</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="secrow"><h4>🌗 用光</h4><span>4 篇</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">🌗</div><div class="tx"><b>顺光 · 侧光 · 逆光</b><p>三种光的性格与用法</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">⏳</div><div class="tx"><b>黄金时刻与蓝调时刻</b><p>日出后 1h · 日落前 1h · 日落后 20 分钟</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🌞</div><div class="tx"><b>正午顶光与硬光</b><p>三条出路：低头、进荫、拍剪影</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">💡</div><div class="tx"><b>脸上有光：借光与补光</b><p>便利店灯箱、白纸都是打光师</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="secrow"><h4>📈 曝光</h4><span>3 篇</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">➕</div><div class="tx"><b>曝光补偿 ± 怎么用</b><p>白加黑减 · 逆光 +1 · 剪影 -1</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">📊</div><div class="tx"><b>直方图：屏幕会骗人</b><p>贴左欠曝贴右过曝，信直方图</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🗂</div><div class="tx"><b>RAW vs JPEG</b><p>逆光日落室内必 RAW</p></div><span class="ar">›</span></div>
+        </div>
+        <div class="secrow"><h4>🏃 对焦抓拍</h4><span>5 篇</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">👁</div><div class="tx"><b>眼部对焦与被摄体识别</b><p>R50 眼部识别是拍人核心武器</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🏃</div><div class="tx"><b>SERVO 追焦与连拍时机</b><p>最高点前 0.5 秒开始按</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">🕺</div><div class="tx"><b>让人不尴尬：动作拆解</b><p>给动作不给姿势</p></div><span class="ar">›</span></div>
+          <div class="row"><div class="ic">✅</div><div class="tx"><b>拍前 2 分钟清单</b><p>电量、格式、网格线、试片</p></div><span class="ar">›</span></div>
+        </div>
+      </div>
+    </div>
+        <div class="tabbar">
+      <div class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab on"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17 知识文章示例 ============ -->
+<section class="item" id="s17">
+  <div class="cap"><span class="no">17</span><h3>知识文章 · 顺光侧光逆光</h3><p>每篇三段：是什么 / 怎么用 / 记住一句</p></div>
+  <div class="device"><div class="notch"></div>
+    <div class="statusbar"><span>20:09</span><span class="sig">▸▸▸ ⏻</span></div>
+    <div class="screen novbar">
+      <div class="nav"><span class="back">‹</span><span class="ttl">顺光 · 侧光 · 逆光</span><span class="right">用光</span></div>
+      <div class="body">
+        <div class="svgwrap">
+          <svg width="320" height="96" viewBox="0 0 320 96">
+            <circle cx="40" cy="20" r="11" fill="#e8a33d"/>
+            <circle cx="40" cy="20" r="5" fill="#1d2025"/>
+            <circle cx="160" cy="18" r="11" fill="#e8a33d"/>
+            <circle cx="160" cy="18" r="5" fill="#1d2025"/>
+            <circle cx="282" cy="18" r="11" fill="#e8a33d"/>
+            <circle cx="282" cy="18" r="5" fill="#1d2025"/>
+            <circle cx="76" cy="66" r="9" fill="none" stroke="#c8c5bb" stroke-width="1.4"/>
+            <text x="76" y="86" font-size="9" fill="#9a998f" text-anchor="middle">顺光·平</text>
+            <line x1="46" y1="26" x2="66" y2="58" class="st2"/>
+            <circle cx="160" cy="66" r="9" fill="none" stroke="#5ba97a" stroke-width="1.6"/>
+            <text x="160" y="86" font-size="9" fill="#8fd0a5" text-anchor="middle">侧光·立体</text>
+            <path d="M166 24 L156 58" class="st2"/>
+            <circle cx="246" cy="66" r="9" fill="#16181c" stroke="#d3402f" stroke-width="1.4"/>
+            <text x="246" y="86" font-size="9" fill="#ff8a75" text-anchor="middle">逆光·氛围</text>
+            <path d="M276 24 L252 58" class="st2"/>
+          </svg>
+        </div>
+        <div class="card">
+          <h4><span class="dot blue"></span>顺光：最保险也最平</h4>
+          <div class="prow"><span class="k">是什么</span><span class="v">太阳在你背后，直接照亮人脸</span></div>
+          <div class="prow"><span class="k">优点</span><span class="v">颜色饱和、对焦准、不翻车</span></div>
+          <div class="prow"><span class="k">代价</span><span class="v">人容易眯眼，画面缺立体感</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot green"></span>侧光 45°：外拍人像首选</h4>
+          <div class="prow"><span class="k">是什么</span><span class="v">光从人物侧前方 45° 打过来</span></div>
+          <div class="prow"><span class="k">效果</span><span class="v">鼻梁三角光，五官立体、脸瘦</span></div>
+          <div class="prow"><span class="k">用法</span><span class="v">让人慢慢转身，看到脸部明暗各半就停</span></div>
+        </div>
+        <div class="card">
+          <h4><span class="dot red"></span>逆光：氛围拉满，测光定生死</h4>
+          <div class="prow"><span class="k">发丝光</span><span class="v">点测人脸，补偿 <b>+0.7~1.3EV</b></span></div>
+          <div class="prow"><span class="k">剪影</span><span class="v">点测亮天空，补偿 <b>-0.3~1EV</b></span></div>
+          <div class="prow"><span class="k">防眩光</span><span class="v">太阳藏进人物肩后或出画面</span></div>
+        </div>
+        <div class="tip">一句记住：<b>保险用顺光，立体用侧光，氛围用逆光——逆光先决定要脸还是要剪影，再点测。</b></div>
+        <div class="secrow"><h4>下一篇</h4><span>继续看</span></div>
+        <div class="list card">
+          <div class="row"><div class="ic">⏳</div><div class="tx"><b>黄金时刻与蓝调时刻</b><p>两个出片率最高的时段怎么抢</p></div><span class="ar">›</span></div>
+        </div>
+      </div>
+    </div>
+        <div class="tabbar">
+      <div class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.6"/><rect x="8.5" y="3.5" width="7" height="3" rx="1"/></svg>拍摄台</div>
+      <div class="tab on"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 4.8 8 4 4.5 4v14.5c3.5 0 6 .8 7.5 2.5 1.5-1.7 4-2.5 7.5-2.5V4c-3.5 0-6 .8-7.5 2.5z"/><path d="M12 6.5V21"/></svg>基础知识</div>
+      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6.5l3 3M18 6.5l-3 3M6 17.5l3-3M18 17.5l-3-3"/></svg>我的镜头</div>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

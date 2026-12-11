@@ -1,0 +1,8 @@
+{
+  "name": "R50",
+  "displayName": "R50助手",
+  "bundleId": "com.r50.guide",
+  "minIOS": "16.0",
+  "scheme": "R50",
+  "summary": ""
+}
