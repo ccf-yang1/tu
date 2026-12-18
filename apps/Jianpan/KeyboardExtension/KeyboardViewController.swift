@@ -108,28 +108,23 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// 系统开关在 TrollStore 自签环境下可能不会反映到 hasFullAccess，
-    /// 用 App Group 是否可写来探测实际是否已被放行（无完全访问时扩展对共享容器只读）。
-    private var fullAccessOK = false
+    /// TrollStore 自签环境下系统不会把「允许完全访问」开关反映到 hasFullAccess，
+    /// App Group 容器也可能拿不到；因此不做负向判定，默认按已放行处理，
+    /// 真正被系统拦住时请求会失败，再由错误提示引导用户确认开关。
+    private var fullAccessOK = true
     private var requestSucceeded = false
 
     private func refreshFullAccess() {
-        if hasFullAccess {
+        if hasFullAccess || requestSucceeded {
             fullAccessOK = true
             return
         }
-        // 无完全访问时扩展对 App Group 容器只读，能写文件说明已被放行
-        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) else {
-            fullAccessOK = false
-            return
-        }
-        let probe = dir.appendingPathComponent("kb-probe-\(UUID().uuidString).tmp")
-        do {
-            try Data("1".utf8).write(to: probe)
-            try? FileManager.default.removeItem(at: probe)
-            fullAccessOK = true
-        } catch {
-            fullAccessOK = false
+        if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) {
+            let probe = dir.appendingPathComponent("kb-probe-\(UUID().uuidString).tmp")
+            if (try? Data("1".utf8).write(to: probe)) != nil {
+                try? FileManager.default.removeItem(at: probe)
+                fullAccessOK = true
+            }
         }
     }
 
@@ -665,8 +660,8 @@ final class KeyboardViewController: UIInputViewController {
             } catch let err as APIError {
                 if case .cancelled = err { return }
                 DispatchQueue.main.async {
-                    if case .network = err, !self.fullAccessOK {
-                        self.state = .error(APIError.noFullAccess.errorDescription ?? "未开启允许完全访问", true)
+                    if case .network(let detail) = err, !self.requestSucceeded {
+                        self.state = .error("联网失败（\(detail)）。请确认已开启“允许完全访问”：设置 → 通用 → 键盘 → AI 聊天键盘；若已开启可忽略此提示，检查网络后重试。", true)
                     } else {
                         self.state = .error(err.errorDescription ?? "请求失败", err.canRetry)
                     }
@@ -701,10 +696,6 @@ final class KeyboardViewController: UIInputViewController {
         contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         plainTextView = nil
 
-        if !fullAccessOK && !requestSucceeded {
-            addFullAccessBanner()
-        }
-
         switch state {
         case .idle:
             renderIdle()
@@ -719,22 +710,6 @@ final class KeyboardViewController: UIInputViewController {
         case .error(let message, let retryable):
             renderError(message, retryable: retryable)
         }
-    }
-
-    private func addFullAccessBanner() {
-        let label = makeLabel(
-            "未开启“允许完全访问”，无法联网和读剪贴板。到 设置 → 通用 → 键盘 → AI 聊天键盘 → 开启“允许完全访问”。",
-            size: 11,
-            weight: .semibold,
-            color: .brown
-        )
-        let copy = makeSmallButton("复制设置路径", filled: false)
-        copy.addAction(UIAction { [weak self] _ in
-            UIPasteboard.general.string = "设置 → 通用 → 键盘 → AI 聊天键盘 → 开启“允许完全访问”"
-        }, for: .touchUpInside)
-        let card = makeCard([label, copy], spacing: 6)
-        card.backgroundColor = UIColor.systemOrange.withAlphaComponent(0.12)
-        contentStack.addArrangedSubview(card)
     }
 
     private func renderIdle() {
