@@ -89,11 +89,21 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         store.reload()
+        reportStatus()
         syncFromConfig()
         refreshDraft()
         autoReadClipboardIfNeeded()
         renderModeButtons()
         render()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        reportStatus()
+    }
+
+    private func reportStatus() {
+        KeyboardStatus.report(fullAccess: hasFullAccess)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

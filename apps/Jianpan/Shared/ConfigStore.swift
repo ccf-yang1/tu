@@ -76,3 +76,36 @@ final class ConfigStore: ObservableObject {
         }
     }
 }
+
+/// 键盘扩展把「已被系统加载过」和「当前是否已开启完全访问」写进 App Group，
+/// 主 App 的引导页据此显示真实状态（系统没有公开 API 可查询）。
+enum KeyboardStatus {
+    static let addedKey = "jianpan.kb.added"
+    static let fullAccessKey = "jianpan.kb.fullAccess"
+    static let lastSeenKey = "jianpan.kb.lastSeen"
+
+    private static var defaults: UserDefaults {
+        UserDefaults(suiteName: ConfigStore.appGroupID) ?? .standard
+    }
+
+    static func report(fullAccess: Bool) {
+        let d = defaults
+        d.set(true, forKey: addedKey)
+        d.set(fullAccess, forKey: fullAccessKey)
+        d.set(Date().timeIntervalSince1970, forKey: lastSeenKey)
+    }
+
+    /// 键盘扩展至少被调起过一次，说明系统里已添加并启用
+    static var isAdded: Bool {
+        let d = defaults
+        guard d.bool(forKey: addedKey) else { return false }
+        // 30 天内有效，避免残留状态误导
+        let last = d.double(forKey: lastSeenKey)
+        return last == 0 || Date().timeIntervalSince1970 - last < 30 * 24 * 3600
+    }
+
+    static var hasFullAccess: Bool {
+        let d = defaults
+        return isAdded && d.bool(forKey: fullAccessKey)
+    }
+}
