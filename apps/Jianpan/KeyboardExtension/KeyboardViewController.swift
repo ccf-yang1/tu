@@ -100,53 +100,42 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        let before = fullAccessOK
-        reportStatus()
-        // hasFullAccess 有时要等视图真正出现后才变 true，状态变化时重绘去掉提示条
-        if before != fullAccessOK {
+        let before = effectiveFullAccess
+        refreshFullAccess()
+        // hasFullAccess 有时要等视图真正出现后才变 true，状态变化时重绘
+        if before != effectiveFullAccess {
             render()
         }
     }
 
-    /// TrollStore 自签环境下系统不会把「允许完全访问」开关反映到 hasFullAccess，
-    /// App Group 容器也可能拿不到；因此不做负向判定，默认按已放行处理，
-    /// 真正被系统拦住时请求会失败，再由错误提示引导用户确认开关。
-    private var fullAccessOK = true
+    /// 是否真的被系统放行：有完全访问（TCC 授权）或能写 App Group 容器（无完全访问时容器只读）。
+    /// 两者都不满足才进入受限模式（展示主 App 工作台生成的结果）。
+    private var effectiveFullAccess = true
     private var requestSucceeded = false
 
+    private var containerWritable: Bool {
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) else {
+            return false
+        }
+        let probe = dir.appendingPathComponent("kb-probe-\(UUID().uuidString).tmp")
+        if (try? Data("1".utf8).write(to: probe)) != nil {
+            try? FileManager.default.removeItem(at: probe)
+            return true
+        }
+        return false
+    }
+
     private func refreshFullAccess() {
-        if hasFullAccess || requestSucceeded {
-            fullAccessOK = true
-            return
-        }
-        if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) {
-            let probe = dir.appendingPathComponent("kb-probe-\(UUID().uuidString).tmp")
-            if (try? Data("1".utf8).write(to: probe)) != nil {
-                try? FileManager.default.removeItem(at: probe)
-                fullAccessOK = true
-            }
-        }
+        let writable = containerWritable
+        effectiveFullAccess = hasFullAccess || writable || requestSucceeded
+        KeyboardStatus.report(fullAccess: hasFullAccess, containerWritable: writable)
     }
 
     private func reportStatus() {
         refreshFullAccess()
-        KeyboardStatus.report(fullAccess: fullAccessOK)
     }
 
-    /// 实测 TrollStore 伪签名环境下：hasFullAccess 恒为 false，共享容器只读（写探测失败），
-    /// 此时扩展进程被系统按「未开启完全访问」的沙盒运行，无法联网。
-    private var restrictedMode: Bool {
-        if hasFullAccess { return false }
-        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) else {
-            return true
-        }
-        let probe = dir.appendingPathComponent("kb-write-\(UUID().uuidString).tmp")
-        if (try? Data("1".utf8).write(to: probe)) != nil {
-            try? FileManager.default.removeItem(at: probe)
-            return false
-        }
-        return true
-    }
+    private var restrictedMode: Bool { !effectiveFullAccess }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
@@ -684,7 +673,7 @@ final class KeyboardViewController: UIInputViewController {
                 DispatchQueue.main.async {
                     if case .network(let detail) = err, !self.requestSucceeded {
                         let diag = self.diagnosticLine(for: model)
-                        self.state = .error("联网失败（\(detail)）。\n\(diag)\n请确认已开启“允许完全访问”：设置 → 通用 → 键盘 → AI 聊天键盘；若已开启可忽略此提示，检查网络后重试。", true)
+                        self.state = .error("联网失败（\(detail)）。\n\(diag)\n如持续失败：检查网络连接，或在 设置 → 通用 → 键盘 → AI 聊天键盘 确认“允许完全访问”已开启。", true)
                     } else {
                         self.state = .error(err.errorDescription ?? "请求失败", err.canRetry)
                     }

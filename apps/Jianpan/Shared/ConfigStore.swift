@@ -82,16 +82,18 @@ final class ConfigStore: ObservableObject {
 enum KeyboardStatus {
     static let addedKey = "jianpan.kb.added"
     static let fullAccessKey = "jianpan.kb.fullAccess"
+    static let containerKey = "jianpan.kb.containerWritable"
     static let lastSeenKey = "jianpan.kb.lastSeen"
 
     private static var defaults: UserDefaults {
         UserDefaults(suiteName: ConfigStore.appGroupID) ?? .standard
     }
 
-    static func report(fullAccess: Bool) {
+    static func report(fullAccess: Bool, containerWritable: Bool? = nil) {
         let d = defaults
         d.set(true, forKey: addedKey)
         d.set(fullAccess, forKey: fullAccessKey)
+        if let w = containerWritable { d.set(w, forKey: containerKey) }
         d.set(Date().timeIntervalSince1970, forKey: lastSeenKey)
     }
 
@@ -104,8 +106,17 @@ enum KeyboardStatus {
         return last == 0 || Date().timeIntervalSince1970 - last < 30 * 24 * 3600
     }
 
+    /// 键盘扩展里系统 hasFullAccess 的原始值（TCC 是否授权）
+    static var rawHasFullAccess: Bool {
+        defaults.bool(forKey: fullAccessKey)
+    }
+
+    static var containerIsWritable: Bool {
+        defaults.bool(forKey: containerKey)
+    }
+
+    /// 键盘实际是否被放行：TCC 授权或共享容器可写
     static var hasFullAccess: Bool {
-        let d = defaults
-        return isAdded && d.bool(forKey: fullAccessKey)
+        isAdded && (rawHasFullAccess || containerIsWritable)
     }
 }
