@@ -238,9 +238,14 @@ struct DiagnosticsView: View {
             out.append("打开 TCC.db 读写失败：\(msg)")
         }
 
-        // 3) 尝试私有 API（放到 fork 的子进程里调用，即使崩也不会把主 App 带走）
-        out.append("api set(app): \(setTCCViaChild(bundleURL: Bundle.main.bundleURL))")
-        out.append("api set(ext): \(setTCCViaChild(bundleURL: extBundleURL))")
+        // 先把当前进度落盘（万一后面调用私有 API 闪退，重进页面也能看到走到哪一步）
+        if let group = groupDir {
+            try? out.joined(separator: "\n").write(to: group.appendingPathComponent("diag-repair.log"), atomically: true, encoding: .utf8)
+        }
+
+        // 3) 尝试私有 API
+        out.append("api set(app): \(setTCCViaAPI(bundleURL: Bundle.main.bundleURL))")
+        out.append("api set(ext): \(setTCCViaAPI(bundleURL: extBundleURL))")
 
         // 4) 重启 tccd 让新记录生效
         if let pid = findPid(named: "tccd") {
@@ -266,38 +271,14 @@ struct DiagnosticsView: View {
         return out
     }
 
-    /// 在 fork 出的子进程里调用 TCCAccessSetForBundle：
+    /// 调用系统私有 API TCCAccessSetForBundle：
     /// 参数是 (CFString service, CFBundleRef bundle, BOOL access)（与系统设置里的调用一致）。
-    /// 子进程若崩溃/被信号杀死，只记录状态，主 App 不受影响。
-    private func setTCCViaChild(bundleURL: URL) -> String {
+    private func setTCCViaAPI(bundleURL: URL) -> String {
         guard let h = tccHandle(), let sym = dlsym(h, "TCCAccessSetForBundle") else { return "符号缺失" }
         guard let b = CFBundleCreate(kCFAllocatorDefault, bundleURL as CFURL) else { return "CFBundleCreate 失败" }
-        defer { CFRelease(b) }
-        let svc = service as CFString
-        let bptr = Unmanaged.passUnretained(b).toOpaque()
-
-        var fds: [Int32] = [-1, -1]
-        guard pipe(&fds) == 0 else { return "pipe 失败" }
-        let pid = fork()
-        if pid == 0 {
-            close(fds[0])
-            typealias Fn = @convention(c) (CFString, UnsafeMutableRawPointer?, Bool) -> Int32
-            let fn = unsafeBitCast(sym, to: Fn.self)
-            let r = fn(svc, bptr, true)
-            var v = r
-            _ = write(fds[1], &v, 4)
-            close(fds[1])
-            _exit(0)
-        }
-        close(fds[1])
-        var r: Int32 = -999
-        _ = read(fds[0], &r, 4)
-        close(fds[0])
-        if pid < 0 { return "fork 失败" }
-        var st: Int32 = 0
-        waitpid(pid, &st, 0)
-        let sig = st & 0x7f
-        if sig != 0 { return "子进程被信号终止 sig=\(sig)" }
+        typealias Fn = @convention(c) (CFString, UnsafeMutableRawPointer?, Bool) -> Int32
+        let fn = unsafeBitCast(sym, to: Fn.self)
+        let r = fn(service as CFString, Unmanaged.passUnretained(b).toOpaque(), true)
         return "ret=\(r)"
     }
 
@@ -447,7 +428,6 @@ struct DiagnosticsView: View {
         typealias Fn = @convention(c) (UnsafeRawPointer?) -> Unmanaged<CFArray>?
         let fn = unsafeBitCast(sym, to: Fn.self)
         guard let b = CFBundleCreate(kCFAllocatorDefault, bundleURL as CFURL) else { return "CFBundleCreate 失败" }
-        defer { CFRelease(b) }
         guard let arr = fn(Unmanaged.passUnretained(b).toOpaque()) else { return "nil" }
         let value = arr.takeRetainedValue()
         let s = String(describing: value)
