@@ -18,12 +18,17 @@ struct RootView: View {
     @EnvironmentObject var store: ConfigStore
 
     var body: some View {
-        NavigationStack {
-            if onboardingDone {
-                SettingsHomeView(onShowOnboarding: { onboardingDone = false })
-            } else {
-                OnboardingView(onContinue: { onboardingDone = true })
+        if onboardingDone {
+            TabView {
+                NavigationStack { WorkbenchView() }
+                    .tabItem { Label("工作台", systemImage: "wand.and.stars") }
+                NavigationStack {
+                    SettingsHomeView(onShowOnboarding: { onboardingDone = false })
+                }
+                .tabItem { Label("设置", systemImage: "gearshape") }
             }
+        } else {
+            OnboardingView(onContinue: { onboardingDone = true })
         }
     }
 }

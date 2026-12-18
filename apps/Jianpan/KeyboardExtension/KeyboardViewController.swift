@@ -133,6 +133,21 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardStatus.report(fullAccess: fullAccessOK)
     }
 
+    /// 实测 TrollStore 伪签名环境下：hasFullAccess 恒为 false，共享容器只读（写探测失败），
+    /// 此时扩展进程被系统按「未开启完全访问」的沙盒运行，无法联网。
+    private var restrictedMode: Bool {
+        if hasFullAccess { return false }
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) else {
+            return true
+        }
+        let probe = dir.appendingPathComponent("kb-write-\(UUID().uuidString).tmp")
+        if (try? Data("1".utf8).write(to: probe)) != nil {
+            try? FileManager.default.removeItem(at: probe)
+            return false
+        }
+        return true
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         requestTask?.cancel()
@@ -520,6 +535,13 @@ final class KeyboardViewController: UIInputViewController {
 
     private func generate(mode: ModeConfig) {
         refreshDraft()
+        if restrictedMode {
+            lastMode = mode
+            state = .idle
+            renderModeButtons()
+            render()
+            return
+        }
         let cfg = store.config
         guard let model = cfg.model(for: mode) else {
             state = .error("还没有配置模型，请到主 App 设置里配置 API", false)
@@ -679,6 +701,44 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// 受限模式下展示主 App 工作台写入的结果，点击插入到输入框
+    private func renderSharedResults() {
+        guard let payload = SharedResults.load() else {
+            let title = makeLabel("先在主 App 生成", size: 12, weight: .semibold)
+            let body = makeLabel("当前环境下键盘无法直接联网。请打开「AI 聊天键盘」App，在「工作台」输入内容并生成，结果会自动出现在这里，点一下即可插入。", size: 11, color: .secondaryLabel)
+            let card = makeCard([title, body], spacing: 4)
+            card.backgroundColor = UIColor.systemIndigo.withAlphaComponent(0.08)
+            contentStack.addArrangedSubview(card)
+            return
+        }
+
+        let header = makeRow(
+            left: makeLabel("主 App 生成 · \(payload.tabTitle) · \(relativeTimeText(payload.timestamp))", size: 11, weight: .semibold, color: .systemIndigo),
+            right: makeLabel("\(payload.items.count) 条", size: 10, color: .tertiaryLabel)
+        )
+        contentStack.addArrangedSubview(header)
+
+        for item in payload.items {
+            let text = makeLabel(item, size: 13, weight: .medium)
+            let insert = makeSmallButton("插入", filled: true)
+            insert.addAction(UIAction { [weak self] _ in
+                self?.applyText(item, insert: true)
+            }, for: .touchUpInside)
+            contentStack.addArrangedSubview(makeCard([makeRow(left: text, right: insert)], spacing: 4))
+        }
+
+        let hint = makeLabel("结果来自主 App 的「工作台」，在那里修改内容后可重新生成。", size: 10, color: .tertiaryLabel)
+        contentStack.addArrangedSubview(hint)
+    }
+
+    private func relativeTimeText(_ timestamp: Double) -> String {
+        let diff = max(0, Date().timeIntervalSince1970 - timestamp)
+        if diff < 60 { return "刚刚" }
+        if diff < 3600 { return "\(Int(diff / 60)) 分钟前" }
+        if diff < 86400 { return "\(Int(diff / 3600)) 小时前" }
+        return "\(Int(diff / 86400)) 天前"
+    }
+
     /// 出错时给用户/开发者看的现场信息，便于区分「配置没读到」还是「系统没放行网络」
     private func diagnosticLine(for model: APIModel) -> String {
         let host = URL(string: model.baseURL)?.host ?? model.baseURL
@@ -707,6 +767,11 @@ final class KeyboardViewController: UIInputViewController {
 
         contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         plainTextView = nil
+
+        if restrictedMode {
+            renderSharedResults()
+            return
+        }
 
         switch state {
         case .idle:
