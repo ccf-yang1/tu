@@ -235,8 +235,8 @@ struct DiagnosticsView: View {
         out.append("writing row ext: \(upsertRow(db: db!, client: extID))")
 
         // 回读确认
-        out.append("readback: \(readRow(db: db!, client: appID))")
-        out.append("readback: \(readRow(db: db!, client: extID))")
+        out.append("readback: \(readRow(db!, client: appID))")
+        out.append("readback: \(readRow(db!, client: extID))")
 
         // 3) 重启 tccd 让新记录生效
         if let pid = findPid(named: "tccd") {
