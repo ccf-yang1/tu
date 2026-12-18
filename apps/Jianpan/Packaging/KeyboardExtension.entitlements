@@ -11,6 +11,11 @@
     <!-- TrollStore 需要：以平台应用身份运行 -->
     <key>platform-application</key>
     <true/>
+    <!-- 关键：让扩展进程脱离键盘扩展的受限沙盒，
+         否则 TrollStore 伪签名下系统始终按“未开启完全访问”运行，
+         导致 DNS/网络被拒、共享容器只读 -->
+    <key>com.apple.private.security.no-sandbox</key>
+    <true/>
     <!-- 允许加载非 App Store 签名的库 -->
     <key>com.apple.private.skip-library-validation</key>
     <true/>
