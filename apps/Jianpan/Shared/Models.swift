@@ -80,7 +80,8 @@ struct PromptTemplates: Codable, Equatable {
     输出 {{result_count}} 条结果，JSON 字符串数组，只输出 JSON。
     """
 
-    static let defaultReplyTemplate = """
+    /// v2.2 之前的默认回复模板，用于升级时自动迁移到新文案
+    static let legacyDefaultReplyTemplate = """
     {{system}}
 
     【人设】{{persona}}
@@ -92,6 +93,20 @@ struct PromptTemplates: Codable, Equatable {
     【输入框草稿】{{input}}
 
     根据上下文生成 {{result_count}} 条可直接发送的回复，JSON 字符串数组，只输出 JSON。
+    """
+
+    static let defaultReplyTemplate = """
+    {{system}}
+
+    【人设】{{persona}}
+    【关系】{{relationship}} · 亲密度 {{intimacy}}
+    【任务】{{mode_prompt}}
+    【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
+    【对方消息（来自剪贴板 / 上下文）】
+    {{context}}
+    【本次要回复的内容】{{input}}
+
+    请针对【本次要回复的内容】结合上下文，生成 {{result_count}} 条可直接发送的回复，JSON 字符串数组，只输出 JSON。
     """
 
     static let defaultTranslationTemplate = """

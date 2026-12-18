@@ -70,6 +70,7 @@ final class KeyboardViewController: UIInputViewController {
     private let footerBar = UIStackView()
     private let globeButton = UIButton(type: .system)
     private let hintLabel = UILabel()
+    private let clearInputButton = UIButton(type: .system)
     private let undoButton = UIButton(type: .system)
     private let collapseButton = UIButton(type: .system)
 
@@ -263,6 +264,15 @@ final class KeyboardViewController: UIInputViewController {
         hintLabel.textColor = .tertiaryLabel
         hintLabel.textAlignment = .center
         hintLabel.numberOfLines = 1
+        hintLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        hintLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        configureSmallButton(clearInputButton, title: "清空输入", filled: false, destructive: true)
+        clearInputButton.addAction(UIAction { [weak self] _ in
+            self?.clearInputTapped()
+        }, for: .touchUpInside)
+        clearInputButton.setContentHuggingPriority(.required, for: .horizontal)
+        clearInputButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         configureSmallButton(undoButton, title: "撤销替换", filled: false)
         undoButton.isHidden = true
@@ -280,6 +290,7 @@ final class KeyboardViewController: UIInputViewController {
         footerBar.alignment = .center
         footerBar.addArrangedSubview(globeButton)
         footerBar.addArrangedSubview(hintLabel)
+        footerBar.addArrangedSubview(clearInputButton)
         footerBar.addArrangedSubview(undoButton)
         footerBar.addArrangedSubview(collapseButton)
 
@@ -434,6 +445,9 @@ final class KeyboardViewController: UIInputViewController {
             undoButton.isHidden = false
             undoButton.configuration?.title = undoWasInsert ? "撤销插入" : "撤销替换"
         }
+
+        let hasInput = !(textDocumentProxy.documentContextBeforeInput ?? "").isEmpty
+        clearInputButton.isEnabled = hasInput
     }
 
     private func updateControlsOnlyAndRender() {
@@ -524,6 +538,10 @@ final class KeyboardViewController: UIInputViewController {
 
     private func generate(mode: ModeConfig) {
         refreshDraft()
+        // 帮我回：每次点击都重新检查剪贴板，优先回复剪贴板里刚复制的内容，而不是输入框草稿
+        if currentTab == .reply {
+            readClipboard(force: false)
+        }
         if restrictedMode {
             lastMode = mode
             state = .idle
@@ -550,9 +568,16 @@ final class KeyboardViewController: UIInputViewController {
         let context: [String]
         switch currentTab {
         case .reply:
-            input = draftSnapshot
-            context = contextMessages
-            if input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && context.isEmpty {
+            // 有剪贴板/上下文时，回复对象只取最新一条剪贴板内容；输入框草稿不参与，
+            // 避免「复制了新消息，却按输入框里的旧句子来回复」。
+            if let latest = contextMessages.last, !latest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                input = latest
+                context = contextMessages
+            } else {
+                input = draftSnapshot
+                context = []
+            }
+            if input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 state = .error("没有可回复的内容：先在微信复制对方消息，或在输入框写点草稿", false)
                 render()
                 return
@@ -717,7 +742,16 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         let hint = makeLabel("结果来自主 App 的「工作台」，在那里修改内容后可重新生成。", size: 10, color: .tertiaryLabel)
-        contentStack.addArrangedSubview(hint)
+        let clear = makeSmallButton("清空所有回答", filled: false, destructive: true)
+        clear.addAction(UIAction { [weak self] _ in
+            SharedResults.clear()
+            self?.render()
+        }, for: .touchUpInside)
+        let footerRow = UIStackView(arrangedSubviews: [hint, clear])
+        footerRow.axis = .horizontal
+        footerRow.spacing = 6
+        footerRow.alignment = .center
+        contentStack.addArrangedSubview(footerRow)
     }
 
     private func relativeTimeText(_ timestamp: Double) -> String {
@@ -899,7 +933,13 @@ final class KeyboardViewController: UIInputViewController {
         let expected = store.config.replySettings.resultCount
         let suffix = items.count < expected ? "（结果不足 \(expected) 条，可重新生成或换模式）" : ""
         let footerHint = makeLabel("同一模式出 \(items.count) 条；点上方模式可重新生成。\(suffix)", size: 10, color: .tertiaryLabel)
-        contentStack.addArrangedSubview(footerHint)
+        let hintRow = UIStackView()
+        hintRow.axis = .horizontal
+        hintRow.spacing = 6
+        hintRow.alignment = .center
+        hintRow.addArrangedSubview(footerHint)
+        hintRow.addArrangedSubview(makeClearAllButton())
+        contentStack.addArrangedSubview(hintRow)
     }
 
     private func renderPlainFallback(_ text: String) {
@@ -933,7 +973,10 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         let buttons = makeRow(left: regen, right: makeRow(left: copy, right: apply))
 
-        let card = makeCard([warning, textView, buttons], spacing: 6)
+        let clearRow = UIStackView(arrangedSubviews: [UIView(), makeClearAllButton()])
+        clearRow.axis = .horizontal
+        clearRow.alignment = .center
+        let card = makeCard([warning, textView, buttons, clearRow], spacing: 6)
         card.backgroundColor = UIColor.systemOrange.withAlphaComponent(0.08)
         contentStack.addArrangedSubview(card)
         contentStack.addArrangedSubview(makeLabel("JSON 数组返回时会按多条卡片展示；非 JSON 走这个可编辑文本区。思考内容（reasoning / <think>）不会显示，也不会写入输入框。", size: 10, color: .tertiaryLabel))
@@ -976,7 +1019,11 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         let buttons = makeRow(left: regen, right: makeRow(left: copy, right: apply))
         views.append(buttons)
-        views.append(back)
+        let footer = UIStackView(arrangedSubviews: [back, UIView(), makeClearAllButton()])
+        footer.axis = .horizontal
+        footer.spacing = 6
+        footer.alignment = .center
+        views.append(footer)
         contentStack.addArrangedSubview(makeCard(views, spacing: 6))
     }
 
@@ -1005,6 +1052,45 @@ final class KeyboardViewController: UIInputViewController {
         buttons.append(copyPath)
         buttons.append(close)
         contentStack.addArrangedSubview(makeRow(buttons: buttons))
+    }
+
+    /// 清空输入框全部内容（输入框里的文字都位于光标之前）
+    private func clearInputTapped() {
+        let before = textDocumentProxy.documentContextBeforeInput ?? ""
+        if !before.isEmpty {
+            for _ in 0..<before.count {
+                textDocumentProxy.deleteBackward()
+            }
+        }
+        draftSnapshot = ""
+        undoAppliedText = nil
+        undoOriginalText = nil
+        undoWasInsert = false
+        hintLabel.text = "已清空输入框"
+        refreshDraft()
+        render()
+    }
+
+    /// 清空当前所有 AI 回答，并清除缓存，下一次点模式会重新生成
+    private func clearAllAnswers() {
+        requestTask?.cancel()
+        requestTask = nil
+        lastResults = []
+        lastMode = nil
+        responseCache.removeAll()
+        SharedResults.clear()
+        state = .idle
+        hintLabel.text = "已清空所有 AI 回答"
+        renderModeButtons()
+        render()
+    }
+
+    private func makeClearAllButton() -> UIButton {
+        let clear = makeSmallButton("清空所有回答", filled: false, destructive: true)
+        clear.addAction(UIAction { [weak self] _ in
+            self?.clearAllAnswers()
+        }, for: .touchUpInside)
+        return clear
     }
 
     // MARK: - Apply / Undo

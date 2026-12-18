@@ -129,7 +129,17 @@ struct WorkbenchView: View {
                         .padding(.vertical, 2)
                     }
                 } header: {
-                    Text(resultHeader)
+                    HStack {
+                        Text(resultHeader)
+                        Spacer()
+                        Button("清空所有回答") {
+                            results = []
+                            resultTime = nil
+                            copiedIndex = nil
+                            SharedResults.clear()
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                    }
                 }
             }
         }
@@ -183,7 +193,7 @@ struct WorkbenchView: View {
                     persona: persona,
                     mode: mode,
                     input: text,
-                    contextMessages: []
+                    contextMessages: selectedTab == .reply ? [text] : []
                 )
                 let raw = try await APIClient.chat(
                     model: model,

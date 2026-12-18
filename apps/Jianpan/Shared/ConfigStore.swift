@@ -71,6 +71,10 @@ final class ConfigStore: ObservableObject {
             copy.replySettings.defaultPersonaID = copy.personas.first?.id
             changed = true
         }
+        if copy.promptTemplates.replyTemplate == PromptTemplates.legacyDefaultReplyTemplate {
+            copy.promptTemplates.replyTemplate = PromptTemplates.defaultReplyTemplate
+            changed = true
+        }
         if changed {
             config = copy
         }
