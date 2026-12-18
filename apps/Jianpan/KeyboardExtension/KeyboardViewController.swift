@@ -661,7 +661,8 @@ final class KeyboardViewController: UIInputViewController {
                 if case .cancelled = err { return }
                 DispatchQueue.main.async {
                     if case .network(let detail) = err, !self.requestSucceeded {
-                        self.state = .error("联网失败（\(detail)）。请确认已开启“允许完全访问”：设置 → 通用 → 键盘 → AI 聊天键盘；若已开启可忽略此提示，检查网络后重试。", true)
+                        let diag = self.diagnosticLine(for: model)
+                        self.state = .error("联网失败（\(detail)）。\n\(diag)\n请确认已开启“允许完全访问”：设置 → 通用 → 键盘 → AI 聊天键盘；若已开启可忽略此提示，检查网络后重试。", true)
                     } else {
                         self.state = .error(err.errorDescription ?? "请求失败", err.canRetry)
                     }
@@ -676,6 +677,17 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
         }
+    }
+
+    /// 出错时给用户/开发者看的现场信息，便于区分「配置没读到」还是「系统没放行网络」
+    private func diagnosticLine(for model: APIModel) -> String {
+        let host = URL(string: model.baseURL)?.host ?? model.baseURL
+        let tail = model.apiKey.isEmpty ? "空" : String(model.apiKey.suffix(4))
+        var container = "不可用"
+        if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) {
+            container = FileManager.default.isWritableFile(atPath: dir.path) ? "可写" : "只读"
+        }
+        return "诊断：host=\(host) · 模型=\(model.modelName) · key尾=\(tail) · 系统完全访问=\(hasFullAccess) · 共享容器=\(container)"
     }
 
     private func cancelRequest() {
@@ -925,9 +937,9 @@ final class KeyboardViewController: UIInputViewController {
             guard let self, let mode = self.lastMode else { return }
             self.generate(mode: mode)
         }, for: .touchUpInside)
-        let copyPath = makeSmallButton("复制设置路径", filled: false)
-        copyPath.addAction(UIAction { [weak self] _ in
-            UIPasteboard.general.string = "设置 → 通用 → 键盘 → AI 聊天键盘 → 开启“允许完全访问”"
+        let copyPath = makeSmallButton("复制错误信息", filled: false)
+        copyPath.addAction(UIAction { _ in
+            UIPasteboard.general.string = message
         }, for: .touchUpInside)
         let close = makeSmallButton("返回", filled: false)
         close.addAction(UIAction { [weak self] _ in

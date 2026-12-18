@@ -118,7 +118,19 @@ enum APIClient {
         defer { session.finishTasksAndInvalidate() }
 
         do {
-            let (data, response) = try await session.data(for: request)
+            // 键盘扩展刚被拉起时网络栈可能还没就绪，常见 -1009 / 连接丢失，稍等重试一次
+            let result: (Data, URLResponse)
+            do {
+                result = try await session.data(for: request)
+            } catch let first as URLError
+                where first.code == .networkConnectionLost
+                    || first.code == .notConnectedToInternet
+                    || first.code == .cannotConnectToHost {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                result = try await session.data(for: request)
+            }
+            let data = result.0
+            let response = result.1
 
             guard let http = response as? HTTPURLResponse else {
                 throw APIError.malformed("没有 HTTP 响应")
@@ -154,6 +166,7 @@ enum APIClient {
         } catch let error as APIError {
             throw error
         } catch let urlError as URLError {
+            let detail = "\(urlError.localizedDescription) [\(urlError.code.rawValue)]"
             switch urlError.code {
             case .cancelled:
                 throw APIError.cancelled
@@ -163,9 +176,9 @@ enum APIClient {
                  .cannotConnectToHost, .dnsLookupFailed, .internationalRoamingOff,
                  .dataNotAllowed, .secureConnectionFailed, .serverCertificateUntrusted,
                  .serverCertificateHasBadDate, .serverCertificateNotYetValid:
-                throw APIError.network(urlError.localizedDescription)
+                throw APIError.network(detail)
             default:
-                throw APIError.network(urlError.localizedDescription)
+                throw APIError.network(detail)
             }
         }
     }
