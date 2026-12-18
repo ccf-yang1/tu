@@ -55,6 +55,12 @@ struct SettingsHomeView: View {
                 }
             }
 
+            Section("诊断") {
+                NavigationLink(destination: DiagnosticsView()) {
+                    row(title: "键盘权限诊断", detail: "查看扩展 entitlements 与系统键盘偏好，排查完全访问不生效", systemImage: "stethoscope")
+                }
+            }
+
             Section {
                 Text("模式=改写动作；人设=说话身份语气；提示语模板=发给模型的拼装格式。键盘默认打开“帮我回”。")
                     .font(.system(size: 11))
