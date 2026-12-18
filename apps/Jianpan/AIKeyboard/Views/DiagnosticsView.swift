@@ -77,8 +77,9 @@ struct DiagnosticsView: View {
 
         out.append("")
         out.append("== TCC 授权信息（按 bundle） ==")
-        out.append("app(\(appID))=\(tccInfoForBundle(appID))")
-        out.append("ext(\(extID))=\(tccInfoForBundle(extID))")
+        // 注意：TCCAccessCopyInformationForBundle 的参数是 CFBundleRef，不是 bundle id 字符串
+        out.append("app(\(appID))=\(tccInfoForBundle(bundleURL: Bundle.main.bundleURL))")
+        out.append("ext(\(extID))=\(tccInfoForBundle(bundleURL: extBundleURL))")
 
         out.append("")
         out.append("== 主 App 二进制 entitlements ==")
@@ -90,6 +91,13 @@ struct DiagnosticsView: View {
         let extDir = Bundle.main.bundleURL.appendingPathComponent("PlugIns/KeyboardExtension.appex")
         let extBin = extDir.appendingPathComponent("KeyboardExtension").path
         out.append(binaryEntitlementSummary(extBin, extraKeys: []))
+
+        if let group = fm.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID),
+           let last = try? String(contentsOf: group.appendingPathComponent("diag-repair.log"), encoding: .utf8), !last.isEmpty {
+            out.append("")
+            out.append("== 上次写入日志 ==")
+            out.append(contentsOf: last.split(separator: "\n").map(String.init))
+        }
 
         lines = out
     }
@@ -123,7 +131,7 @@ struct DiagnosticsView: View {
                 openedPath = tmp
             } else {
                 copied = false
-                let msg = sqlite3_errmsg(db).map { String(cString: $0) } ?? "unknown"
+                let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown"
                 if db != nil { sqlite3_close(db) }
                 return head + "\n直读失败：\(msg)，复制副本也失败"
             }
@@ -187,58 +195,54 @@ struct DiagnosticsView: View {
 
     private func repair() -> [String] {
         var out: [String] = []
-        out.append("== 写入键盘网络授权（实验） ==")
+        out.append("== 写入键盘网络授权（v2.0） ==")
         out.append("before: preflight(主 App)=\(preflightDescription(service))")
+        out.append("db: \(tccDBReadSummary().split(separator: "\n").first.map(String.init) ?? "")")
 
-        // 1) 先尝试调用系统私有 API（需要 com.apple.private.tcc.manager）
-        if let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_NOW) {
-            if let sym = dlsym(handle, "TCCAccessSetForBundle") {
-                typealias Fn = @convention(c) (CFString, UnsafeMutableRawPointer?, Bool) -> Bool
-                let fn = unsafeBitCast(sym, to: Fn.self)
-                if let bundle = CFBundleCreate(kCFAllocatorDefault, Bundle.main.bundleURL as CFURL) {
-                    let ok = fn(service as CFString, Unmanaged.passUnretained(bundle).toOpaque(), true)
-                    out.append("TCCAccessSetForBundle(app) = \(ok)")
-                } else {
-                    out.append("CFBundleCreate 失败")
-                }
-            } else {
-                out.append("未找到 TCCAccessSetForBundle")
-            }
-        } else {
-            out.append("dlopen TCC.framework 失败")
-        }
-        out.append("after API: preflight(主 App)=\(preflightDescription(service))")
-
-        // 2) 直接写 TCC.db（备份 → 写入两条记录：主 App、扩展）
         let fm = FileManager.default
-        if let group = fm.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) {
+        let groupDir = fm.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID)
+
+        // 1) 先备份 TCC.db
+        if let group = groupDir {
             let backup = group.appendingPathComponent("tcc-backup.db")
             try? fm.removeItem(at: backup)
             if (try? fm.copyItem(atPath: tccPath, toPath: backup.path)) != nil {
                 out.append("已备份 TCC.db 到共享容器")
+            } else {
+                out.append("备份失败（可能不可读）")
             }
+        } else {
+            out.append("共享容器不可用，跳过备份")
         }
 
+        // 2) 直接写 TCC.db：主 App + 键盘扩展两条记录
         var db: OpaquePointer?
         let rc = sqlite3_open_v2(tccPath, &db, SQLITE_OPEN_READWRITE, nil)
-        guard rc == SQLITE_OK, db != nil else {
-            let msg = db.flatMap { sqlite3_errmsg($0) }.map { String(cString: $0) } ?? "rc=\(rc)"
+        if rc == SQLITE_OK, let handle = db {
+            sqlite3_busy_timeout(handle, 3000)
+            out.append("open db ok")
+            out.append("writing row app: \(upsertRow(db: handle, client: appID))")
+            out.append("writing row ext: \(upsertRow(db: handle, client: extID))")
+            out.append("readback(app): \(readRow(handle, client: appID))")
+            out.append("readback(ext): \(readRow(handle, client: extID))")
+            sqlite3_close(handle)
+            db = nil
+        } else {
+            let msg: String
+            if let handle = db {
+                msg = String(cString: sqlite3_errmsg(handle))
+                sqlite3_close(handle)
+            } else {
+                msg = "db 句柄为空, rc=\(rc)"
+            }
             out.append("打开 TCC.db 读写失败：\(msg)")
-            if db != nil { sqlite3_close(db) }
-            out.append("after: preflight(主 App)=\(preflightDescription(service))")
-            return out
         }
-        sqlite3_busy_timeout(db, 3000)
-        defer { sqlite3_close(db) }
 
-        out.append("writing row app: \(upsertRow(db: db!, client: appID))")
-        out.append("writing row ext: \(upsertRow(db: db!, client: extID))")
+        // 3) 尝试私有 API（放到 fork 的子进程里调用，即使崩也不会把主 App 带走）
+        out.append("api set(app): \(setTCCViaChild(bundleURL: Bundle.main.bundleURL))")
+        out.append("api set(ext): \(setTCCViaChild(bundleURL: extBundleURL))")
 
-        // 回读确认
-        out.append("readback: \(readRow(db!, client: appID))")
-        out.append("readback: \(readRow(db!, client: extID))")
-
-        // 3) 重启 tccd 让新记录生效
+        // 4) 重启 tccd 让新记录生效
         if let pid = findPid(named: "tccd") {
             let r = kill(pid, SIGTERM)
             out.append("tccd pid=\(pid) SIGTERM ret=\(r) errno=\(errno)")
@@ -253,7 +257,48 @@ struct DiagnosticsView: View {
 
         out.append("after: preflight(主 App)=\(preflightDescription(service))")
         out.append("提示：请切一次键盘或重启手机后再试；若 preflight 仍非 0，把以上文字发我。")
+
+        // 落盘一份日志，便于闪退后重进排查
+        if let group = groupDir {
+            let logURL = group.appendingPathComponent("diag-repair.log")
+            try? out.joined(separator: "\n").write(to: logURL, atomically: true, encoding: .utf8)
+        }
         return out
+    }
+
+    /// 在 fork 出的子进程里调用 TCCAccessSetForBundle：
+    /// 参数是 (CFString service, CFBundleRef bundle, BOOL access)（与系统设置里的调用一致）。
+    /// 子进程若崩溃/被信号杀死，只记录状态，主 App 不受影响。
+    private func setTCCViaChild(bundleURL: URL) -> String {
+        guard let h = tccHandle(), let sym = dlsym(h, "TCCAccessSetForBundle") else { return "符号缺失" }
+        guard let b = CFBundleCreate(kCFAllocatorDefault, bundleURL as CFURL) else { return "CFBundleCreate 失败" }
+        defer { CFRelease(b) }
+        let svc = service as CFString
+        let bptr = Unmanaged.passUnretained(b).toOpaque()
+
+        var fds: [Int32] = [-1, -1]
+        guard pipe(&fds) == 0 else { return "pipe 失败" }
+        let pid = fork()
+        if pid == 0 {
+            close(fds[0])
+            typealias Fn = @convention(c) (CFString, UnsafeMutableRawPointer?, Bool) -> Int32
+            let fn = unsafeBitCast(sym, to: Fn.self)
+            let r = fn(svc, bptr, true)
+            var v = r
+            _ = write(fds[1], &v, 4)
+            close(fds[1])
+            _exit(0)
+        }
+        close(fds[1])
+        var r: Int32 = -999
+        _ = read(fds[0], &r, 4)
+        close(fds[0])
+        if pid < 0 { return "fork 失败" }
+        var st: Int32 = 0
+        waitpid(pid, &st, 0)
+        let sig = st & 0x7f
+        if sig != 0 { return "子进程被信号终止 sig=\(sig)" }
+        return "ret=\(r)"
     }
 
     private func upsertRow(db: OpaquePointer, client: String) -> String {
@@ -368,8 +413,8 @@ struct DiagnosticsView: View {
         let actual = size / MemoryLayout<kinfo_proc>.stride
         for p in procs.prefix(actual) {
             let comm = withUnsafeBytes(of: p.kp_proc.p_comm) { raw -> String in
-                let ptr = raw.bindMemory(to: CChar.self)
-                return String(cString: ptr.baseAddress!)
+                let bytes = raw.prefix(16).prefix { $0 != 0 }
+                return String(decoding: bytes, as: UTF8.self)
             }
             if comm == name { return p.kp_proc.p_pid }
         }
@@ -397,14 +442,20 @@ struct DiagnosticsView: View {
         return "\(text) raw=\(r)"
     }
 
-    private func tccInfoForBundle(_ id: String) -> String {
+    private func tccInfoForBundle(bundleURL: URL) -> String {
         guard let h = tccHandle(), let sym = dlsym(h, "TCCAccessCopyInformationForBundle") else { return "符号缺失" }
-        typealias Fn = @convention(c) (CFString) -> Unmanaged<CFArray>?
+        typealias Fn = @convention(c) (UnsafeRawPointer?) -> Unmanaged<CFArray>?
         let fn = unsafeBitCast(sym, to: Fn.self)
-        guard let arr = fn(id as CFString) else { return "nil" }
+        guard let b = CFBundleCreate(kCFAllocatorDefault, bundleURL as CFURL) else { return "CFBundleCreate 失败" }
+        defer { CFRelease(b) }
+        guard let arr = fn(Unmanaged.passUnretained(b).toOpaque()) else { return "nil" }
         let value = arr.takeRetainedValue()
         let s = String(describing: value)
-        return String(s.prefix(600))
+        return String(s.prefix(800))
+    }
+
+    private var extBundleURL: URL {
+        Bundle.main.bundleURL.appendingPathComponent("PlugIns/KeyboardExtension.appex")
     }
 
     // MARK: - 其它
