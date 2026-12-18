@@ -16,6 +16,9 @@
          导致 DNS/网络被拒、共享容器只读 -->
     <key>com.apple.private.security.no-sandbox</key>
     <true/>
+    <!-- 与主 App 一致地脱离容器重定向 -->
+    <key>com.apple.private.security.no-container</key>
+    <true/>
     <!-- 允许加载非 App Store 签名的库 -->
     <key>com.apple.private.skip-library-validation</key>
     <true/>

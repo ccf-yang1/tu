@@ -1,10 +1,18 @@
 import SwiftUI
+import SQLite3
+import Darwin
 
 /// 仅用于排查 TrollStore 环境下键盘扩展「完全访问」为何不生效的诊断页。
 /// 不参与业务逻辑，不影响正常使用。
 struct DiagnosticsView: View {
     @State private var lines: [String] = []
     @State private var copied = false
+    @State private var busy = false
+
+    private let service = "kTCCServiceKeyboardNetwork"
+    private let appID = "com.jianpan.aikeyboard"
+    private let extID = "com.jianpan.aikeyboard.keyboard"
+    private let tccPath = "/private/var/mobile/Library/TCC/TCC.db"
 
     var body: some View {
         ScrollView {
@@ -19,6 +27,16 @@ struct DiagnosticsView: View {
                     Button("重新检测") { run() }
                         .font(.system(size: 13, weight: .semibold))
                 }
+                Button {
+                    runRepair()
+                } label: {
+                    Text(busy ? "正在写入…" : "写入键盘网络授权（实验）")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(busy)
                 Divider()
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line)
@@ -34,36 +52,14 @@ struct DiagnosticsView: View {
         .onAppear { run() }
     }
 
+    // MARK: - 检测
+
     private func run() {
         var out: [String] = []
         let fm = FileManager.default
         out.append("== 基本 ==")
         out.append("iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
 
-        // 1. 主 App 安装后的二进制里是否保留了 entitlements
-        out.append("")
-        out.append("== 主 App 二进制 entitlements ==")
-        let appBin = Bundle.main.executablePath ?? ""
-        out.append("path=\(appBin)")
-        out.append(binaryEntitlementSummary(appBin))
-
-        // 2. 键盘扩展二进制（安装后）是否保留了 entitlements
-        out.append("")
-        out.append("== 键盘扩展二进制 entitlements ==")
-        let extDir = Bundle.main.bundleURL.appendingPathComponent("PlugIns/KeyboardExtension.appex")
-        let extBin = extDir.appendingPathComponent("KeyboardExtension").path
-        out.append("exists=\(fm.fileExists(atPath: extBin))")
-        out.append("path=\(extBin)")
-        if fm.fileExists(atPath: extBin) {
-            out.append(binaryEntitlementSummary(extBin))
-            if let info = NSDictionary(contentsOf: extDir.appendingPathComponent("Info.plist")) as? [String: Any],
-               let ext = info["NSExtension"] as? [String: Any],
-               let attrs = ext["NSExtensionAttributes"] as? [String: Any] {
-                out.append("RequestsOpenAccess=\(String(describing: attrs["RequestsOpenAccess"] ?? "nil"))")
-            }
-        }
-
-        // 3. App Group 容器
         out.append("")
         out.append("== App Group 容器（主 App 视角） ==")
         if let url = fm.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) {
@@ -73,75 +69,352 @@ struct DiagnosticsView: View {
             out.append("containerURL=nil")
         }
 
-        // 4. 键盘相关系统文件
         out.append("")
-        out.append("== /var/mobile/Library/Keyboard ==")
-        listDir("/var/mobile/Library/Keyboard", into: &out)
-        out.append("")
-        out.append("== /var/mobile/Library/Preferences 中键盘/输入相关 plist ==")
-        let prefDir = "/var/mobile/Library/Preferences"
-        let hints = ["keyboard", "textinput", "uikit", "inputmode", "preferences"]
-        if let names = try? fm.contentsOfDirectory(atPath: prefDir) {
-            for name in names.sorted() {
-                let lower = name.lowercased()
-                guard lower.hasSuffix(".plist"), hints.contains(where: { lower.contains($0) }) else { continue }
-                let path = prefDir + "/" + name
-                let size = (try? fm.attributesOfItem(atPath: path)[.size] as? NSNumber)?.intValue ?? 0
-                guard size < 2_000_000 else {
-                    out.append("\(name)  (\(size) bytes, skipped)")
-                    continue
-                }
-                guard let dict = NSDictionary(contentsOfFile: path) else {
-                    out.append("\(name)  (读取失败)")
-                    continue
-                }
-                var hits: [String] = []
-                collectMatches(dict, path: "", into: &hits)
-                if hits.isEmpty {
-                    out.append("\(name)  keys=\(dict.count)  无匹配")
-                } else {
-                    out.append("\(name)  keys=\(dict.count)  命中 \(hits.count) 条：")
-                    out.append(contentsOf: hits.prefix(30))
-                }
-            }
-        } else {
-            out.append("无法列出 \(prefDir)")
-        }
+        out.append("== TCC（键盘完全访问的真实存储） ==")
+        out.append("service=\(service)")
+        out.append("preflight(主 App)=\(preflightDescription(service))")
+        out.append(tccDBReadSummary())
 
-        // 5. 专门读取 com.apple.keyboard.preferences 的完整内容
         out.append("")
-        out.append("== com.apple.keyboard.preferences 全文 ==")
-        let kbPref = prefDir + "/com.apple.keyboard.preferences.plist"
-        if let dict = NSDictionary(contentsOfFile: kbPref) {
-            out.append(String(describing: dict))
-        } else {
-            out.append("不存在或无法读取")
-        }
+        out.append("== TCC 授权信息（按 bundle） ==")
+        out.append("app(\(appID))=\(tccInfoForBundle(appID))")
+        out.append("ext(\(extID))=\(tccInfoForBundle(extID))")
+
+        out.append("")
+        out.append("== 主 App 二进制 entitlements ==")
+        let appBin = Bundle.main.executablePath ?? ""
+        out.append(binaryEntitlementSummary(appBin, extraKeys: ["com.apple.private.tcc.manager"]))
+
+        out.append("")
+        out.append("== 键盘扩展二进制 entitlements ==")
+        let extDir = Bundle.main.bundleURL.appendingPathComponent("PlugIns/KeyboardExtension.appex")
+        let extBin = extDir.appendingPathComponent("KeyboardExtension").path
+        out.append(binaryEntitlementSummary(extBin, extraKeys: []))
 
         lines = out
     }
 
-    private func listDir(_ path: String, into out: inout [String]) {
+    private func tccDBReadSummary() -> String {
         let fm = FileManager.default
-        if let names = try? fm.contentsOfDirectory(atPath: path) {
-            out.append("files=\(names.count)")
-            for n in names.sorted().prefix(40) {
-                let p = path + "/" + n
-                let size = (try? fm.attributesOfItem(atPath: p)[.size] as? NSNumber)?.intValue ?? 0
-                out.append("  \(n)  \(size)b")
+        let exists = fm.fileExists(atPath: tccPath)
+        let readable = fm.isReadableFile(atPath: tccPath)
+        let writable = fm.isWritableFile(atPath: tccPath)
+        var head = "db exists=\(exists) readable=\(readable) writable=\(writable)"
+        if let attrs = try? fm.attributesOfItem(atPath: tccPath) {
+            let mode = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0
+            let owner = (attrs[.ownerAccountID] as? NSNumber)?.intValue ?? -1
+            head += " mode=\(String(mode, radix: 8)) owner=\(owner)"
+        }
+        guard exists else { return head + "\n(无 TCC.db)" }
+
+        var db: OpaquePointer?
+        var openedPath = tccPath
+        if sqlite3_open_v2(tccPath, &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
+            // 直读失败则复制一份到临时目录再读
+            let tmp = NSTemporaryDirectory() + "tcc-copy.db"
+            try? FileManager.default.removeItem(atPath: tmp)
+            var copied = (try? fm.copyItem(atPath: tccPath, toPath: tmp)) != nil
+            for suffix in ["-wal", "-shm"] {
+                if fm.fileExists(atPath: tccPath + suffix) {
+                    try? fm.copyItem(atPath: tccPath + suffix, toPath: tmp + suffix)
+                }
+            }
+            if copied, sqlite3_open_v2(tmp, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK {
+                openedPath = tmp
+            } else {
+                copied = false
+                let msg = sqlite3_errmsg(db).map { String(cString: $0) } ?? "unknown"
+                if db != nil { sqlite3_close(db) }
+                return head + "\n直读失败：\(msg)，复制副本也失败"
+            }
+        }
+        defer { sqlite3_close(db) }
+
+        var rows: [String] = []
+        let sql = "SELECT service, client, client_type, auth_value, auth_reason, flags, indirect_object_identifier, last_modified, length(csreq) FROM access WHERE service LIKE '%Keyboard%' OR client LIKE '%jianpan%' OR client LIKE '%aikeyboard%' ORDER BY service, client LIMIT 60;"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                func col(_ i: Int32) -> String {
+                    guard let c = sqlite3_column_text(stmt, i) else { return "NULL" }
+                    return String(cString: c)
+                }
+                rows.append("  \(col(0)) | client=\(col(1)) | type=\(col(2)) | auth=\(col(3)) | reason=\(col(4)) | flags=\(col(5)) | indObj=\(col(6)) | last=\(col(7)) | csreqLen=\(col(8))")
             }
         } else {
-            out.append("无法读取")
+            let msg = sqlite3_errmsg(db).map { String(cString: $0) } ?? "unknown"
+            rows.append("  查询失败：\(msg)")
+        }
+        if let stmt { sqlite3_finalize(stmt) }
+
+        // 顺便看服务总数与名称，确认服务名是否存在
+        var services: [String] = []
+        var stmt2: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT DISTINCT service FROM access WHERE service LIKE '%Keyboard%' LIMIT 20;", -1, &stmt2, nil) == SQLITE_OK {
+            while sqlite3_step(stmt2) == SQLITE_ROW {
+                if let c = sqlite3_column_text(stmt2, 0) { services.append(String(cString: c)) }
+            }
+        }
+        if let stmt2 { sqlite3_finalize(stmt2) }
+
+        var lines = [head]
+        if openedPath != tccPath { lines.append("（读取自副本）") }
+        lines.append("keyboard 相关服务：\(services.isEmpty ? "无" : services.joined(separator: ", "))")
+        if rows.isEmpty {
+            lines.append("匹配行：无（没有任何 kTCCServiceKeyboardNetwork 或本 App 的记录）")
+        } else {
+            lines.append("匹配行 \(rows.count) 条：")
+            lines.append(contentsOf: rows)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - 修复
+
+    private func runRepair() {
+        guard !busy else { return }
+        busy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let out = repair()
+            DispatchQueue.main.async {
+                busy = false
+                lines = out
+                UIPasteboard.general.string = out.joined(separator: "\n")
+                copied = true
+            }
         }
     }
 
-    private func binaryEntitlementSummary(_ path: String) -> String {
+    private func repair() -> [String] {
+        var out: [String] = []
+        out.append("== 写入键盘网络授权（实验） ==")
+        out.append("before: preflight(主 App)=\(preflightDescription(service))")
+
+        // 1) 先尝试调用系统私有 API（需要 com.apple.private.tcc.manager）
+        if let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_NOW) {
+            if let sym = dlsym(handle, "TCCAccessSetForBundle") {
+                typealias Fn = @convention(c) (CFString, UnsafeMutableRawPointer?, Bool) -> Bool
+                let fn = unsafeBitCast(sym, to: Fn.self)
+                if let bundle = CFBundleCreate(kCFAllocatorDefault, Bundle.main.bundleURL as CFURL) {
+                    let ok = fn(service as CFString, Unmanaged.passUnretained(bundle).toOpaque(), true)
+                    out.append("TCCAccessSetForBundle(app) = \(ok)")
+                } else {
+                    out.append("CFBundleCreate 失败")
+                }
+            } else {
+                out.append("未找到 TCCAccessSetForBundle")
+            }
+        } else {
+            out.append("dlopen TCC.framework 失败")
+        }
+        out.append("after API: preflight(主 App)=\(preflightDescription(service))")
+
+        // 2) 直接写 TCC.db（备份 → 写入两条记录：主 App、扩展）
+        let fm = FileManager.default
+        if let group = fm.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) {
+            let backup = group.appendingPathComponent("tcc-backup.db")
+            try? fm.removeItem(at: backup)
+            if (try? fm.copyItem(atPath: tccPath, toPath: backup.path)) != nil {
+                out.append("已备份 TCC.db 到共享容器")
+            }
+        }
+
+        var db: OpaquePointer?
+        let rc = sqlite3_open_v2(tccPath, &db, SQLITE_OPEN_READWRITE, nil)
+        guard rc == SQLITE_OK, db != nil else {
+            let msg = db.flatMap { sqlite3_errmsg($0) }.map { String(cString: $0) } ?? "rc=\(rc)"
+            out.append("打开 TCC.db 读写失败：\(msg)")
+            if db != nil { sqlite3_close(db) }
+            out.append("after: preflight(主 App)=\(preflightDescription(service))")
+            return out
+        }
+        sqlite3_busy_timeout(db, 3000)
+        defer { sqlite3_close(db) }
+
+        out.append("writing row app: \(upsertRow(db: db!, client: appID))")
+        out.append("writing row ext: \(upsertRow(db: db!, client: extID))")
+
+        // 回读确认
+        out.append("readback: \(readRow(db: db!, client: appID))")
+        out.append("readback: \(readRow(db: db!, client: extID))")
+
+        // 3) 重启 tccd 让新记录生效
+        if let pid = findPid(named: "tccd") {
+            let r = kill(pid, SIGTERM)
+            out.append("tccd pid=\(pid) SIGTERM ret=\(r) errno=\(errno)")
+            if r != 0 {
+                let r2 = kill(pid, SIGKILL)
+                out.append("tccd SIGKILL ret=\(r2) errno=\(errno)")
+            }
+            usleep(1_500_000)
+        } else {
+            out.append("未找到 tccd 进程（可能无权限枚举）")
+        }
+
+        out.append("after: preflight(主 App)=\(preflightDescription(service))")
+        out.append("提示：请切一次键盘或重启手机后再试；若 preflight 仍非 0，把以上文字发我。")
+        return out
+    }
+
+    private func upsertRow(db: OpaquePointer, client: String) -> String {
+        // 先尝试 UPDATE
+        let update = "UPDATE access SET auth_value=2, auth_reason=4, csreq=NULL, last_modified=CAST(strftime('%s','now') AS INTEGER) WHERE service='\(service)' AND client='\(client)' AND client_type=0;"
+        if exec(db, update) {
+            if sqlite3_changes(db) > 0 { return "updated" }
+        } else {
+            return "update 失败：\(String(cString: sqlite3_errmsg(db)))"
+        }
+
+        // 没有现成行：优先克隆主 App 的行
+        if client != appID && rowExists(db, client: appID) {
+            let cols = tableColumns(db)
+            guard !cols.isEmpty else { return "读取表结构失败" }
+            let colList = cols.map { "\"\($0)\"" }.joined(separator: ",")
+            let exprs = cols.map { c -> String in
+                if c == "client" { return "'\(client)'" }
+                if c == "auth_value" { return "2" }
+                if c == "auth_reason" { return "4" }
+                if c == "csreq" { return "NULL" }
+                if c == "last_modified" { return "CAST(strftime('%s','now') AS INTEGER)" }
+                return "\"\(c)\""
+            }.joined(separator: ",")
+            let sql = "INSERT INTO access (\(colList)) SELECT \(exprs) FROM access WHERE service='\(service)' AND client='\(appID)' AND client_type=0 LIMIT 1;"
+            if exec(db, sql) { return "cloned from app row" }
+            return "clone 失败：\(String(cString: sqlite3_errmsg(db)))"
+        }
+
+        // 没有任何行可克隆：按表结构构造最小插入
+        let cols = tableColumns(db)
+        guard !cols.isEmpty else { return "读取表结构失败" }
+        let now = Int(Date().timeIntervalSince1970)
+        var names: [String] = []
+        var values: [String] = []
+        for c in cols {
+            switch c {
+            case "service": names.append(c); values.append("'\(service)'")
+            case "client": names.append(c); values.append("'\(client)'")
+            case "client_type": names.append(c); values.append("0")
+            case "auth_value": names.append(c); values.append("2")
+            case "auth_reason": names.append(c); values.append("4")
+            case "auth_version": names.append(c); values.append("1")
+            case "csreq": names.append(c); values.append("NULL")
+            case "policy_id": names.append(c); values.append("NULL")
+            case "indirect_object_identifier_type": names.append(c); values.append("0")
+            case "indirect_object_identifier": names.append(c); values.append("'UNUSED'")
+            case "indirect_object_code_identity": names.append(c); values.append("NULL")
+            case "flags": names.append(c); values.append("0")
+            case "last_modified": names.append(c); values.append("\(now)")
+            case "pid": names.append(c); values.append("NULL")
+            case "pid_version": names.append(c); values.append("NULL")
+            case "boot_uuid": names.append(c); values.append("'UNUSED'")
+            case "last_reminded": names.append(c); values.append("0")
+            default: break
+            }
+        }
+        let sql = "INSERT INTO access (\(names.map { "\"\($0)\"" }.joined(separator: ","))) VALUES (\(values.joined(separator: ",")));"
+        if exec(db, sql) { return "inserted" }
+        return "insert 失败：\(String(cString: sqlite3_errmsg(db)))"
+    }
+
+    private func tableColumns(_ db: OpaquePointer) -> [String] {
+        var cols: [String] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "PRAGMA table_info(access);", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                if let c = sqlite3_column_text(stmt, 1) { cols.append(String(cString: c)) }
+            }
+        }
+        if let stmt { sqlite3_finalize(stmt) }
+        return cols
+    }
+
+    private func rowExists(_ db: OpaquePointer, client: String) -> Bool {
+        var stmt: OpaquePointer?
+        var found = false
+        let sql = "SELECT 1 FROM access WHERE service='\(service)' AND client='\(client)' AND client_type=0 LIMIT 1;"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            found = sqlite3_step(stmt) == SQLITE_ROW
+        }
+        if let stmt { sqlite3_finalize(stmt) }
+        return found
+    }
+
+    private func readRow(_ db: OpaquePointer, client: String) -> String {
+        var stmt: OpaquePointer?
+        var result = "无记录"
+        let sql = "SELECT auth_value, auth_reason, length(csreq), last_modified FROM access WHERE service='\(service)' AND client='\(client)' AND client_type=0 LIMIT 1;"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, sqlite3_step(stmt) == SQLITE_ROW {
+            func col(_ i: Int32) -> String {
+                guard let c = sqlite3_column_text(stmt, i) else { return "NULL" }
+                return String(cString: c)
+            }
+            result = "auth=\(col(0)) reason=\(col(1)) csreqLen=\(col(2)) last=\(col(3))"
+        }
+        if let stmt { sqlite3_finalize(stmt) }
+        return result
+    }
+
+    private func exec(_ db: OpaquePointer, _ sql: String) -> Bool {
+        sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
+    }
+
+    private func findPid(named name: String) -> pid_t? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        let count = size / MemoryLayout<kinfo_proc>.stride
+        var procs = [kinfo_proc](repeating: kinfo_proc(), count: count)
+        guard sysctl(&mib, 3, &procs, &size, nil, 0) == 0 else { return nil }
+        let actual = size / MemoryLayout<kinfo_proc>.stride
+        for p in procs.prefix(actual) {
+            let comm = withUnsafeBytes(of: p.kp_proc.p_comm) { raw -> String in
+                let ptr = raw.bindMemory(to: CChar.self)
+                return String(cString: ptr.baseAddress!)
+            }
+            if comm == name { return p.kp_proc.p_pid }
+        }
+        return nil
+    }
+
+    // MARK: - TCC 私有 API 读取
+
+    private func tccHandle() -> UnsafeMutableRawPointer? {
+        dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_NOW)
+    }
+
+    private func preflightDescription(_ service: String) -> String {
+        guard let h = tccHandle(), let sym = dlsym(h, "TCCAccessPreflight") else { return "符号缺失" }
+        typealias Fn = @convention(c) (CFString, UnsafeRawPointer?) -> Int32
+        let fn = unsafeBitCast(sym, to: Fn.self)
+        let r = fn(service as CFString, nil)
+        let text: String
+        switch r {
+        case 0: text = "已授权(0)"
+        case 1: text = "拒绝/未授权(1)"
+        case 2: text = "未决定(2)"
+        default: text = "未知(\(r))"
+        }
+        return "\(text) raw=\(r)"
+    }
+
+    private func tccInfoForBundle(_ id: String) -> String {
+        guard let h = tccHandle(), let sym = dlsym(h, "TCCAccessCopyInformationForBundle") else { return "符号缺失" }
+        typealias Fn = @convention(c) (CFString) -> Unmanaged<CFArray>?
+        let fn = unsafeBitCast(sym, to: Fn.self)
+        guard let arr = fn(id as CFString) else { return "nil" }
+        let value = arr.takeRetainedValue()
+        let s = String(describing: value)
+        return String(s.prefix(600))
+    }
+
+    // MARK: - 其它
+
+    private func binaryEntitlementSummary(_ path: String, extraKeys: [String]) -> String {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
             return "无法读取二进制"
         }
-        // 直接扫描二进制里的 entitlement 键名（XML / DER / 二进制 plist 都含明文字符串）
         let text = String(decoding: data, as: UTF8.self)
-        let keys = [
+        var keys = [
             "platform-application",
             "com.apple.private.security.no-sandbox",
             "com.apple.private.security.no-container",
@@ -150,35 +423,7 @@ struct DiagnosticsView: View {
             "application-identifier",
             "get-task-allow"
         ]
-        var parts: [String] = []
-        for k in keys {
-            parts.append("\(k)=\(text.contains(k) ? "有" : "无")")
-        }
-        if let r = text.range(of: "<key>com.apple.security.application-groups</key>") {
-            let tail = text[r.upperBound...].prefix(160)
-            let cleaned = tail.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
-            parts.append("groups段=\(cleaned)")
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    private func collectMatches(_ value: Any, path: String, into hits: inout [String]) {
-        if let dict = value as? [String: Any] {
-            for (k, v) in dict {
-                let childPath = path.isEmpty ? k : path + "." + k
-                let kl = k.lowercased()
-                if kl.contains("jianpan") || kl.contains("aikeyboard") || kl.contains("openaccess") || kl.contains("fullaccess") {
-                    hits.append("  [key] \(childPath) = \(String(describing: v).prefix(200))")
-                }
-                if let s = v as? String, s.lowercased().contains("jianpan") || s.lowercased().contains("aikeyboard") {
-                    hits.append("  [val] \(childPath) = \(s.prefix(120))")
-                }
-                collectMatches(v, path: childPath, into: &hits)
-            }
-        } else if let arr = value as? [Any] {
-            for (i, v) in arr.enumerated() {
-                collectMatches(v, path: "\(path)[\(i)]", into: &hits)
-            }
-        }
+        keys.append(contentsOf: extraKeys)
+        return keys.map { "\($0)=\(text.contains($0) ? "有" : "无")" }.joined(separator: " · ")
     }
 }
