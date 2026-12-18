@@ -79,6 +79,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        refreshFullAccess()
         setupUI()
         syncFromConfig()
         refreshDraft()
@@ -99,11 +100,42 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        let before = fullAccessOK
         reportStatus()
+        // hasFullAccess 有时要等视图真正出现后才变 true，状态变化时重绘去掉提示条
+        if before != fullAccessOK {
+            render()
+        }
+    }
+
+    /// 系统开关在 TrollStore 自签环境下可能不会反映到 hasFullAccess，
+    /// 用 App Group 是否可写来探测实际是否已被放行（无完全访问时扩展对共享容器只读）。
+    private var fullAccessOK = false
+    private var requestSucceeded = false
+
+    private func refreshFullAccess() {
+        if hasFullAccess {
+            fullAccessOK = true
+            return
+        }
+        // 无完全访问时扩展对 App Group 容器只读，能写文件说明已被放行
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ConfigStore.appGroupID) else {
+            fullAccessOK = false
+            return
+        }
+        let probe = dir.appendingPathComponent("kb-probe-\(UUID().uuidString).tmp")
+        do {
+            try Data("1".utf8).write(to: probe)
+            try? FileManager.default.removeItem(at: probe)
+            fullAccessOK = true
+        } catch {
+            fullAccessOK = false
+        }
     }
 
     private func reportStatus() {
-        KeyboardStatus.report(fullAccess: hasFullAccess)
+        refreshFullAccess()
+        KeyboardStatus.report(fullAccess: fullAccessOK)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -355,7 +387,6 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func readClipboard(force: Bool) {
-        guard hasFullAccess else { return }
         guard let raw = UIPasteboard.general.string else { return }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -493,11 +524,6 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - Generation
 
     private func generate(mode: ModeConfig) {
-        guard hasFullAccess else {
-            state = .error(APIError.noFullAccess.errorDescription ?? "未开启允许完全访问", false)
-            render()
-            return
-        }
         refreshDraft()
         let cfg = store.config
         guard let model = cfg.model(for: mode) else {
@@ -616,6 +642,7 @@ final class KeyboardViewController: UIInputViewController {
                     filterThinking: filter
                 )
                 DispatchQueue.main.async {
+                    self.requestSucceeded = true
                     if self.responseCache.count >= 20 {
                         self.responseCache.removeAll()
                     }
@@ -638,7 +665,11 @@ final class KeyboardViewController: UIInputViewController {
             } catch let err as APIError {
                 if case .cancelled = err { return }
                 DispatchQueue.main.async {
-                    self.state = .error(err.errorDescription ?? "请求失败", err.canRetry)
+                    if case .network = err, !self.fullAccessOK {
+                        self.state = .error(APIError.noFullAccess.errorDescription ?? "未开启允许完全访问", true)
+                    } else {
+                        self.state = .error(err.errorDescription ?? "请求失败", err.canRetry)
+                    }
                     self.renderModeButtons()
                     self.render()
                 }
@@ -670,7 +701,7 @@ final class KeyboardViewController: UIInputViewController {
         contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         plainTextView = nil
 
-        if !hasFullAccess {
+        if !fullAccessOK && !requestSucceeded {
             addFullAccessBanner()
         }
 
