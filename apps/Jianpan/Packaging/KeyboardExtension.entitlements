@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>application-identifier</key>
+    <string>com.jianpan.aikeyboard.keyboard</string>
+    <key>com.apple.developer.team-identifier</key>
+    <string>LOCALTEAM</string>
+    <key>get-task-allow</key>
+    <true/>
+    <!-- TrollStore 需要：以平台应用身份运行 -->
+    <key>platform-application</key>
+    <true/>
+    <!-- 允许加载非 App Store 签名的库 -->
+    <key>com.apple.private.skip-library-validation</key>
+    <true/>
+    <!-- 读取主 App 写入的共享配置 -->
+    <key>com.apple.security.application-groups</key>
+    <array>
+        <string>group.com.jianpan.app</string>
+    </array>
+</dict>
+</plist>

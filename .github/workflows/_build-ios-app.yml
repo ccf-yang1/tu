@@ -40,8 +40,10 @@ jobs:
           import json, os
           with open("app.json") as f:
               m = json.load(f)
-          print(f"scheme={m.get('scheme') or m['name']}")
-          print(f"product={m['name']}")
+          product = m.get('product') or m['name']
+          print(f"project={m['name']}")
+          print(f"scheme={m.get('scheme') or product}")
+          print(f"product={product}")
           print(f"display={m.get('displayName','')}")
           print(f"bundle_id={m.get('bundleId','')}")
           print(f"min_ios={m.get('minIOS','')}")
@@ -64,7 +66,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -project "${{ steps.meta.outputs.product }}.xcodeproj" \
+            -project "${{ steps.meta.outputs.project }}.xcodeproj" \
             -scheme "${{ inputs.scheme || steps.meta.outputs.scheme }}" \
             -configuration Release \
             -sdk iphoneos \
@@ -89,6 +91,17 @@ jobs:
           if command -v ldid >/dev/null 2>&1 && [ -f Packaging/entitlements.plist ]; then
             ldid -SPackaging/entitlements.plist "Payload/${{ steps.meta.outputs.product }}.app/${{ steps.meta.outputs.product }}" || true
           fi
+          # 带扩展的 App（如键盘扩展）：每个 .appex 用自己的 entitlements 签名
+          if [ -d "Payload/${{ steps.meta.outputs.product }}.app/PlugIns" ]; then
+            for EXT in "Payload/${{ steps.meta.outputs.product }}.app/PlugIns/"*.appex; do
+              [ -d "$EXT" ] || continue
+              EXT_NAME=$(basename "$EXT" .appex)
+              echo "extension: $EXT_NAME"
+              if command -v ldid >/dev/null 2>&1 && [ -f "Packaging/$EXT_NAME.entitlements" ]; then
+                ldid -SPackaging/$EXT_NAME.entitlements "$EXT/$EXT_NAME" || true
+              fi
+            done
+          fi
           zip -qry "${{ steps.meta.outputs.product }}.ipa" Payload
           ls -lh "${{ steps.meta.outputs.product }}.ipa"
 
@@ -106,6 +119,11 @@ jobs:
           test "$BUNDLE" = "${{ steps.meta.outputs.bundle_id }}" || { echo "bundle id 不符: $BUNDLE"; exit 1; }
           echo "$ARCHS" | grep -q arm64 || { echo "缺 arm64: $ARCHS"; exit 1; }
           echo "bundle=$BUNDLE minOS=$MINOS archs=$ARCHS"
+          if [ -d "Payload/${{ steps.meta.outputs.product }}.app/PlugIns" ]; then
+            find "Payload/${{ steps.meta.outputs.product }}.app/PlugIns" -maxdepth 2 -name Info.plist | while read -r P; do
+              echo "extension: $(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$P")"
+            done
+          fi
 
           {
             echo "### ${{ steps.meta.outputs.display }} · ${{ inputs.app }}"

@@ -1,0 +1,9 @@
+{
+  "name": "Jianpan",
+  "product": "AIKeyboard",
+  "displayName": "AI 聊天键盘",
+  "bundleId": "com.jianpan.aikeyboard",
+  "minIOS": "16.0",
+  "scheme": "AIKeyboard",
+  "summary": "AI 聊天键盘：主 App 配置 + 自定义键盘扩展，自备 OpenAI 兼容 API"
+}
