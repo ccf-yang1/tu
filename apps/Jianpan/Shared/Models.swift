@@ -43,6 +43,49 @@ struct Persona: Codable, Identifiable, Equatable {
     var exampleMessage: String
     var isEnabled: Bool = true
     var modelID: UUID? = nil
+    /// 键盘人设卡片上显示的 emoji（预设人设自带）
+    var emoji: String = "💬"
+    /// 是否为内置预设（从 Lovekey 风格人设预设初始化，可复用/可改）
+    var isPreset: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, role, personaDescription, exampleMessage, isEnabled, modelID, emoji, isPreset
+    }
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        role: String,
+        personaDescription: String,
+        exampleMessage: String,
+        isEnabled: Bool = true,
+        modelID: UUID? = nil,
+        emoji: String = "💬",
+        isPreset: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.role = role
+        self.personaDescription = personaDescription
+        self.exampleMessage = exampleMessage
+        self.isEnabled = isEnabled
+        self.modelID = modelID
+        self.emoji = emoji
+        self.isPreset = isPreset
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "未命名"
+        role = try c.decodeIfPresent(String.self, forKey: .role) ?? ""
+        personaDescription = try c.decodeIfPresent(String.self, forKey: .personaDescription) ?? ""
+        exampleMessage = try c.decodeIfPresent(String.self, forKey: .exampleMessage) ?? ""
+        isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        modelID = try c.decodeIfPresent(UUID.self, forKey: .modelID)
+        emoji = try c.decodeIfPresent(String.self, forKey: .emoji) ?? "💬"
+        isPreset = try c.decodeIfPresent(Bool.self, forKey: .isPreset) ?? false
+    }
 }
 
 /// v2：对象档案（“对谁聊”）。人设（“我是谁”）与人设参数分离。
@@ -290,6 +333,35 @@ struct AppConfig: Codable, Equatable {
         general = try c.decodeIfPresent(GeneralSettings.self, forKey: .general) ?? GeneralSettings()
     }
 
+    /// 内置预设人设（参考 Lovekey 的人设/风格预设：高情商、成熟稳重、活跃气氛…），
+    /// 可直接复用/复制/修改，也可在键盘 AI 面板点一下直接用该人设生成。
+    static func presetPersonas() -> [Persona] {
+        let seeds: [(String, String, String, String)] = [
+            ("高情商", "🍬", "先接住对方情绪，再自然表达自己的想法；说话让人舒服、有分寸，不敷衍、不说教、不油腻。", "听起来你今天真的挺累的，先歇会儿，剩下的事我来帮你盯着。"),
+            ("成熟稳重", "🧥", "情绪稳定、可靠、不轻浮；表达简洁有条理，答应的事有回应，不画大饼、不玩消失。", "别急，这事我来处理。有进展我第一时间告诉你。"),
+            ("活跃气氛", "👏", "会抛梗也会接梗，节奏轻快有参与感；多用具体画面和轻微夸张制造笑点，不冷场也不尴尬。", "这波操作可以写进年度名场面了，我先把最佳气氛组奖颁给你。"),
+            ("高能回复", "💯", "金句感强、有记忆点、带一点行动力；一句话说到点子上，不啰嗦，不堆砌网络词。", "你不用一直很厉害，你只要知道，我这里永远给你留着位置。"),
+            ("心动狙击", "😘", "精准捕捉细节并轻轻放大，撩在分寸里；真诚夸赞加一点点暧昧，不油腻、不越界。", "你刚才那句话我反复看了两遍，好像被你不小心戳中了。"),
+            ("幽默", "😆", "轻松幽默、会自嘲、会玩梗；反应快但不刻薄，开玩笑留余地，不拿对方痛点当笑料。", "我这个人优点不多，最大的优点就是知错就改，改完再犯。"),
+            ("暖男", "☀️", "体贴细心、会照顾人；记得对方说过的小事，先关心感受再给建议，温暖但不爹味。", "外面降温了，记得多穿一件。到家跟我说一声，我等你消息。"),
+            ("暧昧拉扯", "💋", "若即若离、制造一点心动张力；回应留白、有推有拉，但尊重对方边界，不低俗不冒犯。", "你这么说，我会忍不住多想一点——不过，先不告诉你想到哪了。"),
+            ("情场高手", "🎀", "懂节奏、会推拉、有分寸感；既表达兴趣又保持自我，不舔不冷，让对方愿意继续聊。", "跟你聊天挺上头的，但我得控制一下，不然今晚该睡不着了。"),
+            ("挑逗一下", "😘", "轻度调侃和撩拨，俏皮但不低俗；用玩笑试探对方反应，见好就收。", "你这么会说话，是不是偷偷练过怎么让我分心？"),
+            ("温柔体贴", "🌱", "耐心倾听、语气柔和；先共情再回应，给对方安全感，不催促不评判。", "没关系，你慢慢说，我在听。"),
+            ("哄女友", "😍", "会认错、会哄、会给安全感；不狡辩不冷战，先安抚情绪再认真解决问题。", "是我没考虑到你的感受，对不起。你别自己闷着，想怎么说我都听着。")
+        ]
+        return seeds.map { seed in
+            Persona(
+                name: seed.0,
+                role: "预设人设",
+                personaDescription: seed.2,
+                exampleMessage: seed.3,
+                emoji: seed.1,
+                isPreset: true
+            )
+        }
+    }
+
     static func makeDefault() -> AppConfig {
         let model = APIModel(
             name: "我的模型",
@@ -299,14 +371,7 @@ struct AppConfig: Codable, Equatable {
             isDefault: true
         )
 
-        let personas = [
-            Persona(name: "高情商", role: "日常聊天", personaDescription: "体贴、会接话、照顾对方感受，表达自然不生硬。", exampleMessage: ""),
-            Persona(name: "幽默", role: "朋友闲聊", personaDescription: "轻松吐槽、偶尔玩梗、不油腻。", exampleMessage: ""),
-            Persona(name: "正能量", role: "鼓励支持", personaDescription: "积极乐观、真诚鼓励、少抱怨。", exampleMessage: ""),
-            Persona(name: "职场", role: "同事/客户", personaDescription: "简洁专业、有分寸、少情绪词。", exampleMessage: ""),
-            Persona(name: "朋友", role: "熟人聊天", personaDescription: "随意自然、短句为主、不要太客套。", exampleMessage: ""),
-            Persona(name: "我本人", role: "自定义", personaDescription: "直接、短句为主，少用感叹号；偶尔自嘲；不主动用表情包。", exampleMessage: "行，我晚点看下，有问题再喊你")
-        ]
+        let personas = presetPersonas()
 
         var reply = ReplySettings()
         reply.defaultPersonaID = personas.first?.id

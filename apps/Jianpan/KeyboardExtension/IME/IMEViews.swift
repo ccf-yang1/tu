@@ -16,6 +16,8 @@ enum IMEKeyEvent {
     case switchLayout
     case switchNineKey
     case pickPinyin
+    case selectFirstSyllable(String?)
+    case resetComposition
     case globeTap
     case globeLong(UIEvent?)
     case candidate(Int)
@@ -39,77 +41,55 @@ final class GlobeButton: UIButton {
     }
 }
 
-/// 候选条：拼音提示 + 26 键原串格 + 候选词（点选 / 长按降权）+ 翻页按钮
+/// 候选条（参考 Lovekey 打字界面）：首候选白底蓝字大字卡片，其余黑字，右侧 ⌄ 翻页
 final class CandidateBarView: UIView {
     var onEvent: ((IMEKeyEvent) -> Void)?
 
-    private let compositionLabel = UILabel()
-    private let rawButton = UIButton(type: .system)
     private let scroll = UIScrollView()
     private let stack = UIStackView()
-    private let pageButton = UIButton(type: .system)
+    private let moreButton = UIButton(type: .system)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = Theme.panel
-        layer.cornerRadius = 11
-        layer.borderWidth = 1
-        layer.borderColor = Theme.panelBorder.cgColor
-
-        compositionLabel.font = .systemFont(ofSize: 10, weight: .medium)
-        compositionLabel.textColor = Theme.mutedText
-        compositionLabel.lineBreakMode = .byTruncatingTail
-        compositionLabel.setContentHuggingPriority(.required, for: .horizontal)
-        compositionLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        compositionLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 46).isActive = true
-
-        rawButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
-        rawButton.setTitleColor(Theme.accent, for: .normal)
-        rawButton.contentEdgeInsets = UIEdgeInsets(top: 2, left: 4, bottom: 2, right: 4)
-        rawButton.setContentHuggingPriority(.required, for: .horizontal)
-        rawButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        rawButton.addAction(UIAction { [weak self] _ in
-            self?.onEvent?(.raw)
-        }, for: .touchUpInside)
+        backgroundColor = .clear
 
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.showsHorizontalScrollIndicator = false
+        scroll.showsVerticalScrollIndicator = false
         scroll.alwaysBounceHorizontal = false
         scroll.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        scroll.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .horizontal
-        stack.spacing = 0
+        stack.spacing = 6
         stack.alignment = .center
         scroll.addSubview(stack)
 
-        pageButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
-        pageButton.setTitleColor(Theme.mutedText, for: .normal)
-        pageButton.setContentHuggingPriority(.required, for: .horizontal)
-        pageButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        pageButton.addAction(UIAction { [weak self] _ in
+        moreButton.translatesAutoresizingMaskIntoConstraints = false
+        let symbol = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        moreButton.setImage(UIImage(systemName: "chevron.down", withConfiguration: symbol), for: .normal)
+        moreButton.tintColor = Theme.mutedText
+        moreButton.addAction(UIAction { [weak self] _ in
             self?.onEvent?(.nextPage)
         }, for: .touchUpInside)
 
-        let root = UIStackView(arrangedSubviews: [compositionLabel, rawButton, scroll, pageButton])
-        root.translatesAutoresizingMaskIntoConstraints = false
-        root.axis = .horizontal
-        root.spacing = 4
-        root.alignment = .center
-        addSubview(root)
-
+        addSubview(scroll)
+        addSubview(moreButton)
         NSLayoutConstraint.activate([
-            root.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            root.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
-            root.topAnchor.constraint(equalTo: topAnchor, constant: 2),
-            root.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            scroll.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -2),
+            scroll.topAnchor.constraint(equalTo: topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
+            stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
+            moreButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            moreButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            moreButton.widthAnchor.constraint(equalToConstant: 22),
+            moreButton.heightAnchor.constraint(equalToConstant: 34)
         ])
     }
 
@@ -118,43 +98,53 @@ final class CandidateBarView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(composing: String, raw: String?, candidates: [Candidate], page: Int, pageCount: Int) {
-        compositionLabel.text = composing
-        compositionLabel.isHidden = composing.isEmpty
-
-        rawButton.setTitle(raw, for: .normal)
-        rawButton.isHidden = (raw ?? "").isEmpty
-
-        if candidates.isEmpty {
-            pageButton.isHidden = true
-        } else {
-            pageButton.isHidden = false
-            pageButton.setTitle(pageCount > 1 ? "\(page + 1)/\(pageCount)" : "›", for: .normal)
-        }
-
+    func update(candidates: [Candidate], page: Int, pageCount: Int) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        scroll.setContentOffset(.zero, animated: false)
         if candidates.isEmpty {
+            moreButton.isHidden = true
             let label = UILabel()
-            label.text = composing.isEmpty ? "" : "无候选"
+            label.text = "输入拼音开始打字"
             label.font = .systemFont(ofSize: 13, weight: .regular)
             label.textColor = Theme.mutedText
             stack.addArrangedSubview(label)
             return
         }
+        moreButton.isHidden = false
+
         for (index, candidate) in candidates.enumerated() {
+            let isFirst = index == 0
+            let button = UIButton(type: .system)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.tag = index
             var cfg = UIButton.Configuration.plain()
             cfg.title = candidate.text
-            cfg.baseForegroundColor = Theme.keyLetterText
-            cfg.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
+            cfg.contentInsets = NSDirectionalEdgeInsets(
+                top: isFirst ? 6 : 4,
+                leading: isFirst ? 14 : 8,
+                bottom: isFirst ? 6 : 4,
+                trailing: isFirst ? 14 : 8
+            )
             cfg.titleLineBreakMode = .byTruncatingTail
-            let weight: UIFont.Weight = index == 0 ? .semibold : .regular
+            let textColor = isFirst ? Theme.accent : Theme.keyLetterText
+            let fontSize: CGFloat = isFirst ? 20 : 19
+            let weight: UIFont.Weight = isFirst ? .semibold : .medium
+            cfg.baseForegroundColor = textColor
             cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var out = incoming
-                out.font = UIFont.systemFont(ofSize: 17, weight: weight)
+                out.font = UIFont.systemFont(ofSize: fontSize, weight: weight)
+                out.foregroundColor = textColor
                 return out
             }
-            let button = UIButton(configuration: cfg)
-            button.tag = index
+            button.configuration = cfg
+            if isFirst {
+                button.backgroundColor = Theme.panel
+                button.layer.cornerRadius = 14
+                button.layer.shadowColor = UIColor.black.cgColor
+                button.layer.shadowOpacity = 0.08
+                button.layer.shadowOffset = CGSize(width: 0, height: 1.5)
+                button.layer.shadowRadius = 3
+            }
             button.addAction(UIAction { [weak self] _ in
                 self?.onEvent?(.candidate(index))
             }, for: .touchUpInside)
@@ -168,6 +158,68 @@ final class CandidateBarView: UIView {
     @objc private func handleCandidateLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, let tag = gesture.view?.tag else { return }
         onEvent?(.candidateLong(tag))
+    }
+}
+
+/// 九宫格左侧拼音栏：竖排显示当前数字串可匹配的首音节（min / nin / mi / ni）
+final class PinyinColumnView: UIView {
+    var onSelect: ((String?) -> Void)?
+
+    private let stack = UIStackView()
+    private var options: [String] = []
+    private var selected: String?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        translatesAutoresizingMaskIntoConstraints = false
+        backgroundColor = Theme.keyFunction
+        layer.cornerRadius = 12
+
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.distribution = .fillEqually
+        stack.alignment = .fill
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func update(options newOptions: [String], selected newSelected: String?) {
+        guard newOptions != options || newSelected != selected else { return }
+        options = newOptions
+        selected = newSelected
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        if newOptions.isEmpty {
+            let label = UILabel()
+            label.text = "拼音"
+            label.font = .systemFont(ofSize: 13, weight: .medium)
+            label.textColor = Theme.mutedText
+            label.textAlignment = .center
+            stack.addArrangedSubview(label)
+            return
+        }
+        for option in newOptions.prefix(4) {
+            let button = UIButton(type: .system)
+            button.setTitle(option, for: .normal)
+            let isSelected = (option == newSelected)
+            button.setTitleColor(isSelected ? Theme.accent : Theme.keyFunctionText, for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 15, weight: isSelected ? .bold : .medium)
+            button.addAction(UIAction { [weak self] _ in
+                let next: String? = (self?.selected == option) ? nil : option
+                self?.onSelect?(next)
+            }, for: .touchUpInside)
+            stack.addArrangedSubview(button)
+        }
     }
 }
 
@@ -275,6 +327,7 @@ final class IMEKeyboardView: UIView {
 
     private let candidateBar = CandidateBarView()
     private let keyPanel = KeyPanelView()
+    private let pinyinColumn = PinyinColumnView()
     private var candidateHeightConstraint: NSLayoutConstraint!
     private var keyTopConstraint: NSLayoutConstraint!
 
@@ -299,8 +352,11 @@ final class IMEKeyboardView: UIView {
         addSubview(keyPanel)
 
         candidateBar.onEvent = { [weak self] event in self?.onEvent?(event) }
+        pinyinColumn.onSelect = { [weak self] syllable in
+            self?.onEvent?(.selectFirstSyllable(syllable))
+        }
 
-        candidateHeightConstraint = candidateBar.heightAnchor.constraint(equalToConstant: 34)
+        candidateHeightConstraint = candidateBar.heightAnchor.constraint(equalToConstant: 42)
         keyTopConstraint = keyPanel.topAnchor.constraint(equalTo: candidateBar.bottomAnchor, constant: 5)
         NSLayoutConstraint.activate([
             candidateBar.topAnchor.constraint(equalTo: topAnchor),
@@ -330,15 +386,14 @@ final class IMEKeyboardView: UIView {
         }
         let showBar = state.isChinese
         candidateBar.isHidden = !showBar
-        candidateHeightConstraint.constant = showBar ? 34 : 0
-        keyTopConstraint.constant = showBar ? 5 : 0
+        candidateHeightConstraint.constant = showBar ? 42 : 0
+        keyTopConstraint.constant = showBar ? 4 : 0
         candidateBar.update(
-            composing: state.compositionDisplay,
-            raw: state.showsRawCell ? state.composing : nil,
             candidates: state.pageCandidates,
             page: state.page,
             pageCount: state.pageCount
         )
+        pinyinColumn.update(options: state.firstSyllableOptions, selected: state.forcedFirstSyllable)
     }
 
     // MARK: - Key factory
@@ -375,7 +430,7 @@ final class IMEKeyboardView: UIView {
         cfg.baseBackgroundColor = colors.bg
         cfg.baseForegroundColor = colors.fg
         cfg.cornerStyle = .fixed
-        cfg.background.cornerRadius = 10
+        cfg.background.cornerRadius = 12
         cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
         cfg.titleLineBreakMode = .byTruncatingTail
 
@@ -507,33 +562,36 @@ final class IMEKeyboardView: UIView {
 
         switch state.mode {
         case .chinese9:
-            let columns: [CGFloat] = [0.92, 1.18, 1.18, 1.18, 1.02]
+            // 参考 Lovekey 打字界面：5 列 × 4 行
+            // 左列：拼音候选竖栏（跨 3 行）+ 底部「符号」
+            // 中三列：'词 / ABC / DEF；GHI / JKL / MNO；PQRS / TUV / WXYZ；123 / 空格 / 中英
+            // 右列：⌫ / 重输 / 确定（跨两行）
+            let columns: [CGFloat] = [0.84, 1.06, 1.06, 1.06, 0.86]
             var cells: [GridCellSpec] = []
             func add(_ row: Int, _ col: Int, _ item: KeyItem, colSpan: Int = 1, rowSpan: Int = 1) {
                 cells.append(GridCellSpec(row: row, col: col, colSpan: colSpan, rowSpan: rowSpan, item: item))
             }
-            // 第 1 行：123 / ， / ABC(2) / DEF(3) / 删除
-            add(0, 0, functionKey("123", event: .symbols))
-            add(0, 1, punctuationKey())
+            // 左列拼音栏
+            add(0, 0, (pinyinColumn, 1), rowSpan: 3)
+            add(3, 0, functionKey("符号", event: .symbols, titleSize: 15))
+            // 第 1 行
+            add(0, 1, functionKey("'词", event: .pickPinyin, titleSize: 16))
             add(0, 2, digitKey("2", letters: "ABC"))
             add(0, 3, digitKey("3", letters: "DEF"))
-            add(0, 4, backspaceKey(weight: 1.05))
-            // 第 2 行：清空（清空输入框）/ GHI(4) / JKL(5) / MNO(6) / 中英
-            add(1, 0, functionKey("清空", event: .clearInput, titleSize: 14))
+            add(0, 4, backspaceKey(weight: 1))
+            // 第 2 行
             add(1, 1, digitKey("4", letters: "GHI"))
             add(1, 2, digitKey("5", letters: "JKL"))
             add(1, 3, digitKey("6", letters: "MNO"))
-            add(1, 4, functionKey("中/英", event: .toggleLanguage, titleSize: 14))
-            // 第 3 行：ABC(切 26 键) / PQRS(7) / TUV(8) / WXYZ(9) / 发送（跨两行）
-            add(2, 0, functionKey("ABC", event: .switchLayout, titleSize: 14))
+            add(1, 4, functionKey("重输", event: .resetComposition, titleSize: 14))
+            // 第 3 行 + 底部
             add(2, 1, digitKey("7", letters: "PQRS"))
             add(2, 2, digitKey("8", letters: "TUV"))
             add(2, 3, digitKey("9", letters: "WXYZ"))
-            add(2, 4, enterKey(title: enterTitle), rowSpan: 2)
-            // 第 4 行：地球键 / 选拼音 / 空格（跨两列）
-            add(3, 0, globeKey())
-            add(3, 1, functionKey("选拼音", event: .pickPinyin, titleSize: 13))
-            add(3, 2, spaceKey(), colSpan: 2)
+            add(2, 4, functionKey("确定", event: .enter, titleSize: 16), rowSpan: 2)
+            add(3, 1, functionKey("123", event: .symbols, titleSize: 15))
+            add(3, 2, spaceKey(), colSpan: 1)
+            add(3, 3, functionKey("中/英", event: .toggleLanguage, titleSize: 13))
 
             keyPanel.setGrid(columnWeights: columns, rows: 4, cells: cells)
 

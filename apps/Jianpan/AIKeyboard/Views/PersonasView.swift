@@ -6,7 +6,7 @@ struct PersonasView: View {
     var body: some View {
         List {
             Section {
-                Text("“人设”= 说话人的身份与风格（原来「模式/场景」已合并到这里）。键盘顶栏「人设」可随时切换；可给人设单独绑定模型，默认人设可改，自建人设可删。")
+                Text("“人设”= 说话人的身份与风格。键盘 AI 面板下方就是这些人设卡片：点哪个人设，就用哪个人设直接生成；可单独绑定模型；预设人设可直接修改，也可以复制成自己的再改。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -19,13 +19,20 @@ struct PersonasView: View {
                                 .fill(Color.accentColor.opacity(0.14))
                                 .frame(width: 34, height: 34)
                                 .overlay {
-                                    Text(String(persona.name.prefix(1)))
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundStyle(Color.accentColor)
+                                    Text(persona.emoji.isEmpty ? String(persona.name.prefix(1)) : persona.emoji)
+                                        .font(.system(size: 16, weight: .semibold))
                                 }
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(persona.name).font(.system(size: 15, weight: .semibold))
+                                    if persona.isPreset {
+                                        Text("预设")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .padding(.horizontal, 5).padding(.vertical, 2)
+                                            .background(Color.green.opacity(0.14))
+                                            .foregroundStyle(Color.green)
+                                            .clipShape(Capsule())
+                                    }
                                     if persona.id == store.config.replySettings.defaultPersonaID {
                                         Text("默认")
                                             .font(.system(size: 10, weight: .bold))
@@ -56,6 +63,24 @@ struct PersonasView: View {
                     }
                 } label: {
                     Label("新建人设", systemImage: "plus")
+                }
+                Menu {
+                    ForEach(AppConfig.presetPersonas()) { preset in
+                        Button("\(preset.emoji) \(preset.name) 同款") {
+                            store.update { cfg in
+                                cfg.personas.append(Persona(
+                                    name: "\(preset.name) 副本",
+                                    role: preset.role,
+                                    personaDescription: preset.personaDescription,
+                                    exampleMessage: preset.exampleMessage,
+                                    emoji: preset.emoji,
+                                    isPreset: false
+                                ))
+                            }
+                        }
+                    }
+                } label: {
+                    Label("从预设复制人设", systemImage: "square.on.square")
                 }
             }
 
@@ -93,6 +118,7 @@ struct PersonaEditorView: View {
             if let persona = store.config.personas.first(where: { $0.id == personaID }) {
                 Section("基础") {
                     TextField("名称", text: store.personaStringBinding(id: personaID, \.name))
+                    TextField("图标 Emoji", text: store.personaStringBinding(id: personaID, \.emoji))
                     TextField("角色定位", text: store.personaStringBinding(id: personaID, \.role))
                     TextField("示例消息（可选）", text: store.personaStringBinding(id: personaID, \.exampleMessage))
                 }

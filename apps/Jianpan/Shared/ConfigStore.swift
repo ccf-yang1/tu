@@ -118,8 +118,38 @@ final class ConfigStore: ObservableObject {
             copy.personas = AppConfig.makeDefault().personas
             changed = true
         }
+        // 内置预设人设（高情商 / 成熟稳重 / 活跃气氛…）：旧配置自动补齐，可复用可修改
+        let presets = AppConfig.presetPersonas()
+        let legacyDescriptions: Set<String> = [
+            "体贴、会接话、照顾对方感受，表达自然不生硬。",
+            "轻松吐槽、偶尔玩梗、不油腻。"
+        ]
+        for preset in presets {
+            if let index = copy.personas.firstIndex(where: { $0.name == preset.name }) {
+                var existing = copy.personas[index]
+                var mutated = false
+                if !existing.isPreset, existing.personaDescription.isEmpty || legacyDescriptions.contains(existing.personaDescription) || existing.role == "预设人设" {
+                    existing.isPreset = true
+                    existing.emoji = preset.emoji
+                    existing.role = preset.role
+                    existing.personaDescription = preset.personaDescription
+                    if existing.exampleMessage.isEmpty { existing.exampleMessage = preset.exampleMessage }
+                    mutated = true
+                } else if existing.emoji == "💬", existing.isPreset {
+                    existing.emoji = preset.emoji
+                    mutated = true
+                }
+                if mutated {
+                    copy.personas[index] = existing
+                    changed = true
+                }
+            } else {
+                copy.personas.append(preset)
+                changed = true
+            }
+        }
         if copy.replySettings.defaultPersonaID == nil {
-            copy.replySettings.defaultPersonaID = copy.personas.first?.id
+            copy.replySettings.defaultPersonaID = copy.personas.first(where: { $0.name == "高情商" })?.id ?? copy.personas.first?.id
             changed = true
         }
         // 默认每次给多条候选（4 条）；UI 只能调 3...5，旧的 1 条值自动修回 4

@@ -17,8 +17,8 @@ final class PinyinEngine {
     private var syllableSet: Set<String> = []
     private var t9ToSyllables: [String: [String]] = [:]
     private var t9PrefixLetters: [String: [String]] = [:]
-    /// 每多切一个音节扣一次 log(总频次)，避免两音节切分总是赢过单音节
-    private var segmentPenalty: Double = 16
+    /// 音节切分打分：基于音节频次的 log 概率（归一化到最大权重附近），避免长串被迫切成极少数生僻长音节
+    private var maxSyllableWeight: Double = 1
 
     private var userFreq: [String: Int] = [:]
     private var saveWorkItem: DispatchWorkItem?
@@ -39,10 +39,11 @@ final class PinyinEngine {
 
     private func buildTables() {
         let syllableItems = dict.syllables()
-        let totalWeight = syllableItems.reduce(0.0) { $0 + exp($1.weight) }
-        segmentPenalty = log(max(2.0, totalWeight))
+        maxSyllableWeight = syllableItems.map { $0.weight }.max() ?? 1
+        let nonStandard: Set<String> = ["ng", "n", "m", "hm", "hng"]
         for item in syllableItems {
             syllableWeight[item.syllable] = item.weight
+            guard !nonStandard.contains(item.syllable) else { continue }
             syllableSet.insert(item.syllable)
             let code = T9Mapper.digits(for: item.syllable)
             t9ToSyllables[code, default: []].append(item.syllable)
@@ -86,112 +87,98 @@ final class PinyinEngine {
         guard !letters.isEmpty else { return [] }
         let cacheKey = "l:\(letters):\(limit)"
         if let cached = candidateCache[cacheKey] { return cached }
-        let capped = String(letters.prefix(64))
+        let capped = String(letters.prefix(96))
 
         var results: [Candidate] = []
-        let segs = segment(capped, maxPaths: 3)
+        let segs = segmentLetters(capped, limit: 10)
         for (idx, seg) in segs.enumerated() {
-            if seg.count >= 3, idx < 2 {
-                // 整句：按音节序列做词级 DP，拼出可直接上屏的整句候选
-                addSentence(syllables: seg, results: &results, scoreBase: 2.4 + 0.15 * Double(seg.count))
+            let base = 2.45 - 0.05 * Double(idx)
+            if seg.count >= 2 {
+                addSentenceVariants(syllables: seg, results: &results, scoreBase: base)
             }
-            addExact(segments: seg, results: &results, exactBonus: 2.4)
+            addExact(segments: seg, results: &results, exactBonus: base - 0.1)
         }
-        // 前缀补全：即使最后一节还没拼完整（nih / niha）也能出词
-        if capped.count >= 2, capped.count <= 24 {
-            addPrefix(flat: capped, results: &results, limit: 10, scoreBase: 1.25)
+        // 尾部未完成音节前缀（nih / niha）：按最后一个合法位置补全
+        if capped.count >= 2 {
+            addLetterTailCompletions(capped, results: &results)
         }
         let out = finalize(results, limit: limit)
         storeCache(cacheKey, out)
         return out
     }
 
-    /// 9 键：数字串 → 候选（数字串展开为合法音节序列 → 整句 / 整词 / 尾部未完成音节前缀）
-    func candidates(digits raw: String, limit: Int = 30) -> [Candidate] {
-        let digits = String(raw.filter { $0 >= "2" && $0 <= "9" }.prefix(48))
+    /// 9 键：数字串 → 候选（多切分 → 整句 / 整词 / 单字 / 尾部补全）
+    /// - Parameters:
+    ///   - firstSyllable: 左侧拼音栏强制首音节（如 min / nin / mi / ni）
+    ///   - preferred: 「选拼音」指定的整串切分（syllables joined "'"）
+    func candidates(digits raw: String, limit: Int = 30, firstSyllable: String? = nil, preferred: String? = nil) -> [Candidate] {
+        let digits = String(raw.filter { $0 >= "2" && $0 <= "9" }.prefix(96))
         guard !digits.isEmpty else { return [] }
-        let cacheKey = "d:\(digits):\(limit)"
+        let cacheKey = "d:\(digits):\(limit):\(firstSyllable ?? "-"):\(preferred ?? "-")"
         if let cached = candidateCache[cacheKey] { return cached }
         let chars = Array(digits)
-        let n = chars.count
 
-        var states = Array(repeating: [(score: Double, syllables: [String])](), count: n + 1)
-        states[0] = [(0, [])]
-        let maxStatesPerSlot = 24
-        for i in 0..<n {
-            guard !states[i].isEmpty else { continue }
-            if states[i].count > 12 {
-                states[i].sort { $0.score > $1.score }
-                states[i] = Array(states[i].prefix(6))
-            }
-            let maxLen = min(6, n - i)
-            for len in 1...maxLen {
-                let code = String(chars[i..<(i + len)])
-                guard let syls = t9ToSyllables[code], !syls.isEmpty else { continue }
-                let target = i + len
-                for syl in syls.prefix(3) {
-                    let w = weight(syl)
-                    let add = w - segmentPenalty - 0.35
-                    for st in states[i] {
-                        guard states[target].count < maxStatesPerSlot else { break }
-                        states[target].append((st.score + add, st.syllables + [syl]))
-                    }
-                    if states[target].count >= maxStatesPerSlot { break }
-                }
+        var segs = segmentDigits(chars, limit: 12, firstSyllable: firstSyllable)
+        if let preferred, !preferred.isEmpty {
+            let pref = preferred.split(separator: "'").map(String.init)
+            if !pref.isEmpty, pref.joined().count == digits.count {
+                segs.removeAll { $0.joined(separator: "'") == preferred }
+                segs.insert(pref, at: 0)
             }
         }
 
         var results: [Candidate] = []
-        var complete = states[n]
-        complete.sort { $0.score > $1.score }
-        var seenKeys = Set<String>()
-        var used = 0
-        for st in complete {
-            let key = st.syllables.joined(separator: "'")
-            guard seenKeys.insert(key).inserted else { continue }
-            let bonus = 2.4 + 0.15 * Double(st.syllables.count)
-            if st.syllables.count >= 3, used < 3 {
-                addSentence(syllables: st.syllables, results: &results, scoreBase: bonus)
+        for (idx, seg) in segs.enumerated() {
+            let base = 2.55 - 0.02 * Double(idx)
+            if seg.count >= 2 {
+                addSentenceVariants(syllables: seg, results: &results, scoreBase: base)
             }
-            addExact(segments: st.syllables, results: &results, exactBonus: bonus)
-            let flat = st.syllables.joined()
-            if used < 2, flat.count >= 2, flat.count <= 12 {
-                addPrefix(flat: flat, results: &results, limit: 8, scoreBase: 1.25)
+            addExact(segments: seg, results: &results, exactBonus: base - 0.08)
+        }
+
+        // 前缀补全（已输入完整音节但没选词：niha → 你好…）
+        for seg in segs.prefix(3) {
+            let flat = seg.joined()
+            if seg.count < 6, flat.count >= 2, flat.count <= 14 {
+                addPrefix(flat: flat, results: &results, limit: 8, scoreBase: 1.9)
             }
-            used += 1
-            if used >= 6 { break }
         }
 
         // 尾部未完成音节：digits[pos...] 只是某个音节数字编码的前缀
-        if n >= 2 {
-            for pos in max(1, n - 5)..<n {
-                let remaining = n - pos
-                guard remaining <= 5, !states[pos].isEmpty else { continue }
-                let partialCode = String(chars[pos..<n])
-                guard let variants = t9PrefixLetters[partialCode], !variants.isEmpty else { continue }
-                var baseStates = states[pos]
-                if baseStates.count > 4 {
-                    baseStates.sort { $0.score > $1.score }
-                    baseStates = Array(baseStates.prefix(2))
-                }
-                for st in baseStates {
-                    let prevFlat = st.syllables.joined()
-                    for variant in variants.prefix(3) {
-                        let flat = prevFlat + variant
-                        guard flat.count <= 24 else { continue }
-                        addPrefix(
-                            flat: flat,
-                            results: &results,
-                            limit: 4,
-                            scoreBase: 1.15 + 0.08 * st.score
-                        )
-                    }
-                }
-            }
-        }
+        addDigitTailCompletions(chars, segs: segs, results: &results)
+
         let out = finalize(results, limit: limit)
         storeCache(cacheKey, out)
         return out
+    }
+
+    /// 整串切分选项（「选拼音」列表），如 min's'lu'hu's'lo'g'ni'mo
+    func segmentationOptions(digits raw: String, limit: Int = 8) -> [String] {
+        let digits = String(raw.filter { $0 >= "2" && $0 <= "9" }.prefix(96))
+        guard !digits.isEmpty else { return [] }
+        let segs = segmentDigits(Array(digits), limit: limit, firstSyllable: nil)
+        return segs.map { $0.joined(separator: "'") }
+    }
+
+    /// 左侧拼音栏：按当前数字串前缀可匹配的合法音节（最多 6 个）
+    func firstSyllableOptions(digits raw: String, limit: Int = 6) -> [String] {
+        let digits = String(raw.filter { $0 >= "2" && $0 <= "9" }.prefix(96))
+        guard !digits.isEmpty else { return [] }
+        let chars = Array(digits)
+        var found: [(String, Double)] = []
+        var seen = Set<String>()
+        for len in 1...min(6, chars.count) {
+            let code = String(chars[0..<len])
+            guard let list = t9ToSyllables[code] else { continue }
+            for syl in list.prefix(4) where seen.insert(syl).inserted {
+                found.append((syl, weight(syl)))
+            }
+        }
+        found.sort { a, b in
+            if a.1 != b.1 { return a.1 > b.1 }
+            return a.0.count < b.0.count
+        }
+        return found.prefix(limit).map { $0.0 }
     }
 
     private func storeCache(_ key: String, _ value: [Candidate]) {
@@ -199,80 +186,269 @@ final class PinyinEngine {
         candidateCache[key] = value
     }
 
-    /// 音节序列 → 整句候选：dp 选择词频最高的分词组合并拼成文本
-    private func addSentence(syllables: [String], results: inout [Candidate], scoreBase: Double) {
-        let n = syllables.count
-        guard n >= 2, n <= 24 else { return }
-        var dp: [(score: Double, text: String)?] = Array(repeating: nil, count: n + 1)
-        dp[0] = (0, "")
-        for i in 0..<n {
-            guard let cur = dp[i] else { continue }
-            let maxJ = min(n, i + 4)
-            for j in (i + 1)...maxJ {
-                let key = syllables[i..<j].joined(separator: "'")
-                let isSingle = (j == i + 1)
-                let words = dict.lookup(key: key, limit: isSingle ? 4 : 3)
-                if !words.isEmpty {
-                    for word in words.prefix(isSingle ? 3 : 2) {
-                        let add = 0.35 * log1p(Double(word.freq)) + 0.2 * Double(j - i - 1)
-                        let score = cur.score + add
-                        if dp[j] == nil || dp[j]!.score < score {
-                            dp[j] = (score, cur.text + word.word)
-                        }
-                    }
-                } else if isSingle, let ch = dict.singleChars(for: syllables[i]).first {
-                    let score = cur.score + 0.3 * log1p(Double(ch.freq))
-                    if dp[j] == nil || dp[j]!.score < score {
-                        dp[j] = (score, cur.text + ch.char)
-                    }
-                }
-            }
-        }
-        guard let best = dp[n], !best.text.isEmpty else { return }
-        let count = syllables.joined().count
-        let score = scoreBase + best.score - 0.03 * Double(count) - segmentPenalty * 0.02
-        results.append(Candidate(
-            text: best.text,
-            pinyin: syllables.joined(separator: "'"),
-            score: score
-        ))
+    /// 音节切分代价：偏向常见音节 + 轻微音节数惩罚（保证长串也能保留多种切分）
+    private func syllableCost(_ syllable: String) -> Double {
+        let normalized = max(0, maxSyllableWeight - weight(syllable))
+        return -(0.38 + min(1.8, normalized * 0.11)) - 0.12
     }
 
     // MARK: - Segmentation
 
-    private func segment(_ letters: String, maxPaths: Int) -> [[String]] {
-        let chars = Array(letters.prefix(64))
+    private func segmentDigits(_ chars: [Character], limit: Int, firstSyllable: String?) -> [[String]] {
         let n = chars.count
         guard n > 0 else { return [] }
-        var states = Array(repeating: [(score: Double, path: [String])](), count: n + 1)
+        var states = Array(repeating: [(score: Double, sylls: [String])](), count: n + 1)
         states[0] = [(0, [])]
+        let maxStatesPerSlot = 80
         for i in 0..<n {
             guard !states[i].isEmpty else { continue }
-            if states[i].count > 8 {
+            if states[i].count > 28 {
                 states[i].sort { $0.score > $1.score }
-                states[i] = Array(states[i].prefix(4))
+                states[i] = Array(states[i].prefix(24))
             }
-            let maxLen = min(6, n - i)
-            for len in 1...maxLen {
-                let syl = String(chars[i..<(i + len)])
-                guard syllableSet.contains(syl) else { continue }
-                let add = weight(syl) - segmentPenalty - 0.35
-                for st in states[i] {
-                    states[i + len].append((st.score + add, st.path + [syl]))
+            for len in 1...min(6, n - i) {
+                let code = String(chars[i..<(i + len)])
+                guard let options = t9ToSyllables[code], !options.isEmpty else { continue }
+                let target = i + len
+                for syl in options.prefix(8) {
+                    if i == 0, let firstSyllable, syl != firstSyllable { continue }
+                    let add = syllableCost(syl)
+                    for st in states[i] {
+                        if states[target].count >= maxStatesPerSlot { break }
+                        states[target].append((st.score + add, st.sylls + [syl]))
+                    }
                 }
             }
         }
-        var end = states[n]
-        end.sort { $0.score > $1.score }
-        var seen = Set<String>()
+        return diversify(paths: states[n], limit: limit)
+    }
+
+    private func segmentLetters(_ letters: String, limit: Int) -> [[String]] {
+        let chars = Array(letters)
+        let n = chars.count
+        guard n > 0 else { return [] }
+        var states = Array(repeating: [(score: Double, sylls: [String])](), count: n + 1)
+        states[0] = [(0, [])]
+        let maxStatesPerSlot = 72
+        for i in 0..<n {
+            guard !states[i].isEmpty else { continue }
+            if states[i].count > 24 {
+                states[i].sort { $0.score > $1.score }
+                states[i] = Array(states[i].prefix(18))
+            }
+            for len in 1...min(6, n - i) {
+                let syl = String(chars[i..<(i + len)])
+                guard syllableSet.contains(syl) else { continue }
+                let add = syllableCost(syl)
+                let target = i + len
+                for st in states[i] {
+                    if states[target].count >= maxStatesPerSlot { break }
+                    states[target].append((st.score + add, st.sylls + [syl]))
+                }
+            }
+        }
+        return diversify(paths: states[n], limit: limit)
+    }
+
+    /// 去重 + 保证不同音节数各保留一条（长串不会只剩少数生僻长音节切分）
+    private func diversify(paths: [(score: Double, sylls: [String])], limit: Int) -> [[String]] {
+        let sorted = paths.sorted { $0.score > $1.score }
         var out: [[String]] = []
-        for item in end {
-            let key = item.path.joined(separator: "'")
+        var seen = Set<String>()
+        var seenCounts = Set<Int>()
+        for item in sorted {
+            let key = item.sylls.joined(separator: "'")
             guard seen.insert(key).inserted else { continue }
-            out.append(item.path)
-            if out.count >= maxPaths { break }
+            if !seenCounts.contains(item.sylls.count) {
+                seenCounts.insert(item.sylls.count)
+                out.append(item.sylls)
+                if out.count >= limit { break }
+            }
+        }
+        if out.count < limit {
+            for item in sorted {
+                let key = item.sylls.joined(separator: "'")
+                guard !out.contains(where: { $0.joined(separator: "'") == key }) else { continue }
+                out.append(item.sylls)
+                if out.count >= limit { break }
+            }
         }
         return out
+    }
+
+    // MARK: - Sentence
+
+    /// 音节序列 → 多个整句候选（词级 beam DP，保留最优 + 若干备选）
+    private func addSentenceVariants(syllables: [String], results: inout [Candidate], scoreBase: Double) {
+        let n = syllables.count
+        guard n >= 2, n <= 40 else { return }
+        var dp = Array(repeating: [(score: Double, text: String)](), count: n + 1)
+        dp[0] = [(0, "")]
+        for i in 0..<n {
+            guard !dp[i].isEmpty else { continue }
+            if dp[i].count > 4 {
+                dp[i].sort { $0.score > $1.score }
+                dp[i] = Array(dp[i].prefix(3))
+            }
+            let maxJ = min(n, i + 4)
+            for j in (i + 1)...maxJ {
+                let key = syllables[i..<j].joined(separator: "'")
+                let isSingle = (j == i + 1)
+                var options: [(text: String, add: Double)] = []
+                if isSingle {
+                    // 单音节优先按单字表打分；多字词组命中时给词组加权
+                    let words = dict.lookup(key: key, limit: 3)
+                    for w in words.prefix(2) where w.word.count >= 2 {
+                        options.append((w.word, 0.45 * log1p(Double(w.freq)) + 0.6))
+                    }
+                    if options.isEmpty {
+                        for ch in dict.singleChars(for: syllables[i]).prefix(3) {
+                            options.append((ch.char, 0.24 * log1p(Double(ch.freq))))
+                        }
+                    }
+                } else {
+                    for w in dict.lookup(key: key, limit: 3).prefix(2) {
+                        let bonus = 0.75 + 0.25 * Double(j - i - 1)
+                        options.append((w.word, 0.45 * log1p(Double(w.freq)) + bonus))
+                    }
+                    // 多音节段没命中词时，拆成单字兜底（由 DP 后续自然补齐）
+                    if options.isEmpty {
+                        var text = ""
+                        var add = 0.0
+                        var ok = true
+                        for idx in i..<j {
+                            if let ch = dict.singleChars(for: syllables[idx]).first {
+                                text += ch.char
+                                add += 0.24 * log1p(Double(ch.freq))
+                            } else {
+                                ok = false
+                                break
+                            }
+                        }
+                        if ok, !text.isEmpty { options.append((text, add)) }
+                    }
+                }
+                guard !options.isEmpty else { continue }
+                for st in dp[i] {
+                    for opt in options {
+                        let candidate = (score: st.score + opt.add, text: st.text + opt.text)
+                        if dp[j].count < 12 {
+                            dp[j].append(candidate)
+                        } else if let worst = dp[j].indices.min(by: { dp[j][$0].score < dp[j][$1].score }),
+                                  dp[j][worst].score < candidate.score {
+                            dp[j][worst] = candidate
+                        }
+                    }
+                }
+            }
+        }
+        guard !dp[n].isEmpty else { return }
+        dp[n].sort { $0.score > $1.score }
+        var seen = Set<String>()
+        var rank = 0
+        for item in dp[n] where rank < 2 {
+            guard seen.insert(item.text).inserted else { continue }
+            // 按平均字频打分（不按总长累加），避免「多音节生僻字」靠字数压过高频词
+            let avg = item.score / Double(max(1, item.text.count))
+            let lengthBonus = 0.2 * Double(max(0, min(8, syllables.count) - 2))
+            let score = scoreBase + 1.15 * avg + lengthBonus - 0.06 * Double(rank)
+            results.append(Candidate(
+                text: item.text,
+                pinyin: syllables.joined(separator: "'"),
+                score: score
+            ))
+            rank += 1
+        }
+    }
+
+    // MARK: - Tail completion
+
+    private func addDigitTailCompletions(_ chars: [Character], segs: [[String]], results: inout [Candidate]) {
+        let n = chars.count
+        guard n >= 2 else { return }
+        // 优先使用最佳切分；若整串无法完整切分（如末尾落在 5/7/9），退回最长可切分前缀
+        let bestSeg = segs.first
+        var baseSeg: [String] = []
+        var baseFlat = ""
+        var usedDigits = 0
+        if let bestSeg {
+            baseSeg = bestSeg
+            baseFlat = bestSeg.joined()
+            usedDigits = baseFlat.count
+        }
+        if usedDigits == 0 {
+            // 找最长可完整切分的前缀（只回看末尾 6 位，避免长串反复 DP）
+            let lower = max(1, n - 6)
+            outer: for cut in stride(from: n - 1, through: lower, by: -1) {
+                let prefixDigits = Array(chars[0..<cut])
+                let segsPrefix = segmentDigits(prefixDigits, limit: 1, firstSyllable: nil)
+                if let first = segsPrefix.first {
+                    baseSeg = first
+                    baseFlat = first.joined()
+                    usedDigits = cut
+                    break outer
+                }
+            }
+        }
+        guard !baseFlat.isEmpty, usedDigits < n else { return }
+        let tailCode = String(chars[usedDigits..<n])
+        guard let variants = t9PrefixLetters[tailCode], !variants.isEmpty else { return }
+        for variant in variants.prefix(4) {
+            let flat = baseFlat + variant
+            guard flat.count <= 30 else { continue }
+            addPrefix(flat: flat, results: &results, limit: 6, scoreBase: 2.2)
+            // 完整句子 + 未完成尾音节的补全词
+            if baseSeg.count >= 2, baseSeg.count <= 12 {
+                let syls = baseSeg + [variant]
+                addSentenceVariants(syllables: syls, results: &results, scoreBase: 2.0)
+            }
+        }
+        // 最后一节可能还没输完（646 也可能是 6464 的前缀）：仅对较短输入做，避免拖慢
+        guard n <= 9 else { return }
+        var total = 0
+        var prefixSylls: [String] = []
+        for syl in baseSeg {
+            if usedDigits < n, total >= usedDigits - (n - usedDigits) { break }
+            prefixSylls.append(syl)
+            total += syl.count
+        }
+        guard total == usedDigits, total < n else { return }
+        let tail2 = String(chars[total..<n])
+        guard let variants2 = t9PrefixLetters[tail2], !variants2.isEmpty else { return }
+        let prefixFlat = prefixSylls.joined()
+        for variant in variants2.prefix(3) {
+            let flat = prefixFlat + variant
+            guard flat.count <= 24 else { continue }
+            addPrefix(flat: flat, results: &results, limit: 4, scoreBase: 1.8)
+        }
+    }
+
+    private func addLetterTailCompletions(_ letters: String, results: inout [Candidate]) {
+        let chars = Array(letters)
+        let n = chars.count
+        guard n >= 2 else { return }
+        for pos in max(1, n - 6)..<n {
+            let prefix = String(chars[0..<pos])
+            let tail = String(chars[pos..<n])
+            // 如果 prefix 本身能完整切分，尝试把尾字母补成音节
+            var prefixFlat = ""
+            var bestScore = -Double.infinity
+            for seg in segmentLetters(prefix, limit: 4) {
+                let sc = seg.reduce(0.0) { $0 + syllableCost($1) }
+                if sc > bestScore {
+                    bestScore = sc
+                    prefixFlat = seg.joined()
+                }
+            }
+            guard !prefixFlat.isEmpty else { continue }
+            // 尾字母可能是某个音节的前缀
+            let candidatesSyl = syllableSet.filter { $0.hasPrefix(tail) }.sorted { weight($0) > weight($1) }.prefix(3)
+            for syl in candidatesSyl {
+                let flat = prefixFlat + syl
+                guard flat.count <= 26 else { continue }
+                addPrefix(flat: flat, results: &results, limit: 4, scoreBase: 1.9)
+            }
+        }
     }
 
     // MARK: - Lookup helpers
@@ -290,11 +466,12 @@ final class PinyinEngine {
             }
         }
         let key = segments.joined(separator: "'")
+        let wordBonus = segments.count > 1 ? 0.7 : 0.0
         for word in dict.lookup(key: key, limit: 12) {
             results.append(Candidate(
                 text: word.word,
                 pinyin: word.pinyin,
-                score: exactBonus + 0.45 * log1p(Double(word.freq))
+                score: exactBonus + 0.45 * log1p(Double(word.freq)) + wordBonus
             ))
         }
     }

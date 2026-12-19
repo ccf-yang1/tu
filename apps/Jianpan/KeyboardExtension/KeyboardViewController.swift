@@ -32,6 +32,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private var heightConstraint: NSLayoutConstraint!
     private var topBarHeightConstraint: NSLayoutConstraint!
+    private var aiLayoutReady = false
+    private var presetGridSignature = ""
+    private var displayComposing = false
     private var aiRenderWork: DispatchWorkItem?
     private var aiLastRenderAt = Date.distantPast
     private var lastAIStreamingRender = false
@@ -51,11 +54,19 @@ final class KeyboardViewController: UIInputViewController {
     private let toastStack = UIStackView()
     private let toastLabel = UILabel()
 
-    // AI 层持久化滚动容器（避免每次流式更新重建 ScrollView 导致无法滚动/位置丢失）
-    private let aiHeaderHost = UIView()
+    // 顶部展示条（白底：打字态显示拼音串，AI 态显示场景提示）
+    private let displayLabel = UILabel()
+    private let displayCursor = UIView()
+    private let displayClearButton = UIButton(type: .system)
+
+    // AI 层持久化视图（参考 Lovekey：工具行 / 来源卡片 / 人设宫格 / 右侧动作列）
+    private let aiToolbarHost = UIView()
+    private let aiSourceHost = UIView()
+    private let aiRightHost = UIStackView()
     private let aiScroll = UIScrollView()
     private let aiContent = UIStackView()
-    private var aiHeaderHeight: NSLayoutConstraint!
+    private let aiResultsHost = UIStackView()
+    private let aiPresetGrid = UIStackView()
     private var pendingScrollReset = true
 
     // MARK: - Lifecycle
@@ -152,7 +163,7 @@ final class KeyboardViewController: UIInputViewController {
             background.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        heightConstraint = view.heightAnchor.constraint(equalToConstant: 300)
+        heightConstraint = view.heightAnchor.constraint(equalToConstant: 360)
         heightConstraint.priority = UILayoutPriority(999)
         heightConstraint.isActive = true
 
@@ -162,7 +173,59 @@ final class KeyboardViewController: UIInputViewController {
         rootStack.alignment = .fill
         view.addSubview(rootStack)
 
+        // 顶部白色圆角展示条
         topBarHost.translatesAutoresizingMaskIntoConstraints = false
+        topBarHost.backgroundColor = Theme.panel
+        topBarHost.layer.cornerRadius = 14
+        topBarHost.layer.borderWidth = 1
+        topBarHost.layer.borderColor = Theme.panelBorder.cgColor
+        topBarHost.layer.shadowColor = UIColor.black.cgColor
+        topBarHost.layer.shadowOpacity = 0.06
+        topBarHost.layer.shadowOffset = CGSize(width: 0, height: 1)
+        topBarHost.layer.shadowRadius = 3
+        topBarHost.isUserInteractionEnabled = true
+
+        displayLabel.translatesAutoresizingMaskIntoConstraints = false
+        displayLabel.numberOfLines = 1
+        displayLabel.lineBreakMode = .byTruncatingTail
+        displayLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        displayLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        displayLabel.isUserInteractionEnabled = true
+        displayLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(displayBarTapped)))
+        topBarHost.addSubview(displayLabel)
+
+        displayCursor.translatesAutoresizingMaskIntoConstraints = false
+        displayCursor.backgroundColor = Theme.accent
+        displayCursor.layer.cornerRadius = 1
+        displayCursor.setContentHuggingPriority(.required, for: .horizontal)
+        displayCursor.setContentCompressionResistancePriority(.required, for: .horizontal)
+        topBarHost.addSubview(displayCursor)
+
+        var clearCfg = UIButton.Configuration.plain()
+        clearCfg.image = UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular))
+        clearCfg.baseForegroundColor = UIColor.systemGray3
+        clearCfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+        displayClearButton.configuration = clearCfg
+        displayClearButton.translatesAutoresizingMaskIntoConstraints = false
+        displayClearButton.addAction(UIAction { [weak self] _ in
+            self?.displayClearTapped()
+        }, for: .touchUpInside)
+        topBarHost.addSubview(displayClearButton)
+
+        NSLayoutConstraint.activate([
+            displayLabel.leadingAnchor.constraint(equalTo: topBarHost.leadingAnchor, constant: 14),
+            displayLabel.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
+            displayCursor.leadingAnchor.constraint(equalTo: displayLabel.trailingAnchor, constant: 2),
+            displayCursor.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
+            displayCursor.widthAnchor.constraint(equalToConstant: 2),
+            displayCursor.heightAnchor.constraint(equalToConstant: 20),
+            displayCursor.trailingAnchor.constraint(lessThanOrEqualTo: displayClearButton.leadingAnchor, constant: -6),
+            displayClearButton.trailingAnchor.constraint(equalTo: topBarHost.trailingAnchor, constant: -8),
+            displayClearButton.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
+            displayClearButton.widthAnchor.constraint(equalToConstant: 34),
+            displayClearButton.heightAnchor.constraint(equalToConstant: 34)
+        ])
+
         bodyHost.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(topBarHost)
         rootStack.addArrangedSubview(bodyHost)
@@ -179,10 +242,10 @@ final class KeyboardViewController: UIInputViewController {
         }
         aiLayer.isHidden = true
 
-        topBarHeightConstraint = topBarHost.heightAnchor.constraint(equalToConstant: 34)
+        topBarHeightConstraint = topBarHost.heightAnchor.constraint(equalToConstant: 46)
         NSLayoutConstraint.activate([
-            rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
-            rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
+            rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
+            rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
             rootStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
             rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
             topBarHeightConstraint
@@ -226,8 +289,8 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private let baseKeyboardHeight: CGFloat = 300
-    private let aiKeyboardHeight: CGFloat = 356
+    private let baseKeyboardHeight: CGFloat = 366
+    private let aiKeyboardHeight: CGFloat = 386
 
     private func renderAll() {
         aiRenderWork?.cancel()
@@ -237,16 +300,13 @@ final class KeyboardViewController: UIInputViewController {
             setHeight(baseKeyboardHeight)
             baseLayer.isHidden = false
             aiLayer.isHidden = true
-            topBarHeightConstraint.constant = 34
         } else {
-            // AI 面板更高：给输入内容 / 选区展示区和结果区留足高度
             setHeight(aiKeyboardHeight)
             baseLayer.isHidden = true
             aiLayer.isHidden = false
-            // AI 顶栏（帮我回 / 帮我改 / 翻译）加高一点，更好点按
-            topBarHeightConstraint.constant = 44
         }
-        renderTopBar()
+        topBarHeightConstraint.constant = 46
+        updateDisplayBar()
         if layer == .base {
             renderBase()
         } else {
@@ -333,14 +393,14 @@ final class KeyboardViewController: UIInputViewController {
             readClipboardIntoContext(announce: false)
         } else {
             hasNewClipboard = true
-            renderTopBar()
+            refreshChrome()
         }
     }
 
     private func readClipboardIntoContext(announce: Bool = true) {
         guard let raw = clipboard.readText(), !raw.isEmpty else {
             hasNewClipboard = false
-            renderTopBar()
+            refreshChrome()
             return
         }
         hasNewClipboard = false
@@ -357,10 +417,11 @@ final class KeyboardViewController: UIInputViewController {
                 contextMessages.removeFirst(contextMessages.count - limit)
             }
         }
-        renderTopBar()
         if layer == .base {
-            renderIME()
+            // 参考 Lovekey：复制消息后自动进入 AI 面板，直接点人设生成
+            openAI(tab: lastAITab)
         } else {
+            refreshChrome()
             renderAI()
         }
         if announce {
@@ -371,162 +432,388 @@ final class KeyboardViewController: UIInputViewController {
     private func clearContext() {
         contextMessages.removeAll()
         if layer == .ai {
+            refreshChrome()
             renderAI()
         }
     }
 
     // MARK: - Top Bar
 
-    private func renderTopBar() {
-        topBarHost.subviews.forEach { $0.removeFromSuperview() }
-        let bar: UIStackView
+    // MARK: - Top Display Bar & AI Chrome
 
+    private func refreshChrome() {
+        updateDisplayBar()
+        if layer == .ai {
+            renderAIToolbar()
+            renderAISource()
+        }
+    }
+
+    /// 顶部展示条：打字态显示带 ' 的拼音串；AI 态显示「粘贴对话后选择回复方式」等提示
+    private func updateDisplayBar() {
         if layer == .base {
-            // 对象与人设合并为一个入口（都打开同一个对象与人设面板）
-            let profileButton = UIFactory.pill(
-                profileTitle(),
-                foreground: Theme.accent,
-                background: Theme.panel,
-                fontSize: 11,
-                insets: NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
-            )
-            profileButton.addAction(UIAction { [weak self] _ in
-                self?.presentPersonaSheet()
-            }, for: .touchUpInside)
-            profileButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            profileButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-
-            let spacer = UIView()
-            spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-            var items: [UIView] = [profileButton, spacer]
-
-            if hasNewClipboard {
-                let readPill = UIFactory.pill(
-                    "新剪贴板 · 读取",
-                    foreground: .white,
-                    background: Theme.accent,
-                    fontSize: 11,
-                    insets: NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
-                )
-                readPill.addAction(UIAction { [weak self] _ in
-                    self?.readClipboardIntoContext()
-                }, for: .touchUpInside)
-                items.append(readPill)
+            if ime.hasComposition {
+                let text = ime.compositionDisplay.isEmpty ? ime.composing : ime.compositionDisplay
+                displayLabel.text = text
+                displayLabel.font = .systemFont(ofSize: 18, weight: .semibold)
+                displayLabel.textColor = Theme.keyLetterText
+                displayLabel.lineBreakMode = .byTruncatingHead
+                displayComposing = true
+            } else {
+                displayLabel.text = "输入拼音开始打字…"
+                displayLabel.font = .systemFont(ofSize: 15, weight: .regular)
+                displayLabel.textColor = Theme.mutedText
+                displayLabel.lineBreakMode = .byTruncatingTail
+                displayComposing = false
             }
-
-            let aiTitle = coordinator.hasResult ? "AI •" : "AI"
-            let aiButton = UIFactory.pill(
-                aiTitle,
-                foreground: .white,
-                background: Theme.accent,
-                fontSize: 12,
-                weight: .bold,
-                insets: NSDirectionalEdgeInsets(top: 5, leading: 12, bottom: 5, trailing: 12)
-            )
-            aiButton.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                // 只打开 AI 面板，不自动发请求；点「开始生成」才请求
-                self.openAI(tab: self.lastAITab)
-            }, for: .touchUpInside)
-            items.append(aiButton)
-
-            let collapse = UIFactory.pill(
-                "收起",
-                foreground: Theme.mutedText,
-                background: Theme.panel,
-                fontSize: 11,
-                insets: NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
-            )
-            collapse.addAction(UIAction { [weak self] _ in
-                self?.dismissKeyboard()
-            }, for: .touchUpInside)
-            items.append(collapse)
-
-            bar = UIFactory.hstack(items, spacing: 5)
         } else {
-            // 顶栏按钮按使用频率分级：
-            // 1) 模式切换（帮我回 / 帮我改 / 翻译）最常用 → 最高最宽，占满剩余空间
-            // 2) 「切换」人设/对象次常用 → 中等宽度，只显示「切换」二字不占地方
-            // 3) 「键盘」回到正常打字 → 中等偏小
-            // 4) 「清空」低频 → 最小最矮
-            let keyboardButton = UIFactory.pill(
-                "键盘",
-                foreground: Theme.accent,
-                background: Theme.panel,
-                fontSize: 12,
-                weight: .semibold,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 11, bottom: 6, trailing: 11)
-            )
-            keyboardButton.addAction(UIAction { [weak self] _ in
-                self?.exitAI(cancel: true)
-            }, for: .touchUpInside)
-            keyboardButton.setContentHuggingPriority(.required, for: .horizontal)
-            keyboardButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-            keyboardButton.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            let text: String
+            switch aiTab {
+            case .reply:
+                if contextMessages.isEmpty {
+                    text = "👇 在键盘粘贴对话后，选择回复方式"
+                } else {
+                    text = "已读取 \(contextMessages.count) 条消息 · 点人设直接生成"
+                }
+            case .rewrite:
+                let trimmed = draftSnapshot.trimmingCharacters(in: .whitespacesAndNewlines)
+                text = trimmed.isEmpty ? "输入你想说的话，我们帮你优化" : draftSnapshot
+            case .translate:
+                let trimmed = draftSnapshot.trimmingCharacters(in: .whitespacesAndNewlines)
+                text = trimmed.isEmpty ? "输入要翻译的内容，点人设直接生成" : draftSnapshot
+            }
+            displayLabel.text = text
+            displayLabel.font = .systemFont(ofSize: 16, weight: .semibold)
+            displayLabel.textColor = Theme.accent
+            displayLabel.lineBreakMode = .byTruncatingTail
+            displayComposing = false
+        }
+        displayCursor.isHidden = (displayLabel.text ?? "").isEmpty
+    }
 
-            let clear = UIFactory.pill(
-                "清空",
-                foreground: Theme.mutedText,
-                background: Theme.panel,
-                fontSize: 10.5,
-                weight: .medium,
-                insets: NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
-            )
-            clear.addAction(UIAction { [weak self] _ in
-                self?.clearInputBox()
-            }, for: .touchUpInside)
-            clear.setContentHuggingPriority(.required, for: .horizontal)
-            clear.setContentCompressionResistancePriority(.required, for: .horizontal)
-            clear.heightAnchor.constraint(equalToConstant: 28).isActive = true
+    @objc private func displayBarTapped() {
+        if layer == .base {
+            if ime.hasComposition {
+                showPinyinPicker()
+            } else {
+                openAI(tab: lastAITab)
+            }
+        } else {
+            if aiTab == .reply, contextMessages.isEmpty {
+                readClipboardIntoContext()
+            }
+        }
+    }
 
-            let segment = UISegmentedControl(items: KeyboardTab.allCases.map { $0.title })
-            segment.translatesAutoresizingMaskIntoConstraints = false
-            segment.selectedSegmentIndex = KeyboardTab.allCases.firstIndex(of: aiTab) ?? 0
-            segment.backgroundColor = Theme.panel
-            segment.selectedSegmentTintColor = Theme.accent
-            segment.setTitleTextAttributes([
-                .foregroundColor: Theme.mutedText,
-                .font: UIFont.systemFont(ofSize: 12.5, weight: .medium)
-            ], for: .normal)
-            segment.setTitleTextAttributes([
-                .foregroundColor: UIColor.white,
-                .font: UIFont.systemFont(ofSize: 12.5, weight: .semibold)
-            ], for: .selected)
-            segment.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            segment.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            segment.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            segment.addAction(UIAction { [weak self, weak segment] _ in
-                guard let self else { return }
-                self.aiTabChanged(index: segment?.selectedSegmentIndex ?? 0)
-            }, for: .valueChanged)
+    private func displayClearTapped() {
+        if layer == .base {
+            if ime.hasComposition {
+                ime.clearComposition()
+                refreshIME()
+                updateDisplayBar()
+            }
+        } else if aiTab == .reply {
+            if !contextMessages.isEmpty {
+                clearContext()
+            } else {
+                clearInputBox()
+            }
+        } else {
+            clearInputBox()
+        }
+    }
 
-            let profileButton = UIFactory.pill(
-                "切换",
-                foreground: Theme.accent,
-                background: Theme.panel,
-                fontSize: 12,
-                weight: .semibold,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-            )
-            profileButton.addAction(UIAction { [weak self] _ in
-                self?.presentPersonaSheet()
-            }, for: .touchUpInside)
-            profileButton.setContentHuggingPriority(.required, for: .horizontal)
-            profileButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-            profileButton.heightAnchor.constraint(equalToConstant: 32).isActive = true
+    private func makeCircleIconButton(_ symbol: String, tint: UIColor = Theme.accent, action: @escaping () -> Void) -> UIButton {
+        var cfg = UIButton.Configuration.filled()
+        cfg.baseBackgroundColor = Theme.panel
+        cfg.baseForegroundColor = tint
+        cfg.cornerStyle = .capsule
+        let symbolCfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        cfg.image = UIImage(systemName: symbol, withConfiguration: symbolCfg)
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+        let button = UIButton(configuration: cfg)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.07
+        button.layer.shadowOffset = CGSize(width: 0, height: 1)
+        button.layer.shadowRadius = 2
+        button.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return button
+    }
 
-            bar = UIFactory.hstack([keyboardButton, clear, segment, profileButton], spacing: 5)
+    private func tabSymbol(_ tab: KeyboardTab) -> String {
+        switch tab {
+        case .reply: return "bubble.left.fill"
+        case .rewrite: return "sparkles"
+        case .translate: return "character.book.closed"
+        }
+    }
+
+    /// AI 工具行（参考 Lovekey）：键盘按钮 + 当前任务胶囊 + 其他任务圆形图标 + 亲密度 + 下拉
+    private func renderAIToolbar() {
+        aiToolbarHost.subviews.forEach { $0.removeFromSuperview() }
+        var items: [UIView] = []
+
+        let keyboardButton = makeCircleIconButton("keyboard") { [weak self] in
+            self?.exitAI(cancel: true)
+        }
+        items.append(keyboardButton)
+
+        let allTabs = KeyboardTab.allCases
+        let selectedIndex = allTabs.firstIndex(of: aiTab) ?? 0
+        // 当前任务胶囊在最左，其余任务圆形图标跟在后面
+        let ordered = [allTabs[selectedIndex]] + allTabs.filter { $0 != aiTab }
+        for (index, tab) in ordered.enumerated() {
+            if index == 0 {
+                let pill = UIFactory.pill(
+                    tab.title,
+                    foreground: Theme.accent,
+                    background: Theme.accentSoft,
+                    fontSize: 12.5,
+                    weight: .semibold,
+                    insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+                )
+                // 胶囊里加图标：用 image + title
+                var cfg = pill.configuration
+                let symbolCfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+                cfg?.image = UIImage(systemName: tabSymbol(tab), withConfiguration: symbolCfg)
+                cfg?.imagePadding = 4
+                cfg?.baseForegroundColor = Theme.accent
+                cfg?.baseBackgroundColor = Theme.accentSoft
+                pill.configuration = cfg
+                pill.layer.borderWidth = 1
+                pill.layer.borderColor = Theme.accent.withAlphaComponent(0.55).cgColor
+                pill.heightAnchor.constraint(equalToConstant: 34).isActive = true
+                items.append(pill)
+            } else {
+                let circle = makeCircleIconButton(tabSymbol(tab), tint: Theme.mutedText) { [weak self] in
+                    self?.aiTabChanged(index: allTabs.firstIndex(of: tab) ?? 0)
+                }
+                items.append(circle)
+            }
         }
 
-        topBarHost.addSubview(bar)
+        if aiTab == .translate {
+            let target = UIFactory.pill(
+                "→ \(store.config.general.translateTarget)",
+                foreground: .systemTeal,
+                background: Theme.panel,
+                fontSize: 11,
+                weight: .semibold,
+                insets: NSDirectionalEdgeInsets(top: 5, leading: 8, bottom: 5, trailing: 8)
+            )
+            target.addAction(UIAction { [weak self] _ in
+                self?.showTranslateTargetPicker()
+            }, for: .touchUpInside)
+            target.setContentHuggingPriority(.required, for: .horizontal)
+            target.setContentCompressionResistancePriority(.required, for: .horizontal)
+            items.append(target)
+        }
+
+        let spacer = UIView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        items.append(spacer)
+
+        let intimacy = Int((store.selectedObject.intimacy * 100).rounded())
+        let heart = UIFactory.pill(
+            "♥ \(intimacy)%",
+            foreground: .systemPink,
+            background: Theme.panel,
+            fontSize: 11,
+            weight: .semibold,
+            insets: NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
+        )
+        heart.addAction(UIAction { [weak self] _ in
+            self?.presentPersonaSheet()
+        }, for: .touchUpInside)
+        heart.setContentHuggingPriority(.required, for: .horizontal)
+        heart.setContentCompressionResistancePriority(.required, for: .horizontal)
+        items.append(heart)
+
+        let chevron = makeCircleIconButton("chevron.down", tint: Theme.mutedText) { [weak self] in
+            self?.presentPersonaSheet()
+        }
+        items.append(chevron)
+
+        let row = UIFactory.hstack(items, spacing: 4)
+        aiToolbarHost.addSubview(row)
         NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: topBarHost.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: topBarHost.trailingAnchor),
-            bar.topAnchor.constraint(equalTo: topBarHost.topAnchor, constant: 3),
-            bar.bottomAnchor.constraint(equalTo: topBarHost.bottomAnchor, constant: -3)
+            row.leadingAnchor.constraint(equalTo: aiToolbarHost.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: aiToolbarHost.trailingAnchor),
+            row.topAnchor.constraint(equalTo: aiToolbarHost.topAnchor),
+            row.bottomAnchor.constraint(equalTo: aiToolbarHost.bottomAnchor)
         ])
+    }
+
+    /// AI 来源卡片：帮我回 = 最新剪贴板消息；帮我改 / 翻译 = 输入框内容
+    private func renderAISource() {
+        aiSourceHost.subviews.forEach { $0.removeFromSuperview() }
+        let card = UIView()
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.backgroundColor = Theme.panel
+        card.layer.cornerRadius = 14
+        card.layer.borderWidth = 1
+        card.layer.borderColor = Theme.panelBorder.cgColor
+        card.layer.shadowColor = UIColor.black.cgColor
+        card.layer.shadowOpacity = 0.05
+        card.layer.shadowOffset = CGSize(width: 0, height: 1)
+        card.layer.shadowRadius = 2
+        card.isUserInteractionEnabled = true
+
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.font = .systemFont(ofSize: 18, weight: .semibold)
+        label.numberOfLines = 2
+        label.lineBreakMode = .byTruncatingTail
+
+        var fullText = ""
+        switch aiTab {
+        case .reply:
+            let latest = contextMessages.last?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if latest.isEmpty {
+                label.text = "粘贴对方消息后显示在这里"
+                label.font = .systemFont(ofSize: 15, weight: .medium)
+                label.textColor = Theme.mutedText
+            } else {
+                label.text = latest
+                label.textColor = Theme.accent
+                fullText = latest
+            }
+        case .rewrite, .translate:
+            let usesSelection = !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let source = usesSelection ? selectedTextSnapshot : draftSnapshot
+            let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                label.text = aiTab == .rewrite ? "在输入框打字后显示待改写内容" : "在输入框打字后显示待翻译内容"
+                label.font = .systemFont(ofSize: 15, weight: .medium)
+                label.textColor = Theme.mutedText
+            } else {
+                label.text = usesSelection ? "已选 \(selectedTextSnapshot.count) 字：\(source)" : source
+                label.textColor = aiTab == .translate ? .systemTeal : Theme.accent
+                fullText = source
+            }
+        }
+
+        card.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -10),
+            label.centerYAnchor.constraint(equalTo: card.centerYAnchor)
+        ])
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(sourceCardTapped(_:)))
+        card.addGestureRecognizer(tap)
+        sourceCardTapText = fullText
+
+        aiSourceHost.addSubview(card)
+        NSLayoutConstraint.activate([
+            card.leadingAnchor.constraint(equalTo: aiSourceHost.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: aiSourceHost.trailingAnchor),
+            card.topAnchor.constraint(equalTo: aiSourceHost.topAnchor),
+            card.bottomAnchor.constraint(equalTo: aiSourceHost.bottomAnchor)
+        ])
+    }
+
+    private var sourceCardTapText: String = ""
+
+    @objc private func sourceCardTapped(_ gesture: UITapGestureRecognizer) {
+        if aiTab == .reply {
+            readClipboardIntoContext()
+        } else if !sourceCardTapText.isEmpty {
+            showFullText(sourceCardTapText)
+        }
+    }
+
+    private func renderAIPresetGridIfNeeded() {
+        let personas = store.config.personas.filter { $0.isEnabled }
+        let activeID = currentPersona()?.id
+        let signature = personas.map { "\($0.id.uuidString)|\($0.name)|\($0.emoji)" }.joined(separator: ";") + "#\(activeID?.uuidString ?? "")"
+        if signature == presetGridSignature { return }
+        presetGridSignature = signature
+
+        aiPresetGrid.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        guard !personas.isEmpty else {
+            aiPresetGrid.addArrangedSubview(UIFactory.label("还没有可用人设，请到主 App 添加", size: 12, color: .secondaryLabel, lines: 2))
+            return
+        }
+
+        let columns = 3
+        var index = 0
+        while index < personas.count {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 6
+            row.distribution = .fillEqually
+            row.alignment = .fill
+            for _ in 0..<columns {
+                if index < personas.count {
+                    let persona = personas[index]
+                    let card = makePresetCard(persona, selected: persona.id == activeID)
+                    row.addArrangedSubview(card)
+                    index += 1
+                } else {
+                    let placeholder = UIView()
+                    placeholder.translatesAutoresizingMaskIntoConstraints = false
+                    row.addArrangedSubview(placeholder)
+                }
+            }
+            row.heightAnchor.constraint(equalToConstant: 46).isActive = true
+            aiPresetGrid.addArrangedSubview(row)
+        }
+    }
+
+    private func makePresetCard(_ persona: Persona, selected: Bool) -> UIButton {
+        let button = UIButton(type: .system)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        var cfg = UIButton.Configuration.filled()
+        cfg.baseBackgroundColor = selected ? Theme.accent : Theme.panel
+        cfg.baseForegroundColor = selected ? .white : Theme.keyLetterText
+        cfg.cornerStyle = .fixed
+        cfg.background.cornerRadius = 14
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6)
+        cfg.titleLineBreakMode = .byTruncatingTail
+        let title = "\(persona.emoji) \(persona.name)"
+        cfg.title = title
+        let color: UIColor = selected ? .white : Theme.keyLetterText
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var out = incoming
+            out.font = UIFont.systemFont(ofSize: 14.5, weight: .semibold)
+            out.foregroundColor = color
+            return out
+        }
+        button.configuration = cfg
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = selected ? 0.16 : 0.06
+        button.layer.shadowOffset = CGSize(width: 0, height: 1)
+        button.layer.shadowRadius = 2
+        button.addAction(UIAction { [weak self] _ in
+            self?.handlePresetTap(persona)
+        }, for: .touchUpInside)
+        return button
+    }
+
+    private func handlePresetTap(_ persona: Persona) {
+        selectPersona(persona)
+        refreshDraft()
+        startGeneration(trigger: .tapChip, personaOverride: persona)
+    }
+
+    private func selectPersona(_ persona: Persona) {
+        let objectID = store.selectedObject.id
+        store.update { cfg in
+            cfg.replySettings.defaultPersonaID = persona.id
+            if let index = cfg.objects.firstIndex(where: { $0.id == objectID }) {
+                cfg.objects[index].personaID = persona.id
+            }
+        }
+        presetGridSignature = ""
+        refreshChrome()
+        if layer == .ai {
+            renderAI()
+        }
     }
 
     // MARK: - Base Layer (P1 九宫格 / 26 键拼音键盘)
@@ -641,6 +928,16 @@ final class KeyboardViewController: UIInputViewController {
         case .pickPinyin:
             showPinyinPicker()
 
+        case .selectFirstSyllable(let syllable):
+            ime.setFirstSyllable(syllable)
+            refreshIME()
+            updateDisplayBar()
+
+        case .resetComposition:
+            ime.clearComposition()
+            refreshIME()
+            updateDisplayBar()
+
         case .globeTap:
             advanceToNextInputMode()
 
@@ -678,6 +975,7 @@ final class KeyboardViewController: UIInputViewController {
     private func refreshIME() {
         guard layer == .base else { return }
         renderIME()
+        updateDisplayBar()
     }
 
     /// 中/英切换：英文模式内 0.26s 内连点两下 = 大写锁定
@@ -766,8 +1064,8 @@ final class KeyboardViewController: UIInputViewController {
             showToast("当前没有可选的拼音", duration: 1.5)
             return
         }
-        let sheet = UIAlertController(title: "选拼音", message: "当前输入 \(ime.composing)", preferredStyle: .actionSheet)
-        let allTitle = (ime.pinyinFilter == nil ? "✓ " : "") + "全部候选"
+        let sheet = UIAlertController(title: "选拼音 / 分词", message: "当前输入 \(ime.compositionDisplay)", preferredStyle: .actionSheet)
+        let allTitle = (ime.pinyinFilter == nil ? "✓ " : "") + "自动切分"
         sheet.addAction(UIAlertAction(title: allTitle, style: .default) { [weak self] _ in
             guard let self else { return }
             self.ime.setPinyinFilter(nil)
@@ -829,7 +1127,7 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - Generation
 
-    private func startGeneration(trigger: Trigger) {
+    private func startGeneration(trigger: Trigger, personaOverride: Persona? = nil) {
         guard !restrictedMode else {
             showToast("未开启「允许完全访问」，AI 暂不可用（打字仍可用）", duration: 2.5)
             renderAI()
@@ -840,9 +1138,10 @@ final class KeyboardViewController: UIInputViewController {
         guard !pair.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             coordinator.showIdle(tab: aiTab)
             showToast(emptyInputHint(for: aiTab), duration: 2.5)
+            refreshChrome()
             return
         }
-        guard let persona = currentPersona() else {
+        guard let persona = personaOverride ?? currentPersona() else {
             showToast("还没有可用人设，请到主 App 添加", duration: 2.5)
             return
         }
@@ -880,7 +1179,7 @@ final class KeyboardViewController: UIInputViewController {
             refreshFullAccess()
         }
         guard layer == .ai else {
-            renderTopBar()
+            refreshChrome()
             return
         }
         if coordinator.isStreaming {
@@ -922,12 +1221,28 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - AI Layer
 
     private func ensureAILayout() {
-        guard aiScroll.superview !== aiLayer else { return }
+        guard !aiLayoutReady || aiScroll.superview !== aiLayer else { return }
+        aiLayoutReady = true
         aiLayer.subviews.forEach { $0.removeFromSuperview() }
+        aiContent.removeFromSuperview()
+        aiResultsHost.removeFromSuperview()
+        aiPresetGrid.removeFromSuperview()
 
-        aiHeaderHost.translatesAutoresizingMaskIntoConstraints = false
-        aiHeaderHost.backgroundColor = .clear
-        aiLayer.addSubview(aiHeaderHost)
+        aiToolbarHost.translatesAutoresizingMaskIntoConstraints = false
+        aiToolbarHost.backgroundColor = .clear
+        aiLayer.addSubview(aiToolbarHost)
+
+        aiSourceHost.translatesAutoresizingMaskIntoConstraints = false
+        aiSourceHost.backgroundColor = .clear
+        aiLayer.addSubview(aiSourceHost)
+
+        aiRightHost.translatesAutoresizingMaskIntoConstraints = false
+        aiRightHost.axis = .vertical
+        aiRightHost.spacing = 5
+        aiRightHost.distribution = .fillEqually
+        aiRightHost.alignment = .fill
+        aiLayer.addSubview(aiRightHost)
+        buildAIRightColumn()
 
         aiScroll.translatesAutoresizingMaskIntoConstraints = false
         aiScroll.showsVerticalScrollIndicator = true
@@ -944,16 +1259,40 @@ final class KeyboardViewController: UIInputViewController {
         aiContent.alignment = .fill
         aiScroll.addSubview(aiContent)
 
-        aiHeaderHeight = aiHeaderHost.heightAnchor.constraint(equalToConstant: 0)
+        aiResultsHost.translatesAutoresizingMaskIntoConstraints = false
+        aiResultsHost.axis = .vertical
+        aiResultsHost.spacing = 6
+        aiResultsHost.alignment = .fill
+
+        aiPresetGrid.translatesAutoresizingMaskIntoConstraints = false
+        aiPresetGrid.axis = .vertical
+        aiPresetGrid.spacing = 6
+        aiPresetGrid.alignment = .fill
+
+        aiContent.addArrangedSubview(aiResultsHost)
+        aiContent.addArrangedSubview(aiPresetGrid)
+
         NSLayoutConstraint.activate([
-            aiHeaderHost.topAnchor.constraint(equalTo: aiLayer.topAnchor, constant: 2),
-            aiHeaderHost.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
-            aiHeaderHost.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
-            aiHeaderHeight,
-            aiScroll.topAnchor.constraint(equalTo: aiHeaderHost.bottomAnchor, constant: 2),
+            aiToolbarHost.topAnchor.constraint(equalTo: aiLayer.topAnchor),
+            aiToolbarHost.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
+            aiToolbarHost.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
+            aiToolbarHost.heightAnchor.constraint(equalToConstant: 40),
+
+            aiSourceHost.topAnchor.constraint(equalTo: aiToolbarHost.bottomAnchor, constant: 4),
+            aiSourceHost.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
+            aiSourceHost.trailingAnchor.constraint(equalTo: aiRightHost.leadingAnchor, constant: -6),
+            aiSourceHost.heightAnchor.constraint(equalToConstant: 58),
+
+            aiRightHost.topAnchor.constraint(equalTo: aiToolbarHost.bottomAnchor, constant: 4),
+            aiRightHost.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
+            aiRightHost.bottomAnchor.constraint(equalTo: aiLayer.bottomAnchor),
+            aiRightHost.widthAnchor.constraint(equalToConstant: 60),
+
+            aiScroll.topAnchor.constraint(equalTo: aiSourceHost.bottomAnchor, constant: 4),
             aiScroll.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
-            aiScroll.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
+            aiScroll.trailingAnchor.constraint(equalTo: aiRightHost.leadingAnchor, constant: -6),
             aiScroll.bottomAnchor.constraint(equalTo: aiLayer.bottomAnchor),
+
             aiContent.topAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.topAnchor, constant: 2),
             aiContent.bottomAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.bottomAnchor, constant: -4),
             aiContent.leadingAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.leadingAnchor),
@@ -962,38 +1301,98 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
-    private func updateAIHeader() {
-        aiHeaderHost.subviews.forEach { $0.removeFromSuperview() }
-        if aiTab == .translate {
-            let row = makeTranslateRow()
-            aiHeaderHost.addSubview(row)
-            NSLayoutConstraint.activate([
-                row.topAnchor.constraint(equalTo: aiHeaderHost.topAnchor),
-                row.leadingAnchor.constraint(equalTo: aiHeaderHost.leadingAnchor),
-                row.trailingAnchor.constraint(equalTo: aiHeaderHost.trailingAnchor),
-                row.heightAnchor.constraint(equalToConstant: 34)
-            ])
-            aiHeaderHeight.constant = 36
-        } else {
-            aiHeaderHeight.constant = 0
+    private func buildAIRightColumn() {
+        aiRightHost.arrangedSubviews.forEach { $0.removeFromSuperview() }
+
+        // 读懂TA：蓝色主按钮（与来源卡片同高）
+        var insightCfg = UIButton.Configuration.filled()
+        insightCfg.baseBackgroundColor = Theme.accent
+        insightCfg.baseForegroundColor = .white
+        insightCfg.cornerStyle = .fixed
+        insightCfg.background.cornerRadius = 14
+        insightCfg.title = "读懂TA"
+        insightCfg.image = UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
+        insightCfg.imagePlacement = .top
+        insightCfg.imagePadding = 2
+        insightCfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4)
+        insightCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var out = incoming
+            out.font = UIFont.systemFont(ofSize: 10.5, weight: .semibold)
+            return out
         }
+        let insightButton = UIButton(configuration: insightCfg)
+        insightButton.layer.shadowColor = UIColor.black.cgColor
+        insightButton.layer.shadowOpacity = 0.16
+        insightButton.layer.shadowOffset = CGSize(width: 0, height: 1.5)
+        insightButton.layer.shadowRadius = 3
+        insightButton.addAction(UIAction { [weak self] _ in
+            self?.startGeneration(trigger: .tapChip)
+        }, for: .touchUpInside)
+        aiRightHost.addArrangedSubview(insightButton)
+
+        aiRightHost.addArrangedSubview(makeAIKeyButton(title: nil, symbol: "delete.left", fontSize: 18) { [weak self] in
+            guard let self else { return }
+            self.textDocumentProxy.deleteBackward()
+            self.refreshDraft()
+            self.renderAI()
+        })
+        aiRightHost.addArrangedSubview(makeAIKeyButton(title: "清空", symbol: nil, fontSize: 15) { [weak self] in
+            self?.clearInputBox()
+        })
+        aiRightHost.addArrangedSubview(makeAIKeyButton(title: "发送", symbol: nil, fontSize: 16, bold: true) { [weak self] in
+            guard let self else { return }
+            self.handleIME(.enter)
+            self.refreshDraft()
+            self.renderAI()
+        })
+    }
+
+    private func makeAIKeyButton(title: String?, symbol: String?, fontSize: CGFloat, bold: Bool = false, action: @escaping () -> Void) -> UIButton {
+        var cfg = UIButton.Configuration.filled()
+        cfg.baseBackgroundColor = Theme.keyFunction
+        cfg.baseForegroundColor = Theme.keyFunctionText
+        cfg.cornerStyle = .fixed
+        cfg.background.cornerRadius = 14
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+        if let title {
+            cfg.title = title
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var out = incoming
+                out.font = UIFont.systemFont(ofSize: fontSize, weight: bold ? .bold : .medium)
+                return out
+            }
+        }
+        if let symbol {
+            cfg.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: fontSize + 2, weight: .medium))
+        }
+        let button = UIButton(configuration: cfg)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.08
+        button.layer.shadowOffset = CGSize(width: 0, height: 1)
+        button.layer.shadowRadius = 2
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return button
     }
 
     private func renderAI() {
         plainTextView = nil
 
         if restrictedMode {
+            aiLayoutReady = false
             aiLayer.subviews.forEach { $0.removeFromSuperview() }
             renderRestricted(into: aiLayer)
             return
         }
 
         ensureAILayout()
-        updateAIHeader()
+        updateDisplayBar()
+        renderAIToolbar()
+        renderAISource()
 
         let oldOffset = aiScroll.contentOffset
-        aiContent.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        buildAIContent(into: aiContent)
+        updateAIResultsHost()
+        renderAIPresetGridIfNeeded()
 
         if case .plain(_) = coordinator.state {
             // 纯文本编辑区自己滚动：禁用外层 ScrollView，避免嵌套滚动互相抢手势
@@ -1013,39 +1412,69 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func makeTranslateRow() -> UIView {
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.showsHorizontalScrollIndicator = false
-        let row = UIStackView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        row.axis = .horizontal
-        row.spacing = 6
-        row.alignment = .center
-        scroll.addSubview(row)
-        NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            row.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            row.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            row.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
-        ])
+    private func updateAIResultsHost() {
+        aiResultsHost.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
-        let target = store.config.general.translateTarget
-        let langButton = UIFactory.button(
-            "译成 \(target) ▾",
-            filled: false,
-            color: .systemTeal,
-            fontSize: 12,
-            capsule: true,
-            insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-        )
-        langButton.addAction(UIAction { [weak self] _ in
-            self?.showTranslateTargetPicker()
-        }, for: .touchUpInside)
-        row.addArrangedSubview(langButton)
-        row.addArrangedSubview(UIFactory.label("只翻译输入框里的内容", size: 10, color: .tertiaryLabel, lines: 1))
-        return scroll
+        switch coordinator.state {
+        case .idle:
+            let persona = currentPersona()
+            let title = "\(persona?.emoji ?? "💬") 当前人设：\(persona?.name ?? "未选") · 点下方人设直接生成"
+            aiResultsHost.addArrangedSubview(UIFactory.label(title, size: 11, weight: .medium, color: .secondaryLabel, lines: 1))
+
+        case .streaming(let insight, let replies, let progress):
+            aiResultsHost.addArrangedSubview(makeProgressRow(progress))
+            if aiTab == .reply, store.config.general.showInsight, let insight, !insight.isEmpty {
+                aiResultsHost.addArrangedSubview(makeInsightView(insight))
+            }
+            for (index, text) in replies.enumerated() {
+                let card = ReplyCardView(text: text, index: index, isStreaming: index == replies.count - 1)
+                card.onTap = { [weak self] in self?.applyResult(text) }
+                card.onLongPress = { [weak self] in self?.showCardMenu(text) }
+                card.onSwipeLeft = { [weak self] in self?.startGeneration(trigger: .freshBatch) }
+                aiResultsHost.addArrangedSubview(card)
+            }
+            let cancel = UIFactory.button(
+                "取消生成",
+                filled: false,
+                color: .systemRed,
+                fontSize: 12,
+                capsule: true
+            )
+            cancel.addAction(UIAction { [weak self] _ in
+                self?.coordinator.cancel(keepPartial: true)
+            }, for: .touchUpInside)
+            cancel.setContentHuggingPriority(.required, for: .horizontal)
+            aiResultsHost.addArrangedSubview(UIFactory.hstack([cancel, UIView()], spacing: 0))
+
+        case .done(let result):
+            if aiTab == .reply, store.config.general.showInsight, let insight = result.insight, !insight.isEmpty {
+                aiResultsHost.addArrangedSubview(makeInsightView(insight))
+            }
+            for (index, text) in result.replies.enumerated() {
+                let card = ReplyCardView(text: text, index: index, isStreaming: false)
+                card.onTap = { [weak self] in self?.applyResult(text) }
+                card.onLongPress = { [weak self] in self?.showCardMenu(text) }
+                card.onSwipeLeft = { [weak self] in self?.startGeneration(trigger: .freshBatch) }
+                aiResultsHost.addArrangedSubview(card)
+            }
+            let fresh = UIFactory.button("换一批", filled: false, fontSize: 12, capsule: true)
+            fresh.addAction(UIAction { [weak self] _ in
+                self?.startGeneration(trigger: .freshBatch)
+            }, for: .touchUpInside)
+            let keepTyping = UIFactory.button("继续打字", filled: false, color: .systemGray, fontSize: 12, capsule: true)
+            keepTyping.addAction(UIAction { [weak self] _ in
+                self?.exitAI(cancel: false)
+            }, for: .touchUpInside)
+            aiResultsHost.addArrangedSubview(UIFactory.hstack([fresh, UIView(), keepTyping], spacing: 6))
+            let applyHint = aiTab == .reply ? "点卡片插入光标处 · 长按更多" : "点卡片替换输入框内容 · 左滑换一批"
+            aiResultsHost.addArrangedSubview(UIFactory.label(applyHint, size: 10, color: .tertiaryLabel, lines: 1))
+
+        case .plain(let text):
+            aiResultsHost.addArrangedSubview(makePlainEditor(text))
+
+        case .failed(let message, let canRetry, let showDiag):
+            aiResultsHost.addArrangedSubview(makeFailureCard(message: message, canRetry: canRetry, showDiag: showDiag))
+        }
     }
 
     private func showTranslateTargetPicker() {
@@ -1065,184 +1494,6 @@ final class KeyboardViewController: UIInputViewController {
             pop.sourceRect = CGRect(x: 30, y: 16, width: 1, height: 1)
         }
         present(sheet, animated: true)
-    }
-
-    private func buildAIContent(into content: UIStackView) {
-        content.addArrangedSubview(makeSourceCard())
-
-        switch coordinator.state {
-        case .idle:
-            if hasInput(for: aiTab) {
-                let start = UIFactory.button(
-                    "开始生成",
-                    filled: true,
-                    fontSize: 13,
-                    capsule: true,
-                    insets: NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
-                )
-                start.addAction(UIAction { [weak self] _ in
-                    self?.startGeneration(trigger: .tapChip)
-                }, for: .touchUpInside)
-                start.setContentHuggingPriority(.required, for: .horizontal)
-                content.addArrangedSubview(UIFactory.hstack([start, UIView()], spacing: 0))
-            }
-
-        case .streaming(let insight, let replies, let progress):
-            content.addArrangedSubview(makeProgressRow(progress))
-            if aiTab == .reply, store.config.general.showInsight, let insight, !insight.isEmpty {
-                content.addArrangedSubview(makeInsightView(insight))
-            }
-            for (index, text) in replies.enumerated() {
-                let card = ReplyCardView(text: text, index: index, isStreaming: index == replies.count - 1)
-                card.onTap = { [weak self] in self?.applyResult(text) }
-                card.onLongPress = { [weak self] in self?.showCardMenu(text) }
-                card.onSwipeLeft = { [weak self] in self?.startGeneration(trigger: .freshBatch) }
-                content.addArrangedSubview(card)
-            }
-            let cancel = UIFactory.button(
-                "取消生成",
-                filled: false,
-                color: .systemRed,
-                fontSize: 12,
-                capsule: true
-            )
-            cancel.addAction(UIAction { [weak self] _ in
-                self?.coordinator.cancel(keepPartial: true)
-            }, for: .touchUpInside)
-            cancel.setContentHuggingPriority(.required, for: .horizontal)
-            content.addArrangedSubview(UIFactory.hstack([UIView(), cancel], spacing: 0))
-
-        case .done(let result):
-            if aiTab == .reply, store.config.general.showInsight, let insight = result.insight, !insight.isEmpty {
-                content.addArrangedSubview(makeInsightView(insight))
-            }
-            for (index, text) in result.replies.enumerated() {
-                let card = ReplyCardView(text: text, index: index, isStreaming: false)
-                card.onTap = { [weak self] in self?.applyResult(text) }
-                card.onLongPress = { [weak self] in self?.showCardMenu(text) }
-                card.onSwipeLeft = { [weak self] in self?.startGeneration(trigger: .freshBatch) }
-                content.addArrangedSubview(card)
-            }
-            let fresh = UIFactory.button("换一批", filled: false, fontSize: 12, capsule: true)
-            fresh.addAction(UIAction { [weak self] _ in
-                self?.startGeneration(trigger: .freshBatch)
-            }, for: .touchUpInside)
-            let keepTyping = UIFactory.button("继续打字", filled: false, color: .systemGray, fontSize: 12, capsule: true)
-            keepTyping.addAction(UIAction { [weak self] _ in
-                self?.exitAI(cancel: false)
-            }, for: .touchUpInside)
-            content.addArrangedSubview(UIFactory.hstack([fresh, UIView(), keepTyping], spacing: 6))
-            let applyHint = aiTab == .reply ? "点卡片插入光标处" : "点卡片替换输入框内容"
-            content.addArrangedSubview(UIFactory.label("\(applyHint) · 左滑换一批 · 长按更多", size: 10, color: .tertiaryLabel, lines: 1))
-
-        case .plain(let text):
-            content.addArrangedSubview(makePlainEditor(text))
-
-        case .failed(let message, let canRetry, let showDiag):
-            content.addArrangedSubview(makeFailureCard(message: message, canRetry: canRetry, showDiag: showDiag))
-        }
-    }
-
-    /// 输入来源卡片：帮我回 = 最新剪贴板消息；帮我改 / 翻译 = 输入框里的全部内容（或选区）
-    private func makeSourceCard() -> UIView {
-        var title = ""
-        var body = ""
-        var placeholder = false
-        var accent: UIColor = .secondaryLabel
-        var bodyHeight: CGFloat = 88
-        var footer: String?
-
-        switch aiTab {
-        case .reply:
-            let latest = contextMessages.last?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if latest.isEmpty {
-                title = "帮我回 · 只处理复制的消息"
-                body = "先在聊天里复制对方的消息（可多选或「选择到这里」，按换行拆成多条），再回来生成；输入框里打的字不作为回复对象。"
-                placeholder = true
-            } else {
-                let extra = contextMessages.count > 1 ? " · 上下文 \(contextMessages.count - 1) 条" : ""
-                title = "对方消息（来自剪贴板）\(extra)"
-                body = latest
-                accent = .systemIndigo
-                bodyHeight = 92
-                footer = "回复对象 = 最新一条；其余 \(max(0, contextMessages.count - 1)) 条作为对话上下文"
-            }
-        case .rewrite, .translate:
-            let usesSelection = !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            let source = usesSelection ? selectedTextSnapshot : draftSnapshot
-            let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty {
-                title = aiTab == .rewrite ? "帮我改 · 只处理输入框内容" : "翻译 · 只处理输入框内容"
-                body = aiTab == .rewrite
-                    ? "先用键盘在输入框里打一段话（或选中一句），再点生成；剪贴板内容不参与。"
-                    : "先用键盘在输入框里打要翻译的内容（或选中一句），再点生成；剪贴板内容不参与。"
-                placeholder = true
-            } else {
-                title = usesSelection ? "待处理（选中 \(selectedTextSnapshot.count) 字）" : "待处理（输入框全部 \(draftSnapshot.count) 字）"
-                body = source
-                accent = aiTab == .translate ? .systemTeal : .systemBlue
-                bodyHeight = 150
-                footer = usesSelection
-                    ? "已选中 \(selectedTextSnapshot.count) 字，将处理选区全部内容"
-                    : "输入框共 \(draftSnapshot.count) 字，全部参与处理（不截断）"
-            }
-        }
-
-        let titleLabel = UIFactory.label(title, size: 11, weight: .semibold, color: placeholder ? .secondaryLabel : accent, lines: 1)
-
-        var headerItems: [UIView] = [titleLabel]
-        if aiTab == .reply && !contextMessages.isEmpty {
-            let clear = UIFactory.button(
-                "清空",
-                filled: false,
-                color: .systemGray,
-                fontSize: 10,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 3, leading: 7, bottom: 3, trailing: 7)
-            )
-            clear.addAction(UIAction { [weak self] _ in
-                self?.clearContext()
-            }, for: .touchUpInside)
-            let spacer = UIView()
-            spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            headerItems.append(spacer)
-            headerItems.append(clear)
-        }
-        let header = UIFactory.hstack(headerItems, spacing: 4)
-
-        var views: [UIView] = [header]
-        if placeholder {
-            let bodyLabel = UIFactory.label(body, size: 11, weight: .regular, color: .secondaryLabel, lines: 0)
-            views.append(bodyLabel)
-        } else {
-            views.append(makeSourceTextView(body, height: bodyHeight))
-        }
-        if let footer, !footer.isEmpty {
-            views.append(UIFactory.label(footer, size: 10, color: .tertiaryLabel, lines: 1))
-        }
-        let background: UIColor = placeholder ? .secondarySystemGroupedBackground : accent.withAlphaComponent(0.06)
-        return UIFactory.card(views, spacing: 5, background: background)
-    }
-
-    /// 输入 / 选区展示区：固定较大高度 + 内部滚动，长文本也能看清全部内容
-    private func makeSourceTextView(_ text: String, height: CGFloat) -> UITextView {
-        let textView = UITextView()
-        textView.translatesAutoresizingMaskIntoConstraints = false
-        textView.text = text
-        textView.font = .systemFont(ofSize: 13, weight: .regular)
-        textView.textColor = Theme.keyLetterText
-        textView.backgroundColor = Theme.panel
-        textView.layer.cornerRadius = 10
-        textView.layer.borderWidth = 1
-        textView.layer.borderColor = Theme.panelBorder.cgColor
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.isScrollEnabled = true
-        textView.alwaysBounceVertical = true
-        textView.showsVerticalScrollIndicator = true
-        textView.textContainerInset = UIEdgeInsets(top: 7, left: 6, bottom: 7, right: 6)
-        textView.heightAnchor.constraint(equalToConstant: height).isActive = true
-        return textView
     }
 
     private func makeProgressRow(_ text: String) -> UIView {
@@ -1300,7 +1551,7 @@ final class KeyboardViewController: UIInputViewController {
         textView.alwaysBounceVertical = true
         textView.showsVerticalScrollIndicator = true
         textView.textContainerInset = UIEdgeInsets(top: 7, left: 6, bottom: 7, right: 6)
-        textView.heightAnchor.constraint(equalToConstant: 132).isActive = true
+        textView.heightAnchor.constraint(equalToConstant: 148).isActive = true
         plainTextView = textView
 
         let regen = UIFactory.button("重新生成", filled: false, fontSize: 12, capsule: true)
@@ -1529,7 +1780,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func refreshAfterObjectChange() {
-        renderTopBar()
+        refreshChrome()
         if layer == .ai {
             renderAI()
         } else {

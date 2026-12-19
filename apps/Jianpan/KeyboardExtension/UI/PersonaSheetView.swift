@@ -110,7 +110,7 @@ final class PersonaSheetView: UIView {
 
         // 人设
         stack.addArrangedSubview(UIFactory.label("我的人设（说话身份 / 语气）", size: 11, weight: .semibold, color: .secondaryLabel))
-        let personaTitles = enabledPersonas.map { $0.name }
+        let personaTitles = enabledPersonas.map { $0.emoji.isEmpty ? $0.name : "\($0.emoji) \($0.name)" }
         let activePersonaID = currentPersonaID(cfg: cfg, object: object)
         let personaIndex = enabledPersonas.firstIndex(where: { $0.id == activePersonaID })
         stack.addArrangedSubview(makeChips(titles: personaTitles, selectedIndex: personaIndex) { [weak self] index in

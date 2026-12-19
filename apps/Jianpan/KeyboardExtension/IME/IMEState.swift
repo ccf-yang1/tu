@@ -19,6 +19,10 @@ final class IMEState {
     /// 未过滤的全部候选，供「选拼音」列出可选拼音
     private var allCandidates: [Candidate] = []
     private(set) var pinyinFilter: String?
+    /// 左侧拼音栏强制的首音节（如 min / nin / mi / ni）
+    private(set) var forcedFirstSyllable: String?
+    /// 当前最佳切分的拼音显示串（带 '），如 min's'lu'hu...
+    private(set) var segmentedText: String = ""
     private(set) var page: Int = 0
     let pageSize = 5
     var capsLocked = false
@@ -41,32 +45,28 @@ final class IMEState {
         return Array(candidates[start..<end])
     }
 
-    /// 候选条左上的拼音提示：9 键显示首候选拼音（如 ni'hao）；26 键由「原串」格承担
+    /// 顶栏显示（输入框里打出来的拼写）：9 键显示带 ' 的音节切分，如 min's'lu'hu's'lo'g'ni'mo
     var compositionDisplay: String {
         switch mode {
         case .chinese9:
-            if let first = candidates.first, !first.pinyin.isEmpty { return first.pinyin }
-            return pinyinFilter ?? ""
+            return segmentedText
+        case .chinese26:
+            return composing
         default:
             return ""
         }
     }
 
-    /// 「选拼音」面板可选的不同拼音（按候选顺序去重，最多 12 个）
+    /// 左侧拼音栏：当前数字串前缀能匹配的合法音节（min / nin / mi / ni）
+    var firstSyllableOptions: [String] {
+        guard mode == .chinese9, !composing.isEmpty else { return [] }
+        return engine.firstSyllableOptions(digits: composing, limit: 5)
+    }
+
+    /// 「选拼音」面板：整串的多种切分（最多 8 个）
     var pinyinOptions: [String] {
         guard mode == .chinese9, !composing.isEmpty else { return [] }
-        var seen = Set<String>()
-        var out: [String] = []
-        for item in allCandidates where !item.pinyin.isEmpty {
-            // 只列拼写长度与输入数字串一致（完整音节）的拼音，避免把补全出来的长词拼音混进来
-            let flat = item.pinyin.filter { $0 != "'" }
-            guard flat.count == composing.count else { continue }
-            if seen.insert(item.pinyin).inserted {
-                out.append(item.pinyin)
-                if out.count >= 8 { break }
-            }
-        }
-        return out
+        return engine.segmentationOptions(digits: composing, limit: 8)
     }
 
     // MARK: - Mode
@@ -119,9 +119,9 @@ final class IMEState {
 
     // MARK: - Composition
 
-    /// 组合串上限：防止一直不选候选时无限膨胀（超过后提示先选一个）
-    static let maxDigitComposition = 32
-    static let maxLetterComposition = 48
+    /// 组合串上限：支持长句输入（参考 Lovekey 可连续打一长串拼音）
+    static let maxDigitComposition = 60
+    static let maxLetterComposition = 96
 
     @discardableResult
     func appendDigit(_ digit: String) -> Bool {
@@ -130,6 +130,7 @@ final class IMEState {
         guard composing.count < Self.maxDigitComposition else { return false }
         composing.append(ch)
         pinyinFilter = nil
+        forcedFirstSyllable = nil
         recompute()
         return true
     }
@@ -149,13 +150,37 @@ final class IMEState {
     private func recompute() {
         page = 0
         if mode == .chinese9 {
-            allCandidates = engine.candidates(digits: composing, limit: 40)
+            segmentedText = engine.segmentationOptions(digits: composing, limit: 1).first ?? ""
+            allCandidates = engine.candidates(
+                digits: composing,
+                limit: 40,
+                firstSyllable: forcedFirstSyllable,
+                preferred: pinyinFilter
+            )
         } else if mode == .chinese26 {
+            segmentedText = composing
             allCandidates = engine.candidates(letters: composing, limit: 40)
         } else {
+            segmentedText = ""
             allCandidates = []
         }
         applyFilter()
+        syncSegmentedTextFromBestCandidate()
+    }
+
+    /// 显示串跟随最佳候选的拼音切分（如 64426 首候选「你好」→ ni'hao）
+    private func syncSegmentedTextFromBestCandidate() {
+        guard mode == .chinese9 else { return }
+        if let filter = pinyinFilter, !filter.isEmpty {
+            segmentedText = filter
+            return
+        }
+        if let first = candidates.first, !first.pinyin.isEmpty {
+            let flat = first.pinyin.filter { $0 != "'" }
+            if flat.count == composing.count {
+                segmentedText = first.pinyin
+            }
+        }
     }
 
     private func applyFilter() {
@@ -168,12 +193,38 @@ final class IMEState {
         page = min(page, max(0, pageCount - 1))
     }
 
-    /// 「选拼音」：按某个拼音切分过滤候选；传 nil 恢复全部
+    /// 「选拼音」：按某个整串切分过滤候选；传 nil 恢复全部
     func setPinyinFilter(_ value: String?) {
         guard mode == .chinese9, hasComposition else { return }
         pinyinFilter = value
+        recomputeOrdered()
+    }
+
+    /// 左侧拼音栏：选择首音节（传 nil 取消强制）
+    func setFirstSyllable(_ syllable: String?) {
+        guard mode == .chinese9, hasComposition else { return }
+        forcedFirstSyllable = syllable
+        pinyinFilter = nil
+        recomputeOrdered()
+    }
+
+    private func recomputeOrdered() {
         page = 0
-        applyFilter()
+        segmentedText = engine.segmentationOptions(digits: composing, limit: 1).first ?? ""
+        allCandidates = engine.candidates(
+            digits: composing,
+            limit: 40,
+            firstSyllable: forcedFirstSyllable,
+            preferred: pinyinFilter
+        )
+        if let filter = pinyinFilter, !filter.isEmpty {
+            let filtered = allCandidates.filter { $0.pinyin == filter }
+            candidates = filtered.isEmpty ? allCandidates : filtered
+        } else {
+            candidates = allCandidates
+        }
+        page = min(page, max(0, pageCount - 1))
+        syncSegmentedTextFromBestCandidate()
     }
 
     @discardableResult
@@ -181,7 +232,9 @@ final class IMEState {
         guard hasComposition, !composing.isEmpty else { return false }
         composing.removeLast()
         pinyinFilter = nil
+        forcedFirstSyllable = nil
         if composing.isEmpty {
+            segmentedText = ""
             allCandidates = []
             candidates = []
             page = 0
@@ -196,6 +249,8 @@ final class IMEState {
         candidates = []
         allCandidates = []
         pinyinFilter = nil
+        forcedFirstSyllable = nil
+        segmentedText = ""
         page = 0
     }
 
@@ -223,10 +278,7 @@ final class IMEState {
         guard items.indices.contains(index) else { return false }
         engine.demote(items[index].text)
         let keepPage = page
-        let keepFilter = pinyinFilter
-        recompute()
-        pinyinFilter = keepFilter
-        applyFilter()
+        recomputeOrdered()
         page = min(keepPage, pageCount - 1)
         return true
     }
