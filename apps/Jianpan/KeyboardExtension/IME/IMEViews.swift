@@ -157,6 +157,8 @@ final class CandidateBarView: UIView {
     }
 }
 
+typealias KeyItem = (view: UIView, weight: CGFloat)
+
 /// 手动 frame 布局的按键面板：每行按权重分宽度，行高均分（避免嵌套 stack 的布局开销与约束冲突）
 final class KeyPanelView: UIView {
     private var rows: [[KeyItem]] = []
@@ -193,8 +195,6 @@ final class KeyPanelView: UIView {
 
 /// 键盘主面板：候选条（32pt）+ 九宫格 / 26 键 / 数字符号页
 final class IMEKeyboardView: UIView {
-    typealias KeyItem = (view: UIView, weight: CGFloat)
-
     var onEvent: ((IMEKeyEvent) -> Void)?
 
     private let candidateBar = CandidateBarView()
@@ -289,7 +289,8 @@ final class IMEKeyboardView: UIView {
         var cfg = UIButton.Configuration.filled()
         cfg.baseBackgroundColor = colors.bg
         cfg.baseForegroundColor = colors.fg
-        cfg.cornerRadius = 7
+        cfg.cornerStyle = .fixed
+        cfg.background.cornerRadius = 7
         cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
         cfg.titleLineBreakMode = .byWordWrapping
         cfg.background.backgroundColorTransformer = UIConfigurationColorTransformer { _ in colors.bg }
