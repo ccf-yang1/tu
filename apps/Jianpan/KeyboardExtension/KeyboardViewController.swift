@@ -47,6 +47,13 @@ final class KeyboardViewController: UIInputViewController {
     private let toastStack = UIStackView()
     private let toastLabel = UILabel()
 
+    // AI 层持久化滚动容器（避免每次流式更新重建 ScrollView 导致无法滚动/位置丢失）
+    private let aiHeaderHost = UIView()
+    private let aiScroll = UIScrollView()
+    private let aiContent = UIStackView()
+    private var aiHeaderHeight: NSLayoutConstraint!
+    private var pendingScrollReset = true
+
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
@@ -98,7 +105,7 @@ final class KeyboardViewController: UIInputViewController {
         super.textDidChange(textInput)
         refreshDraft()
         if layer == .base {
-            imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+            renderIME()
         } else if !coordinator.isStreaming {
             renderAI()
         }
@@ -130,9 +137,18 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - Setup
 
     private func setupUI() {
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = .clear
 
-        heightConstraint = view.heightAnchor.constraint(equalToConstant: 296)
+        let background = GradientBackgroundView()
+        view.insertSubview(background, at: 0)
+        NSLayoutConstraint.activate([
+            background.topAnchor.constraint(equalTo: view.topAnchor),
+            background.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            background.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            background.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+
+        heightConstraint = view.heightAnchor.constraint(equalToConstant: 300)
         heightConstraint.priority = UILayoutPriority(999)
         heightConstraint.isActive = true
 
@@ -162,9 +178,9 @@ final class KeyboardViewController: UIInputViewController {
         NSLayoutConstraint.activate([
             rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
             rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
-            rootStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
-            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
-            topBarHost.heightAnchor.constraint(equalToConstant: 36)
+            rootStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
+            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
+            topBarHost.heightAnchor.constraint(equalToConstant: 34)
         ])
 
         // Toast
@@ -207,7 +223,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func renderAll() {
         if layer == .base {
-            setHeight(296)
+            setHeight(300)
             baseLayer.isHidden = false
             aiLayer.isHidden = true
         } else {
@@ -234,6 +250,27 @@ final class KeyboardViewController: UIInputViewController {
 
         let selection = proxy.selectedText ?? ""
         selectedTextSnapshot = selection.count > maxChars ? String(selection.prefix(maxChars)) : selection
+    }
+
+    /// 回车键文案：聊天类输入框（returnKeyType = send/done/go…）显示「发送」，其余显示「换行」
+    private var returnKeyTitle: String {
+        let type = textDocumentProxy.returnKeyType ?? .default
+        switch type {
+        case .send, .done, .go, .search, .join, .continue, .route, .emergencyCall:
+            return "发送"
+        default:
+            return "换行"
+        }
+    }
+
+    private func renderIME() {
+        imeView.render(state: ime, showGlobe: needsInputModeSwitchKey, enterTitle: returnKeyTitle)
+    }
+
+    private func profileTitle() -> String {
+        let object = store.selectedObject
+        let persona = currentPersona()?.name ?? "未选"
+        return "\(object.name) · \(persona)"
     }
 
     private func currentPersona() -> Persona? {
@@ -311,7 +348,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         renderTopBar()
         if layer == .base {
-            imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+            renderIME()
         } else {
             renderAI()
         }
@@ -334,45 +371,33 @@ final class KeyboardViewController: UIInputViewController {
         let bar: UIStackView
 
         if layer == .base {
-            let object = store.selectedObject
-            let objectButton = UIFactory.button(
-                "对象 · \(object.name)",
-                filled: false,
-                color: .systemIndigo,
+            // 对象与人设合并为一个入口（都打开同一个对象与人设面板）
+            let profileButton = UIFactory.pill(
+                profileTitle(),
+                foreground: Theme.accent,
+                background: Theme.panel,
                 fontSize: 11,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 9, bottom: 6, trailing: 9)
+                insets: NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
             )
-            objectButton.addAction(UIAction { [weak self] _ in
+            profileButton.addAction(UIAction { [weak self] _ in
                 self?.presentPersonaSheet()
             }, for: .touchUpInside)
-
-            let personaButton = UIFactory.button(
-                "人设 · \(currentPersona()?.name ?? "未选")",
-                filled: false,
-                color: .systemGray,
-                fontSize: 11,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 9, bottom: 6, trailing: 9)
-            )
-            personaButton.addAction(UIAction { [weak self] _ in
-                self?.presentPersonaSheet()
-            }, for: .touchUpInside)
+            profileButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            profileButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 
             let spacer = UIView()
             spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
             spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-            var items: [UIView] = [objectButton, personaButton, spacer]
+            var items: [UIView] = [profileButton, spacer]
 
             if hasNewClipboard {
-                let readPill = UIFactory.button(
+                let readPill = UIFactory.pill(
                     "新剪贴板 · 读取",
-                    filled: true,
-                    color: .systemIndigo,
+                    foreground: .white,
+                    background: Theme.accent,
                     fontSize: 11,
-                    capsule: true,
-                    insets: NSDirectionalEdgeInsets(top: 6, leading: 9, bottom: 6, trailing: 9)
+                    insets: NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
                 )
                 readPill.addAction(UIAction { [weak self] _ in
                     self?.readClipboardIntoContext()
@@ -381,13 +406,13 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let aiTitle = coordinator.hasResult ? "AI •" : "AI"
-            let aiButton = UIFactory.button(
+            let aiButton = UIFactory.pill(
                 aiTitle,
-                filled: true,
-                color: .systemIndigo,
+                foreground: .white,
+                background: Theme.accent,
                 fontSize: 12,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+                weight: .bold,
+                insets: NSDirectionalEdgeInsets(top: 5, leading: 12, bottom: 5, trailing: 12)
             )
             aiButton.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
@@ -395,13 +420,12 @@ final class KeyboardViewController: UIInputViewController {
             }, for: .touchUpInside)
             items.append(aiButton)
 
-            let collapse = UIFactory.button(
+            let collapse = UIFactory.pill(
                 "收起",
-                filled: false,
-                color: .systemGray,
+                foreground: Theme.mutedText,
+                background: Theme.panel,
                 fontSize: 11,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 9, bottom: 6, trailing: 9)
+                insets: NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
             )
             collapse.addAction(UIAction { [weak self] _ in
                 self?.dismissKeyboard()
@@ -410,13 +434,12 @@ final class KeyboardViewController: UIInputViewController {
 
             bar = UIFactory.hstack(items, spacing: 5)
         } else {
-            let close = UIFactory.button(
+            let close = UIFactory.pill(
                 "×",
-                filled: false,
-                color: .systemGray,
-                fontSize: 15,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 4, leading: 9, bottom: 4, trailing: 9)
+                foreground: Theme.mutedText,
+                background: Theme.panel,
+                fontSize: 16,
+                insets: NSDirectionalEdgeInsets(top: 3, leading: 9, bottom: 3, trailing: 9)
             )
             close.addAction(UIAction { [weak self] _ in
                 self?.exitAI(cancel: true)
@@ -424,6 +447,16 @@ final class KeyboardViewController: UIInputViewController {
 
             let segment = UISegmentedControl(items: KeyboardTab.allCases.map { $0.title })
             segment.selectedSegmentIndex = KeyboardTab.allCases.firstIndex(of: aiTab) ?? 0
+            segment.backgroundColor = Theme.panel
+            segment.selectedSegmentTintColor = Theme.accent
+            segment.setTitleTextAttributes([
+                .foregroundColor: Theme.mutedText,
+                .font: UIFont.systemFont(ofSize: 12, weight: .medium)
+            ], for: .normal)
+            segment.setTitleTextAttributes([
+                .foregroundColor: UIColor.white,
+                .font: UIFont.systemFont(ofSize: 12, weight: .semibold)
+            ], for: .selected)
             segment.setContentHuggingPriority(.defaultLow, for: .horizontal)
             segment.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             segment.addAction(UIAction { [weak self, weak segment] _ in
@@ -431,27 +464,27 @@ final class KeyboardViewController: UIInputViewController {
                 self.aiTabChanged(index: segment?.selectedSegmentIndex ?? 0)
             }, for: .valueChanged)
 
-            let personaButton = UIFactory.button(
-                "人设 · \(currentPersona()?.name ?? "未选")",
-                filled: false,
-                color: .systemIndigo,
+            let profileButton = UIFactory.pill(
+                profileTitle(),
+                foreground: Theme.accent,
+                background: Theme.panel,
                 fontSize: 11,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 5, leading: 8, bottom: 5, trailing: 8)
+                insets: NSDirectionalEdgeInsets(top: 5, leading: 9, bottom: 5, trailing: 9)
             )
-            personaButton.addAction(UIAction { [weak self] _ in
+            profileButton.addAction(UIAction { [weak self] _ in
                 self?.presentPersonaSheet()
             }, for: .touchUpInside)
+            profileButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-            bar = UIFactory.hstack([close, segment, personaButton], spacing: 5)
+            bar = UIFactory.hstack([close, segment, profileButton], spacing: 5)
         }
 
         topBarHost.addSubview(bar)
         NSLayoutConstraint.activate([
             bar.leadingAnchor.constraint(equalTo: topBarHost.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: topBarHost.trailingAnchor),
-            bar.topAnchor.constraint(equalTo: topBarHost.topAnchor, constant: 2),
-            bar.bottomAnchor.constraint(equalTo: topBarHost.bottomAnchor, constant: -2)
+            bar.topAnchor.constraint(equalTo: topBarHost.topAnchor, constant: 3),
+            bar.bottomAnchor.constraint(equalTo: topBarHost.bottomAnchor, constant: -3)
         ])
     }
 
@@ -472,7 +505,7 @@ final class KeyboardViewController: UIInputViewController {
             ])
         }
         imeView.isHidden = false
-        imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+        renderIME()
     }
 
     // MARK: - IME Events
@@ -515,7 +548,11 @@ final class KeyboardViewController: UIInputViewController {
 
         case .enter:
             if ime.hasComposition {
-                _ = ime.commitRaw()
+                if let picked = ime.commitFirstCandidate() {
+                    textDocumentProxy.insertText(picked.text)
+                } else if let raw = ime.commitRaw() {
+                    textDocumentProxy.insertText(raw)
+                }
                 refreshIME()
             }
             textDocumentProxy.insertText("\n")
@@ -542,6 +579,17 @@ final class KeyboardViewController: UIInputViewController {
         case .backToLetters:
             ime.toggleSymbols()
             refreshIME()
+
+        case .switchLayout:
+            ime.toggleChineseLayout()
+            refreshIME()
+
+        case .switchNineKey:
+            ime.switchToNineKey()
+            refreshIME()
+
+        case .pickPinyin:
+            showPinyinPicker()
 
         case .globeTap:
             advanceToNextInputMode()
@@ -579,7 +627,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refreshIME() {
         guard layer == .base else { return }
-        imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+        renderIME()
     }
 
     /// 中/英切换：英文模式内 0.26s 内连点两下 = 大写锁定
@@ -589,7 +637,7 @@ final class KeyboardViewController: UIInputViewController {
                 pending.cancel()
                 languageToggleWork = nil
                 ime.capsLocked.toggle()
-                imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+                renderIME()
                 showToast(ime.capsLocked ? "大写锁定已开启" : "大写已关闭", duration: 1.1)
                 return
             }
@@ -630,6 +678,39 @@ final class KeyboardViewController: UIInputViewController {
         present(sheet, animated: true)
     }
 
+    private func showPinyinPicker() {
+        guard ime.mode == .chinese9, ime.hasComposition else {
+            showToast("先输入拼音再选拼音", duration: 1.5)
+            return
+        }
+        let options = ime.pinyinOptions
+        guard !options.isEmpty else {
+            showToast("当前没有可选的拼音", duration: 1.5)
+            return
+        }
+        let sheet = UIAlertController(title: "选拼音", message: "当前输入 \(ime.composing)", preferredStyle: .actionSheet)
+        let allTitle = (ime.pinyinFilter == nil ? "✓ " : "") + "全部候选"
+        sheet.addAction(UIAlertAction(title: allTitle, style: .default) { [weak self] _ in
+            guard let self else { return }
+            self.ime.setPinyinFilter(nil)
+            self.refreshIME()
+        })
+        for option in options {
+            let title = (ime.pinyinFilter == option ? "✓ " : "") + option
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.ime.setPinyinFilter(option)
+                self.refreshIME()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: 60, y: view.bounds.maxY - 44, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
+    }
+
     // MARK: - Layer Transitions
 
     private func openAI(tab: KeyboardTab, trigger: Trigger, auto: Bool) {
@@ -638,6 +719,7 @@ final class KeyboardViewController: UIInputViewController {
         aiTab = tab
         insightExpanded = false
         layer = .ai
+        pendingScrollReset = true
         coordinator.setTab(tab)
         renderAll()
         guard auto else { return }
@@ -656,6 +738,7 @@ final class KeyboardViewController: UIInputViewController {
         lastAITab = tab
         aiTab = tab
         insightExpanded = false
+        pendingScrollReset = true
         coordinator.setTab(tab)
         renderAll()
         if tab == .reply, store.config.general.autoGenerateReply, hasInput(for: .reply) {
@@ -665,6 +748,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func exitAI(cancel: Bool) {
         layer = .base
+        pendingScrollReset = true
         if cancel {
             coordinator.cancel(keepPartial: true)
         }
@@ -703,6 +787,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         insightExpanded = false
+        pendingScrollReset = true
         let request = GenerateRequest(
             tab: aiTab,
             input: pair.input,
@@ -731,56 +816,96 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - AI Layer
 
-    private func renderAI() {
+    private func ensureAILayout() {
+        guard aiScroll.superview !== aiLayer else { return }
         aiLayer.subviews.forEach { $0.removeFromSuperview() }
+
+        aiHeaderHost.translatesAutoresizingMaskIntoConstraints = false
+        aiHeaderHost.backgroundColor = .clear
+        aiLayer.addSubview(aiHeaderHost)
+
+        aiScroll.translatesAutoresizingMaskIntoConstraints = false
+        aiScroll.showsVerticalScrollIndicator = true
+        aiScroll.alwaysBounceVertical = true
+        aiScroll.isDirectionalLockEnabled = true
+        aiScroll.delaysContentTouches = true
+        aiScroll.canCancelContentTouches = true
+        aiScroll.contentInsetAdjustmentBehavior = .never
+        aiLayer.addSubview(aiScroll)
+
+        aiContent.translatesAutoresizingMaskIntoConstraints = false
+        aiContent.axis = .vertical
+        aiContent.spacing = 6
+        aiContent.alignment = .fill
+        aiScroll.addSubview(aiContent)
+
+        aiHeaderHeight = aiHeaderHost.heightAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            aiHeaderHost.topAnchor.constraint(equalTo: aiLayer.topAnchor, constant: 2),
+            aiHeaderHost.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
+            aiHeaderHost.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
+            aiHeaderHeight,
+            aiScroll.topAnchor.constraint(equalTo: aiHeaderHost.bottomAnchor, constant: 2),
+            aiScroll.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
+            aiScroll.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
+            aiScroll.bottomAnchor.constraint(equalTo: aiLayer.bottomAnchor),
+            aiContent.topAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.topAnchor, constant: 2),
+            aiContent.bottomAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.bottomAnchor, constant: -4),
+            aiContent.leadingAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.leadingAnchor),
+            aiContent.trailingAnchor.constraint(equalTo: aiScroll.contentLayoutGuide.trailingAnchor),
+            aiContent.widthAnchor.constraint(equalTo: aiScroll.frameLayoutGuide.widthAnchor)
+        ])
+    }
+
+    private func updateAIHeader() {
+        aiHeaderHost.subviews.forEach { $0.removeFromSuperview() }
+        if aiTab == .translate {
+            let row = makeTranslateRow()
+            aiHeaderHost.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.topAnchor.constraint(equalTo: aiHeaderHost.topAnchor),
+                row.leadingAnchor.constraint(equalTo: aiHeaderHost.leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: aiHeaderHost.trailingAnchor),
+                row.heightAnchor.constraint(equalToConstant: 34)
+            ])
+            aiHeaderHeight.constant = 36
+        } else {
+            aiHeaderHeight.constant = 0
+        }
+    }
+
+    private func renderAI() {
         plainTextView = nil
 
         if restrictedMode {
+            aiLayer.subviews.forEach { $0.removeFromSuperview() }
             renderRestricted(into: aiLayer)
             return
         }
 
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.showsVerticalScrollIndicator = false
-        scroll.alwaysBounceVertical = true
+        ensureAILayout()
+        updateAIHeader()
 
-        let content = UIStackView()
-        content.translatesAutoresizingMaskIntoConstraints = false
-        content.axis = .vertical
-        content.spacing = 6
-        content.alignment = .fill
-        scroll.addSubview(content)
+        let oldOffset = aiScroll.contentOffset
+        aiContent.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        buildAIContent(into: aiContent)
 
-        var scrollTopAnchor = aiLayer.topAnchor
-        var scrollTopConstant: CGFloat = 2
-        if aiTab == .translate {
-            let row = makeTranslateRow()
-            aiLayer.addSubview(row)
-            NSLayoutConstraint.activate([
-                row.topAnchor.constraint(equalTo: aiLayer.topAnchor, constant: 2),
-                row.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
-                row.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
-                row.heightAnchor.constraint(equalToConstant: 34)
-            ])
-            scrollTopAnchor = row.bottomAnchor
-            scrollTopConstant = 6
+        if case .plain(_) = coordinator.state {
+            // 纯文本编辑区自己滚动：禁用外层 ScrollView，避免嵌套滚动互相抢手势
+            aiScroll.isScrollEnabled = false
+        } else {
+            aiScroll.isScrollEnabled = true
         }
-        aiLayer.addSubview(scroll)
 
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: scrollTopAnchor, constant: scrollTopConstant),
-            scroll.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: aiLayer.bottomAnchor),
-            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 2),
-            content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -2),
-            content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
-        ])
-
-        buildAIContent(into: content)
+        aiLayer.layoutIfNeeded()
+        aiScroll.layoutIfNeeded()
+        if pendingScrollReset {
+            aiScroll.setContentOffset(.zero, animated: false)
+            pendingScrollReset = false
+        } else if oldOffset.y > 0 {
+            let maxY = max(0, aiScroll.contentSize.height - aiScroll.bounds.height)
+            aiScroll.setContentOffset(CGPoint(x: 0, y: min(oldOffset.y, maxY)), animated: false)
+        }
     }
 
     private func makeTranslateRow() -> UIView {
@@ -1039,13 +1164,18 @@ final class KeyboardViewController: UIInputViewController {
         textView.translatesAutoresizingMaskIntoConstraints = false
         textView.text = text
         textView.font = .systemFont(ofSize: 13)
-        textView.backgroundColor = .secondarySystemGroupedBackground
+        textView.textColor = Theme.keyLetterText
+        textView.backgroundColor = Theme.keyLetter
         textView.layer.cornerRadius = 10
         textView.layer.borderWidth = 1
-        textView.layer.borderColor = UIColor.separator.cgColor
+        textView.layer.borderColor = Theme.panelBorder.cgColor
         textView.isEditable = true
+        textView.isSelectable = true
         textView.isScrollEnabled = true
-        textView.heightAnchor.constraint(equalToConstant: 78).isActive = true
+        textView.alwaysBounceVertical = true
+        textView.showsVerticalScrollIndicator = true
+        textView.textContainerInset = UIEdgeInsets(top: 6, left: 5, bottom: 6, right: 5)
+        textView.heightAnchor.constraint(equalToConstant: 92).isActive = true
         plainTextView = textView
 
         let regen = UIFactory.button("重新生成", filled: false, fontSize: 12, capsule: true)
@@ -1279,7 +1409,7 @@ final class KeyboardViewController: UIInputViewController {
         if layer == .ai {
             renderAI()
         } else {
-            imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+            renderIME()
         }
     }
 

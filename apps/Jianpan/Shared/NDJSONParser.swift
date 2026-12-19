@@ -94,4 +94,44 @@ final class NDJSONParser {
             return nil
         }
     }
+
+    /// 把多条回复规整成独立卡片：
+    /// - 去掉模型自带的行首编号（1. / 1、/ - 等）
+    /// - 只返回了 1 条但模型在 text 里用换行分了好几条时，按行拆开
+    /// - 去重、去空
+    static func normalizeReplies(_ rawReplies: [String], expectedCount: Int) -> [String] {
+        var out: [String] = []
+        func appendUnique(_ text: String) {
+            let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty, !out.contains(cleaned) else { return }
+            out.append(cleaned)
+        }
+        let wantMore = expectedCount > 1
+        for raw in rawReplies {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if wantMore, rawReplies.count < expectedCount {
+                let lines = trimmed.components(separatedBy: .newlines)
+                    .map { stripListPrefix($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .filter { !$0.isEmpty }
+                if lines.count > 1, lines.count <= max(expectedCount, 6) {
+                    for line in lines { appendUnique(line) }
+                    continue
+                }
+            }
+            appendUnique(stripListPrefix(trimmed))
+        }
+        return out
+    }
+
+    /// 去掉行首的 "1." "2、" "-" "•" 等列表编号
+    static func stripListPrefix(_ text: String) -> String {
+        let pattern = "^\\s*(?:[0-9]{1,2}\\s*[.、)）:：]|[-•·])\\s*"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let match = regex.firstMatch(in: text, options: [], range: range),
+              let r = Range(match.range, in: text) else { return text }
+        let stripped = String(text[r.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? text : stripped
+    }
 }

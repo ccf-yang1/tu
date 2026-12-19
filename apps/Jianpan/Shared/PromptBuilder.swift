@@ -94,17 +94,19 @@ enum PromptBuilder {
 
     /// NDJSON 输出协议（§5.2）
     static func outputFormatRule(tab: KeyboardTab, count: Int, includeInsight: Bool) -> String {
+        let n = max(1, count)
         var lines: [String] = []
         lines.append("【输出格式（必须严格遵守）】")
         lines.append("只输出 NDJSON：每行一个完整 JSON 对象，行间不要逗号，不要 [ ]，不要 ``` 代码块，不要任何解释。")
         if includeInsight {
-            lines.append("第 1 行：")
+            lines.append("第 1 行输出洞察：")
             lines.append("{\"t\":\"insight\",\"emotion\":\"情绪，≤10字\",\"subtext\":\"潜台词，≤20字\",\"advice\":\"建议，≤20字\"}")
             lines.append("洞察只基于给出的消息判断，信息不足时写「不确定」，不要臆测身份/关系；建议以把话说清楚、尊重对方为原则，不写操控、冷暴力或 PUA 话术。")
         }
-        let itemLabel = tab == .reply ? "一条可直接发送的回复" : (tab == .translate ? "一条可直接使用的译文" : "一条可直接使用的改写结果")
-        lines.append("其后 \(count) 行：")
-        lines.append("{\"t\":\"reply\",\"text\":\"\(itemLabel)\"}")
+        let itemLabel = tab == .reply ? "可直接发送的回复" : (tab == .translate ? "可直接使用的译文" : "可直接使用的改写结果")
+        lines.append("接着输出 \(n) 行 reply，每行一条独立的候选（必须正好 \(n) 条，每条角度/措辞不同；禁止只输出 1 条，禁止把多条合并进同一个 text，禁止使用编号列表）：")
+        lines.append("每一行的 JSON 结构固定为：{\"t\":\"reply\",\"text\":\"...\"}（text 的值是\(itemLabel)的正文）")
+        lines.append("即：第 1 行 reply 的 text 写第 1 条候选，第 2 行 reply 的 text 写第 2 条候选，依次输出到第 \(n) 条，每条 \(itemLabel)单独成行。")
         return lines.joined(separator: "\n")
     }
 

@@ -325,6 +325,11 @@ final class AICoordinator {
     }
 
     private func finishWith(result: ReplyResult, req: GenerateRequest, fingerprint: String) {
+        var result = result
+        result.replies = NDJSONParser.normalizeReplies(
+            result.replies,
+            expectedCount: max(1, req.config.replySettings.resultCount)
+        )
         let hasInsight = !(result.insight?.isEmpty ?? true)
         if result.replies.isEmpty && !hasInsight {
             state = .failed(message: "模型返回为空，稍后重试", canRetry: false, showDiag: false)

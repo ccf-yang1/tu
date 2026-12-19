@@ -11,19 +11,19 @@ final class ReplyCardView: UIView {
     init(text: String, index: Int, isStreaming: Bool, compact: Bool = false) {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = Theme.panel
         layer.cornerRadius = 16
         layer.borderWidth = 1
-        layer.borderColor = UIColor.separator.cgColor
+        layer.borderColor = Theme.panelBorder.cgColor
         isUserInteractionEnabled = true
         accessibilityTraits = .button
 
         let badge = UILabel()
         badge.text = "\(index + 1)"
         badge.font = .systemFont(ofSize: 11, weight: .bold)
-        badge.textColor = .systemIndigo
+        badge.textColor = Theme.accent
         badge.textAlignment = .center
-        badge.backgroundColor = UIColor.systemIndigo.withAlphaComponent(0.12)
+        badge.backgroundColor = Theme.accentSoft
         badge.layer.cornerRadius = 9
         badge.layer.masksToBounds = true
         badge.translatesAutoresizingMaskIntoConstraints = false
@@ -36,8 +36,11 @@ final class ReplyCardView: UIView {
 
         textLabel.text = isStreaming ? text + " ▍" : text
         textLabel.font = .systemFont(ofSize: compact ? 14 : 15, weight: .regular)
-        textLabel.textColor = .label
+        textLabel.textColor = Theme.keyLetterText
         textLabel.numberOfLines = 0
+        textLabel.lineBreakMode = .byWordWrapping
+        textLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        textLabel.setContentHuggingPriority(.required, for: .vertical)
 
         let row = UIFactory.hstack([badge, textLabel], spacing: 8, alignment: .top)
         addSubview(row)

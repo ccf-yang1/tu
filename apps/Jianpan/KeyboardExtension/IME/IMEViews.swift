@@ -12,6 +12,9 @@ enum IMEKeyEvent {
     case toggleLanguage
     case symbols
     case backToLetters
+    case switchLayout
+    case switchNineKey
+    case pickPinyin
     case globeTap
     case globeLong(UIEvent?)
     case candidate(Int)
@@ -35,7 +38,7 @@ final class GlobeButton: UIButton {
     }
 }
 
-/// 候选条：组合串 + 26 键原串格 + 候选词（点选 / 长按降权）+ 翻页按钮
+/// 候选条：拼音提示 + 26 键原串格 + 候选词（点选 / 长按降权）+ 翻页按钮
 final class CandidateBarView: UIView {
     var onEvent: ((IMEKeyEvent) -> Void)?
 
@@ -48,15 +51,21 @@ final class CandidateBarView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
+        backgroundColor = Theme.panel
+        layer.cornerRadius = 11
+        layer.borderWidth = 1
+        layer.borderColor = Theme.panelBorder.cgColor
 
-        compositionLabel.font = .systemFont(ofSize: 11, weight: .medium)
-        compositionLabel.textColor = .secondaryLabel
-        compositionLabel.lineBreakMode = .byTruncatingHead
+        compositionLabel.font = .systemFont(ofSize: 10, weight: .medium)
+        compositionLabel.textColor = Theme.mutedText
+        compositionLabel.lineBreakMode = .byTruncatingTail
         compositionLabel.setContentHuggingPriority(.required, for: .horizontal)
-        compositionLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 66).isActive = true
+        compositionLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        compositionLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 46).isActive = true
 
-        rawButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
-        rawButton.setTitleColor(.secondaryLabel, for: .normal)
+        rawButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        rawButton.setTitleColor(Theme.accent, for: .normal)
+        rawButton.contentEdgeInsets = UIEdgeInsets(top: 2, left: 4, bottom: 2, right: 4)
         rawButton.setContentHuggingPriority(.required, for: .horizontal)
         rawButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         rawButton.addAction(UIAction { [weak self] _ in
@@ -71,12 +80,12 @@ final class CandidateBarView: UIView {
 
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .horizontal
-        stack.spacing = 1
+        stack.spacing = 0
         stack.alignment = .center
         scroll.addSubview(stack)
 
         pageButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
-        pageButton.setTitleColor(.secondaryLabel, for: .normal)
+        pageButton.setTitleColor(Theme.mutedText, for: .normal)
         pageButton.setContentHuggingPriority(.required, for: .horizontal)
         pageButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         pageButton.addAction(UIAction { [weak self] _ in
@@ -91,10 +100,10 @@ final class CandidateBarView: UIView {
         addSubview(root)
 
         NSLayoutConstraint.activate([
-            root.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            root.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
-            root.topAnchor.constraint(equalTo: topAnchor),
-            root.bottomAnchor.constraint(equalTo: bottomAnchor),
+            root.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            root.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            root.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            root.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
@@ -115,28 +124,32 @@ final class CandidateBarView: UIView {
         rawButton.setTitle(raw, for: .normal)
         rawButton.isHidden = (raw ?? "").isEmpty
 
-        pageButton.setTitle(pageCount > 1 ? "\(page + 1)/\(pageCount)" : "", for: .normal)
-        pageButton.isHidden = pageCount <= 1
+        if candidates.isEmpty {
+            pageButton.isHidden = true
+        } else {
+            pageButton.isHidden = false
+            pageButton.setTitle(pageCount > 1 ? "\(page + 1)/\(pageCount)" : "›", for: .normal)
+        }
 
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if candidates.isEmpty {
             let label = UILabel()
-            label.text = composing.isEmpty ? "" : "…"
-            label.font = .systemFont(ofSize: 14)
-            label.textColor = .tertiaryLabel
+            label.text = composing.isEmpty ? "" : "无候选"
+            label.font = .systemFont(ofSize: 13, weight: .regular)
+            label.textColor = Theme.mutedText
             stack.addArrangedSubview(label)
             return
         }
         for (index, candidate) in candidates.enumerated() {
             var cfg = UIButton.Configuration.plain()
             cfg.title = candidate.text
-            cfg.baseForegroundColor = .label
-            cfg.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 7, bottom: 2, trailing: 7)
+            cfg.baseForegroundColor = Theme.keyLetterText
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
             cfg.titleLineBreakMode = .byTruncatingTail
             let weight: UIFont.Weight = index == 0 ? .semibold : .regular
             cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var out = incoming
-                out.font = UIFont.systemFont(ofSize: 16, weight: weight)
+                out.font = UIFont.systemFont(ofSize: 17, weight: weight)
                 return out
             }
             let button = UIButton(configuration: cfg)
@@ -159,15 +172,40 @@ final class CandidateBarView: UIView {
 
 typealias KeyItem = (view: UIView, weight: CGFloat)
 
-/// 手动 frame 布局的按键面板：每行按权重分宽度，行高均分（避免嵌套 stack 的布局开销与约束冲突）
+struct GridCellSpec {
+    let row: Int
+    let col: Int
+    let colSpan: Int
+    let rowSpan: Int
+    let item: KeyItem
+}
+
+/// 手动 frame 布局的按键面板：
+/// - 常规模式：每行按权重分宽度，行高均分
+/// - 九宫格：5 列网格，支持「发送」键纵向跨两行、空格横向跨两列
 final class KeyPanelView: UIView {
     private var rows: [[KeyItem]] = []
     private var rowCount = 0
 
+    private var isGrid = false
+    private var gridColumns: [CGFloat] = []
+    private var gridRowCount = 0
+    private var gridCells: [GridCellSpec] = []
+
+    private let spacing: CGFloat = 5
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard rowCount > 0, bounds.width > 0, bounds.height > 0 else { return }
-        let spacing: CGFloat = 5
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        if isGrid, !gridColumns.isEmpty, gridRowCount > 0 {
+            layoutGrid()
+        } else if rowCount > 0 {
+            layoutRows()
+        }
+    }
+
+    private func layoutRows() {
+        guard rowCount > 0 else { return }
         let rowHeight = (bounds.height - spacing * CGFloat(rowCount - 1)) / CGFloat(rowCount)
         for (rowIndex, row) in rows.enumerated() {
             let y = CGFloat(rowIndex) * (rowHeight + spacing)
@@ -182,8 +220,33 @@ final class KeyPanelView: UIView {
         }
     }
 
-    func setRows(_ newRows: [[(view: UIView, weight: CGFloat)]]) {
+    private func layoutGrid() {
+        let colCount = gridColumns.count
+        let totalWeight = gridColumns.reduce(CGFloat(0)) { $0 + $1 }
+        guard totalWeight > 0 else { return }
+        let availableWidth = bounds.width - spacing * CGFloat(max(0, colCount - 1))
+        let colWidths = gridColumns.map { availableWidth * $0 / totalWeight }
+        let rowHeight = (bounds.height - spacing * CGFloat(max(0, gridRowCount - 1))) / CGFloat(max(1, gridRowCount))
+
+        for cell in gridCells {
+            guard cell.col < colCount else { continue }
+            let endCol = min(colCount, cell.col + max(1, cell.colSpan))
+            let x = colWidths[..<cell.col].reduce(CGFloat(0)) { $0 + $1 } + spacing * CGFloat(cell.col)
+            let width = colWidths[cell.col..<endCol].reduce(CGFloat(0)) { $0 + $1 }
+                + spacing * CGFloat(max(0, endCol - cell.col - 1))
+            let y = CGFloat(cell.row) * (rowHeight + spacing)
+            let height = rowHeight * CGFloat(max(1, cell.rowSpan))
+                + spacing * CGFloat(max(0, cell.rowSpan - 1))
+            cell.item.view.frame = CGRect(x: x, y: y, width: max(0, width), height: max(0, height))
+        }
+    }
+
+    func setRows(_ newRows: [[KeyItem]]) {
         subviews.forEach { $0.removeFromSuperview() }
+        isGrid = false
+        gridColumns = []
+        gridCells = []
+        gridRowCount = 0
         rows = newRows
         rowCount = newRows.count
         for row in newRows {
@@ -191,9 +254,21 @@ final class KeyPanelView: UIView {
         }
         setNeedsLayout()
     }
+
+    func setGrid(columnWeights: [CGFloat], rowCount: Int, cells: [GridCellSpec]) {
+        subviews.forEach { $0.removeFromSuperview() }
+        rows = []
+        rowCount = 0
+        isGrid = true
+        gridColumns = columnWeights
+        gridRowCount = rowCount
+        gridCells = cells
+        for cell in cells { addSubview(cell.item.view) }
+        setNeedsLayout()
+    }
 }
 
-/// 键盘主面板：候选条（32pt）+ 九宫格 / 26 键 / 数字符号页
+/// 键盘主面板：候选条（36pt）+ 九宫格 / 26 键 / 数字符号页
 final class IMEKeyboardView: UIView {
     var onEvent: ((IMEKeyEvent) -> Void)?
 
@@ -202,8 +277,9 @@ final class IMEKeyboardView: UIView {
     private var candidateHeightConstraint: NSLayoutConstraint!
     private var keyTopConstraint: NSLayoutConstraint!
 
-    private var layoutMode: IMEInputMode?
-    private var globeVisible = true
+    private var renderedMode: IMEInputMode?
+    private var renderedGlobe: Bool?
+    private var renderedEnterTitle: String?
     private var globeButton = GlobeButton(type: .system)
 
     private var backspaceTimer: Timer?
@@ -215,6 +291,7 @@ final class IMEKeyboardView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
+        backgroundColor = .clear
         candidateBar.translatesAutoresizingMaskIntoConstraints = false
         keyPanel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(candidateBar)
@@ -222,8 +299,8 @@ final class IMEKeyboardView: UIView {
 
         candidateBar.onEvent = { [weak self] event in self?.onEvent?(event) }
 
-        candidateHeightConstraint = candidateBar.heightAnchor.constraint(equalToConstant: 32)
-        keyTopConstraint = keyPanel.topAnchor.constraint(equalTo: candidateBar.bottomAnchor, constant: 3)
+        candidateHeightConstraint = candidateBar.heightAnchor.constraint(equalToConstant: 34)
+        keyTopConstraint = keyPanel.topAnchor.constraint(equalTo: candidateBar.bottomAnchor, constant: 5)
         NSLayoutConstraint.activate([
             candidateBar.topAnchor.constraint(equalTo: topAnchor),
             candidateBar.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -243,16 +320,17 @@ final class IMEKeyboardView: UIView {
 
     // MARK: - Render
 
-    func render(state: IMEState, showGlobe: Bool) {
-        if layoutMode != state.mode || globeVisible != showGlobe {
-            layoutMode = state.mode
-            globeVisible = showGlobe
-            rebuildKeys(state: state, showGlobe: showGlobe)
+    func render(state: IMEState, showGlobe: Bool, enterTitle: String = "换行") {
+        if renderedMode != state.mode || renderedGlobe != showGlobe || renderedEnterTitle != enterTitle {
+            renderedMode = state.mode
+            renderedGlobe = showGlobe
+            renderedEnterTitle = enterTitle
+            rebuildKeys(state: state, showGlobe: showGlobe, enterTitle: enterTitle)
         }
         let showBar = state.isChinese
         candidateBar.isHidden = !showBar
-        candidateHeightConstraint.constant = showBar ? 32 : 0
-        keyTopConstraint.constant = showBar ? 3 : 0
+        candidateHeightConstraint.constant = showBar ? 34 : 0
+        keyTopConstraint.constant = showBar ? 5 : 0
         candidateBar.update(
             composing: state.compositionDisplay,
             raw: state.showsRawCell ? state.composing : nil,
@@ -274,49 +352,67 @@ final class IMEKeyboardView: UIView {
     private func styleColors(_ style: KeyStyle) -> (bg: UIColor, fg: UIColor) {
         switch style {
         case .letter:
-            return (UIColor.secondarySystemFill, .label)
+            return (Theme.keyLetter, Theme.keyLetterText)
         case .function:
-            return (UIColor.tertiarySystemFill, .label)
+            return (Theme.keyFunction, Theme.keyFunctionText)
         case .space:
-            return (UIColor.systemGray5, .label)
+            return (Theme.keyLetter, Theme.keyLetterText)
         case .enter:
-            return (UIColor.systemIndigo, .white)
+            return (Theme.keySend, .white)
         }
     }
 
-    private func applyStyle(_ button: UIButton, title: String, sub: String?, style: KeyStyle, titleSize: CGFloat? = nil) {
+    private func applyStyle(
+        _ button: UIButton,
+        title: String? = nil,
+        imageName: String? = nil,
+        style: KeyStyle,
+        titleSize: CGFloat? = nil
+    ) {
         let colors = styleColors(style)
         var cfg = UIButton.Configuration.filled()
         cfg.baseBackgroundColor = colors.bg
         cfg.baseForegroundColor = colors.fg
         cfg.cornerStyle = .fixed
-        cfg.background.cornerRadius = 7
+        cfg.background.cornerRadius = 10
         cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
-        cfg.titleLineBreakMode = .byWordWrapping
-        cfg.background.backgroundColorTransformer = UIConfigurationColorTransformer { _ in colors.bg }
+        cfg.titleLineBreakMode = .byTruncatingTail
 
-        let primarySize: CGFloat = titleSize ?? (sub == nil ? 15 : 18)
-        let attr = NSMutableAttributedString()
-        attr.append(NSAttributedString(string: title, attributes: [
-            .font: UIFont.systemFont(ofSize: primarySize, weight: .medium),
-            .foregroundColor: colors.fg
-        ]))
-        if let sub, !sub.isEmpty {
-            attr.append(NSAttributedString(string: "\n" + sub, attributes: [
-                .font: UIFont.systemFont(ofSize: 9, weight: .medium),
-                .foregroundColor: colors.fg.withAlphaComponent(0.72)
-            ]))
+        if let title {
+            cfg.title = title
+            let size: CGFloat = titleSize ?? (style == .letter ? 18 : 15)
+            let weight: UIFont.Weight = style == .enter ? .semibold : .medium
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var out = incoming
+                out.font = UIFont.systemFont(ofSize: size, weight: weight)
+                return out
+            }
         }
-        cfg.attributedTitle = AttributedString(attr)
+        if let imageName {
+            let pointSize = titleSize ?? 18
+            let symbol = UIImage.SymbolConfiguration(pointSize: pointSize, weight: .medium)
+            cfg.image = UIImage(systemName: imageName, withConfiguration: symbol)
+            cfg.preferredSymbolConfigurationForImage = symbol
+        }
         button.configuration = cfg
-        button.titleLabel?.numberOfLines = 2
+        button.titleLabel?.numberOfLines = 1
         button.titleLabel?.textAlignment = .center
         button.translatesAutoresizingMaskIntoConstraints = true
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = style == .enter ? 0.16 : 0.10
+        button.layer.shadowOffset = CGSize(width: 0, height: 1.5)
+        button.layer.shadowRadius = style == .enter ? 3 : 1.5
+        button.layer.masksToBounds = false
     }
 
-    private func makeButton(_ title: String, sub: String? = nil, style: KeyStyle, titleSize: CGFloat? = nil) -> UIButton {
+    private func makeButton(
+        _ title: String? = nil,
+        imageName: String? = nil,
+        style: KeyStyle,
+        titleSize: CGFloat? = nil
+    ) -> UIButton {
         let button = UIButton(type: .system)
-        applyStyle(button, title: title, sub: sub, style: style, titleSize: titleSize)
+        applyStyle(button, title: title, imageName: imageName, style: style, titleSize: titleSize)
         return button
     }
 
@@ -330,10 +426,11 @@ final class IMEKeyboardView: UIView {
         return (button, 1)
     }
 
+    /// 九宫格字母键：大字显示字母（ABC / DEF …），数字只作为输入编码
     private func digitKey(_ digit: String, letters: String) -> KeyItem {
-        let button = makeButton(digit, sub: letters, style: .letter)
+        let button = makeButton(letters, style: .letter, titleSize: 18)
         wire(button, .digit(digit))
-        return (button, 1)
+        return (button, 1.15)
     }
 
     private func textKey(_ text: String) -> KeyItem {
@@ -342,14 +439,14 @@ final class IMEKeyboardView: UIView {
         return (button, 1)
     }
 
-    private func functionKey(_ title: String, event: IMEKeyEvent, weight: CGFloat) -> KeyItem {
-        let button = makeButton(title, style: .function, titleSize: 14)
+    private func functionKey(_ title: String, event: IMEKeyEvent, weight: CGFloat = 1, titleSize: CGFloat = 15) -> KeyItem {
+        let button = makeButton(title, style: .function, titleSize: titleSize)
         wire(button, event)
         return (button, weight)
     }
 
-    private func punctuationKey(weight: CGFloat) -> KeyItem {
-        let button = makeButton("，。!", style: .function, titleSize: 14)
+    private func punctuationKey(weight: CGFloat = 1) -> KeyItem {
+        let button = makeButton("，", style: .letter, titleSize: 22)
         wire(button, .punctuation)
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handlePunctuationLongPress(_:)))
         longPress.minimumPressDuration = 0.4
@@ -357,38 +454,37 @@ final class IMEKeyboardView: UIView {
         return (button, weight)
     }
 
-    private func spaceKey(weight: CGFloat) -> KeyItem {
-        let button = makeButton("空格", style: .space, titleSize: 14)
+    private func spaceKey(weight: CGFloat = 1) -> KeyItem {
+        let button = makeButton("空格", style: .space, titleSize: 15)
         wire(button, .space)
         return (button, weight)
     }
 
-    private func enterKey(weight: CGFloat) -> KeyItem {
-        let button = makeButton("换行", style: .enter, titleSize: 14)
+    private func enterKey(title: String, weight: CGFloat = 1) -> KeyItem {
+        let button = makeButton(title, style: .enter, titleSize: 16)
         wire(button, .enter)
         return (button, weight)
     }
 
-    private func languageKey(weight: CGFloat) -> KeyItem {
-        let isEnglish = layoutMode == .english
-        let button = makeButton(isEnglish ? "英" : "中", sub: isEnglish ? "中" : "EN", style: .function)
+    private func languageKey(weight: CGFloat = 1) -> KeyItem {
+        let button = makeButton("中/英", style: .function, titleSize: 14)
         wire(button, .toggleLanguage)
         return (button, weight)
     }
 
-    private func backspaceKey() -> KeyItem {
-        let button = makeButton("⌫", style: .function, titleSize: 19)
+    private func backspaceKey(weight: CGFloat = 1) -> KeyItem {
+        let button = makeButton(imageName: "delete.left", style: .function, titleSize: 18)
         button.addAction(UIAction { [weak self] _ in self?.beginBackspace() }, for: .touchDown)
         let endEvents: [UIControl.Event] = [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit]
         for event in endEvents {
             button.addAction(UIAction { [weak self] _ in self?.endBackspace() }, for: event)
         }
-        return (button, 1.25)
+        return (button, weight)
     }
 
-    private func globeKey(weight: CGFloat) -> KeyItem {
+    private func globeKey(weight: CGFloat = 1) -> KeyItem {
         let button = GlobeButton(type: .system)
-        applyStyle(button, title: "◎", sub: nil, style: .function, titleSize: 18)
+        applyStyle(button, imageName: "globe", style: .function, titleSize: 18)
         button.addAction(UIAction { [weak self] _ in self?.onEvent?(.globeTap) }, for: .touchUpInside)
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleGlobeLongPress(_:)))
         longPress.minimumPressDuration = 0.5
@@ -405,35 +501,40 @@ final class IMEKeyboardView: UIView {
 
     // MARK: - Layouts
 
-    private func rebuildKeys(state: IMEState, showGlobe: Bool) {
+    private func rebuildKeys(state: IMEState, showGlobe: Bool, enterTitle: String) {
         cancelBackspaceTimer()
 
-        var rows: [[KeyItem]] = []
         switch state.mode {
         case .chinese9:
-            var row0: [KeyItem] = [punctuationKey(weight: 1), digitKey("2", letters: "ABC"), digitKey("3", letters: "DEF"), backspaceKey()]
-            row0[3].weight = 1
-            let row1: [KeyItem] = [
-                functionKey("123", event: .symbols, weight: 1),
-                digitKey("4", letters: "GHI"),
-                digitKey("5", letters: "JKL"),
-                digitKey("6", letters: "MNO")
-            ]
-            let row2: [KeyItem] = [
-                languageKey(weight: 1),
-                digitKey("7", letters: "PQRS"),
-                digitKey("8", letters: "TUV"),
-                digitKey("9", letters: "WXYZ")
-            ]
-            var row3: [KeyItem] = []
-            if showGlobe {
-                row3.append(globeKey(weight: 1))
-                row3.append(spaceKey(weight: 2))
-            } else {
-                row3.append(spaceKey(weight: 2.2))
+            let columns: [CGFloat] = [0.92, 1.18, 1.18, 1.18, 1.02]
+            var cells: [GridCellSpec] = []
+            func add(_ row: Int, _ col: Int, _ item: KeyItem, colSpan: Int = 1, rowSpan: Int = 1) {
+                cells.append(GridCellSpec(row: row, col: col, colSpan: colSpan, rowSpan: rowSpan, item: item))
             }
-            row3.append(enterKey(weight: 1))
-            rows = [row0, row1, row2, row3]
+            // 第 1 行：123 / ， / ABC(2) / DEF(3) / 删除
+            add(0, 0, functionKey("123", event: .symbols))
+            add(0, 1, punctuationKey())
+            add(0, 2, digitKey("2", letters: "ABC"))
+            add(0, 3, digitKey("3", letters: "DEF"))
+            add(0, 4, backspaceKey(weight: 1.05))
+            // 第 2 行：#@¥ / GHI(4) / JKL(5) / MNO(6) / 中英
+            add(1, 0, functionKey("#@¥", event: .symbols))
+            add(1, 1, digitKey("4", letters: "GHI"))
+            add(1, 2, digitKey("5", letters: "JKL"))
+            add(1, 3, digitKey("6", letters: "MNO"))
+            add(1, 4, functionKey("中/英", event: .toggleLanguage, titleSize: 14))
+            // 第 3 行：ABC(切 26 键) / PQRS(7) / TUV(8) / WXYZ(9) / 发送（跨两行）
+            add(2, 0, functionKey("ABC", event: .switchLayout, titleSize: 14))
+            add(2, 1, digitKey("7", letters: "PQRS"))
+            add(2, 2, digitKey("8", letters: "TUV"))
+            add(2, 3, digitKey("9", letters: "WXYZ"))
+            add(2, 4, enterKey(title: enterTitle), rowSpan: 2)
+            // 第 4 行：地球键 / 选拼音 / 空格（跨两列）
+            add(3, 0, globeKey())
+            add(3, 1, functionKey("选拼音", event: .pickPinyin, titleSize: 13))
+            add(3, 2, spaceKey(), colSpan: 2)
+
+            keyPanel.setGrid(columnWeights: columns, rowCount: 4, cells: cells)
 
         case .chinese26, .english:
             let top = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
@@ -443,32 +544,42 @@ final class IMEKeyboardView: UIView {
             var row1: [KeyItem] = [spacer(weight: 0.5)]
             row1.append(contentsOf: mid.map { letterKey($0) })
             row1.append(spacer(weight: 0.5))
-            var row2: [KeyItem] = [languageKey(weight: 1.25)]
+
+            var row2: [KeyItem] = []
+            if state.mode == .english {
+                row2.append(languageKey(weight: 1.25))
+            } else {
+                row2.append(functionKey("九宫", event: .switchNineKey, weight: 1.2, titleSize: 14))
+            }
             row2.append(contentsOf: bottom.map { letterKey($0) })
-            row2.append(backspaceKey())
-            row2[row2.count - 1].weight = 1.35
+            row2.append(backspaceKey(weight: 1.35))
+
             var row3: [KeyItem] = [
-                functionKey("123", event: .symbols, weight: 1.15)
+                functionKey("123", event: .symbols, weight: 1.05, titleSize: 14),
+                functionKey("九宫", event: .switchNineKey, weight: 1.0, titleSize: 14)
             ]
-            if showGlobe { row3.append(globeKey(weight: 1.05)) }
-            row3.append(punctuationKey(weight: 1.15))
-            row3.append(spaceKey(weight: showGlobe ? 3.0 : 3.4))
-            row3.append(enterKey(weight: 1.55))
-            rows = [row0, row1, row2, row3]
+            if state.mode == .chinese26 {
+                row3.removeLast()
+                row3.append(languageKey(weight: 1.0))
+            }
+            if showGlobe { row3.append(globeKey(weight: 0.95)) }
+            row3.append(punctuationKey(weight: 1.05))
+            row3.append(spaceKey(weight: 2.6))
+            row3.append(enterKey(title: enterTitle, weight: 1.35))
+            keyPanel.setRows([row0, row1, row2, row3])
 
         case .symbols:
-            let row0: [KeyItem] = [textKey("1"), textKey("2"), textKey("3"), backspaceKey()]
+            let row0: [KeyItem] = [textKey("1"), textKey("2"), textKey("3"), backspaceKey(weight: 1.25)]
             let row1: [KeyItem] = [textKey("4"), textKey("5"), textKey("6"), textKey("-")]
             let row2: [KeyItem] = [textKey("7"), textKey("8"), textKey("9"), textKey("，")]
             var row3: [KeyItem] = [
-                functionKey("返回", event: .backToLetters, weight: 1.2),
+                functionKey("返回", event: .backToLetters, weight: 1.2, titleSize: 14),
                 textKey("0")
             ]
             row3.append(spaceKey(weight: 1.65))
-            row3.append(enterKey(weight: 1.2))
-            rows = [row0, row1, row2, row3]
+            row3.append(enterKey(title: enterTitle, weight: 1.2))
+            keyPanel.setRows([row0, row1, row2, row3])
         }
-        keyPanel.setRows(rows)
     }
 
     // MARK: - Gestures / repeat

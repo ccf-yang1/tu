@@ -122,6 +122,11 @@ final class ConfigStore: ObservableObject {
             copy.replySettings.defaultPersonaID = copy.personas.first?.id
             changed = true
         }
+        // 默认每次给多条候选（4 条）；UI 只能调 3...5，旧的 1 条值自动修回 4
+        if copy.replySettings.resultCount < 3 {
+            copy.replySettings.resultCount = 4
+            changed = true
+        }
         if copy.objects.isEmpty {
             copy.objects = [ObjectProfile(
                 name: "对方",
