@@ -1,81 +1,139 @@
-# AI 聊天键盘（Jianpan）v2.2
+# AI 聊天键盘（Jianpan）v2.3
 
-自用 AI 聊天键盘：主 App 负责配置，键盘扩展负责在微信等 App 里生成回复 / 改写 / 翻译。模型走自备的 OpenAI 兼容接口，不登录、不订阅、无会员、无截图分析、无统计 SDK。
+自用 AI 聊天键盘：主 App 负责配置，键盘扩展本身是一把可日常使用的九宫格 / 26 键拼音键盘，同时带「帮我回 / 帮我改 / 翻译」三个 AI 功能。模型走自备的 OpenAI 兼容接口，不登录、不订阅、无会员、无截图分析、无统计 SDK。
 
 - Bundle ID：`com.jianpan.aikeyboard`（键盘扩展 `com.jianpan.aikeyboard.keyboard`）
 - 最低系统：iOS 16.0
 - 形态：SwiftUI 主 App + 自定义键盘扩展（UIKit），GitHub Actions 产出无签名 ipa（TrollStore 安装）
-- App Group：`group.com.jianpan.app`（主 App 与扩展共享配置）
+- App Group：`group.com.jianpan.app`（主 App 与扩展共享配置、输入法用户词频）
 
-## v2.2 改了什么（P0 面板重做）
+## v2.3 改了什么
 
-- **流式输出**：SSE 逐块读 + NDJSON 行协议（每行一个 JSON：`insight` / `reply`），首行先出洞察，回复边收边渲染；端点不支持 `stream` 时自动回落非流式 + 旧解析器。
-- **语义拆分 & 修缓存 Bug**：`ModeConfig.scope` 把场景按「帮我回 / 帮我改 / 翻译」分开；只有「重新进入同一个 tab」才回显上次结果，点 chip / 换一批 / 重试永远发新请求（`换一批` 追加变化指令并提高 temperature）。
-- **两态键盘**：顶栏（对象 · 人设 · 剪贴板读取胶囊 · AI · 收起）+ 输入助手层（最近剪贴板 / 草稿摘要 + 三个快捷入口 + 切换系统键盘）；AI 层（× + 三 tab + 人设，场景 chips + 洞察行 + 回复卡）。高度 296pt / 300pt（同一根 999 优先级约束）。
-- **结果卡一触**：整张回复卡就是按钮，点一下插入 / 替换；长按「预览全文 / 复制 / 重新生成」；左滑「换一批」；插入后 toast「已插入 · 撤销」4 秒可撤销（最多 3 次）。
-- **洞察行**：默认一行（建议 + 情绪），点开看 情绪 / 潜台词 / 建议；只在「帮我回」请求与展示。
-- **剪贴板感知**：只轮询 `changeCount`（0.5s，不读内容、不弹窗）；有新内容时顶栏亮「新剪贴板 · 读取」胶囊，点了才读并自动按换行拆成多条；「自动读取」开关保留。
-- **对象档案 + 人设**：`ObjectProfile`（名字 / 关系 / 亲密度 / 备注 / 默认人设 / 上次使用时间）；键盘顶栏胶囊打开半屏面板，选中即生效；长度 / 语气 / Emoji 收进「更多参数」。
-- **选区优先写入**：`帮我改 / 翻译` 优先替换选中文本（`selectedText`），否则替换光标前草稿；`帮我回` 插入光标处。
-- **错误收敛**：键盘上只显示一行用户能看懂的话 + 一个按钮；host / key 尾号等现场信息只在点「复制诊断」时进剪贴板，不直接显示。
-- **主 App 收敛**：首页状态卡 + 模型（合并 API 配置与模型管理、连通性测试显示耗时）/ 我的人设 / 对象 / 模式（按功能分段）/ 高级（回复参数、模板、上下文、诊断）。
-- **数据迁移**：`schemaVersion` 1 → 2：旧模型 / Key / 4 个旧模式（归入帮我改）/ 人设 / 模板全部保留，补 8 个帮我回场景、3 个翻译场景与默认对象「对方」；旧默认模板自动升级为 v2 文案。
+### 1. 去掉「模式」，只留人设
+- 原来的「模式 / 场景芯片」与「人设」重复：现在只有**人设**（风格 + 身份 + 示例语气），每个功能的任务说明内置在程序里（`TabTask`），不再有场景芯片和「模式」页。
+- 人设可以单独绑定模型（`Persona.modelID`，默认跟随全局默认模型）。
+- 数据迁移：`schemaVersion` 2 → 3，旧人设 / 对象 / 模型 / 模板全部保留；模板变量 `{{mode_prompt}}` 自动改名为 `{{task_prompt}}`（旧变量名仍兼容）。
 
-### 还没做（下一迭代 P1）
+### 2. 主 App 只留设置
+- 去掉「工作台」Tab 和页面；主 App 打开就是设置页（状态卡 + 模型 / 我的人设 / 对象 + 高级）。
+- 键盘在未开启「允许完全访问」时不再依赖工作台兜底：**打字功能照常可用**，AI 面板提示去开权限 / 看诊断。
 
-- 九宫格 / 26 键拼音输入法内核（开源词表 + mmap 索引，见《键盘v2重构优化方案》§5.7）——本轮键盘的「输入助手层」只提供「切换系统键盘」；打地鼠式的拼音按键、候选条、用户词频留到 P1。
-- 收藏 / 最近半屏列表（P2）。
+### 3. 输入语义彻底分开
+| 功能 | 输入来源 | 输出回写 |
+|---|---|---|
+| 帮我回 | **只处理复制的消息**（剪贴板，多行自动拆成上下文；最后一条是回复对象） | 插入光标处（可设「替换输入框」） |
+| 帮我改 | **只处理输入框内容**（选区优先，其次光标前草稿） | 替换选区 / 草稿 |
+| 翻译 | **只处理输入框内容**（选区优先，其次光标前草稿） | 替换选区 / 草稿 |
+
+AI 面板顶部有「输入来源」卡片，直接显示当前要处理的是哪条剪贴板消息 / 哪段输入框内容，空的时候给出对应提示。
+
+### 4. P1 九宫格 / 26 键拼音输入法内核
+- **两套键盘**：九宫格（T9）与 26 键（Qwerty），中文 / 英文 / 数字符号页切换；候选条 32pt + 按键区，高度 296pt 不变。
+- **词库**：开源数据（MIT）构建：`mozillazg/pinyin-data`（单字读音）+ `mozillazg/phrase-pinyin-data`（词组读音，large_pinyin）+ `fxsjy/jieba`（词频）。`tools/build_ime_dict.py` 生成 4 个二进制打进扩展包（合计约 5.5MB）：
+  - `ime_words.bin` 10 万词组（按 flat 拼音 → 带 `'` 拼音 → 词频降序）
+  - `ime_words.idx` 开放寻址 hash 索引（pinyin → 连续词条）
+  - `ime_single.bin` 419 个合法音节 × 常用单字（按字频降序）
+  - `ime_prefix.bin` 1~3 字母短前缀 Top 词表
+- **引擎**：`PinyinEngine` 做音节切分（DP，按音节权重减切分惩罚）、9 键数字串 → 合法音节序列展开（尾部未完成音节按字母前缀补全）、前缀补全；候选按词频 + 用户词频排序；查表 < 2ms。
+- **交互**：
+  - 九宫格：2–9 字母键（长按无）、左列 `，。!`（长按选标点）、`123`（数字符号页）、`中/英`（英文模式内 0.26s 连点两下 = 大写锁定）；右列 `⌫`（长按连删 0.08s/次）；底行 `◎`（轻点切输入法，长按系统输入法列表）、空格（上屏首候选）、换行。
+  - 26 键：三行字母 + 底行 `123 / ◎ / ，。 / 空格 / 换行`；候选条最前面有「原串」格子，点一下直接上屏字母。
+  - 候选条：点选上屏、长按降权、超过 6 个显示页码可点翻页；组合串显示在候选条左侧（9 键显示首候选拼音）。
+  - 不调用 `setMarkedText`：拼音串只在自己的候选条里，候选上屏走 `insertText`，不和宿主输入框打架。
+- **用户词频**：选过的词提升排序、长按候选降权；App Group 里存最多 2000 条（1.5s 防抖落盘）。
+
+### 沿用 v2.2（P0）
+- SSE 流式 + NDJSON 逐行解析（`insight` / `reply`）；端点不支持 stream 自动回退非流式 + 旧解析器。
+- 触发语义：只有「重新进入同一 tab」3 分钟内且输入/人设/对象未变才回显；`换一批` / 重试 / 点击永远发新请求。
+- 剪贴板只轮询 `changeCount`，点胶囊才读内容，按换行 / 时间戳拆分。
+- 选区优先写入 + 公共前缀裁剪 + 多次撤销（栈深 3）。
+- 回复卡一触插入 / 替换；长按菜单；左滑「换一批」；洞察行点开看情绪 / 潜台词 / 建议。
+- 错误收敛为一行用户可懂文案；诊断字段只在「复制诊断」时写入剪贴板。
+
+### 还没做（P2）
+- 收藏 / 最近回复半屏列表。
+- 词库联网更新、手写 / 语音、表情面板。
 
 ## 功能
 
 | 模块 | 内容 |
 |---|---|
-| 主 App | 引导、状态卡、模型、我的人设、对象、模式（按功能分段）、回复参数、提示语模板、上下文与数据、诊断、工作台（受限模式兜底） |
-| 帮我回 | 最新剪贴板消息 → 点 AI / 快捷入口 → 洞察行 + 4 条回复流式出现 → 整卡点一下插入；换一批 / 左滑强制重生成 |
-| 帮我改 | 选区优先，否则改草稿；场景：逻辑 / 流畅 / 格式 / 简短礼貌 / 更自然 / 更短 / 更礼貌 / 更正式 / 更有条理 / 更撩 |
-| 翻译 | 源语言自动检测 → English / 日本語 / 한국어 / 繁體中文 / 中文；直译 / 自然口语 / 保留语气 |
-| 对象与人设 | 对象 = 对谁聊（关系 / 亲密度 / 默认人设）；人设 = 我是谁（性格 / 示例语气）；半屏面板选中即生效 |
+| 主 App（只留设置） | 引导、状态卡（键盘已启用 / 完全访问 / 模型）、模型（增删改 / 默认 / 连通性测试）、我的人设（含绑定模型）、对象、高级（回复参数、提示语模板、上下文与数据、键盘诊断） |
+| 键盘 · 打字态 | 顶栏（对象 · 人设 · 剪贴板读取胶囊 · AI · 收起）+ 候选条 + 九宫格 / 26 键 / 数字符号页 |
+| 键盘 · AI 态 | 顶栏（× · 帮我回 / 帮我改 / 翻译 分段 · 人设）+ 输入来源卡 + 洞察 + 回复卡 / 换一批 / 继续打字 |
+| 帮我回 | 只处理剪贴板复制的消息（最后一条为回复对象，其余为上下文） |
+| 帮我改 / 翻译 | 只处理输入框内容（选区优先，其次草稿）；翻译目标 English / 日本語 / 한국어 / 繁體中文 / 中文 |
+| 对象与人设 | 对象 = 对谁聊（关系 / 亲密度 / 默认人设）；人设 = 我是谁（风格 / 示例语气 / 绑定模型）；半屏面板选中即生效 |
 
 ## 结构
 
 ```
-project.yml                    XcodeGen 工程定义（.xcodeproj 不入库）
+project.yml                    XcodeGen 工程定义（.xcodeproj 不入库；词库 Resources 走 resources 构建阶段）
 app.json                       构建元数据（product=AIKeyboard，scheme=AIKeyboard）
 AIKeyboard/                    主 App 源码（SwiftUI）＋ Info.plist
+  AIKeyboardApp.swift          RootView：引导 / 设置（无 TabView）
+  Views/SettingsHomeView.swift 唯一的设置首页
+  Views/ConfigViews.swift      ModelsView + ModelEditorView
+  Views/PersonasView.swift     PersonasView + PersonaEditorView（含绑定模型）
+  Views/ObjectsView.swift      ObjectsView + ObjectEditorView
+  Views/ReplyConfigView.swift  回复参数
+  Views/PromptTemplatesView.swift 提示语模板
+  Views/ContextDataView.swift  上下文与数据
+  Views/DiagnosticsView.swift  键盘诊断（只读）
 KeyboardExtension/             键盘扩展源码（UIKit）＋ Info.plist
-  KeyboardViewController.swift 根控制器：两态布局 / 顶栏 / 输入助手层 / AI 层 / Toast
+  KeyboardViewController.swift 根控制器：两态布局 / 顶栏 / 打字态（IME 键盘）/ AI 态 / Toast
+  IME/DictStore.swift          mmap 词库（words / idx / single / prefix）
+  IME/T9Mapper.swift           数字 ↔ 拼音字母映射
+  IME/PinyinEngine.swift       音节切分、9 键展开、前缀补全、打分、用户词频
+  IME/IMEState.swift           组合串 / 候选 / 翻页 / 中英 / 符号页状态
+  IME/IMEViews.swift           候选条 + 九宫格 + 26 键 + 数字符号页
+  AI/AICoordinator.swift       触发源语义 + 流式状态机（SSE / NDJSON / 非流式兜底）
   ClipboardWatcher.swift       changeCount 轮询 + 剪贴板多行拆分
   TextWriter.swift             选区优先写回 + 公共前缀裁剪 + 多次撤销
-  AI/AICoordinator.swift       触发源语义 + 流式状态机（SSE / NDJSON / 非流式兜底）
   UI/UIFactory.swift           统一卡片 / 胶囊按钮 / 标签工具
   UI/ReplyCardView.swift       回复卡（点插入 / 长按菜单 / 左滑换一批）
-  UI/PersonaSheetController.swift 对象与人设半屏面板
+  UI/PersonaSheetView.swift    对象与人设半屏面板
+  Resources/ime_*.bin          构建期生成的词库（随扩展打包）
+  Resources/LICENSE-*.txt      数据来源许可（MIT）
+tools/build_ime_dict.py        开源词表 → 二进制词库（构建期脚本，不进 App 包）
 Shared/                        两端共用
-  Models.swift                 AppConfig v2 / ModeScope / ObjectProfile / AnalysisInsight / ReplyResult / 预设场景
-  ConfigStore.swift            App Group 配置 + v1→v2 迁移 + 当前对象
+  Models.swift                 AppConfig v3 / ObjectProfile / AnalysisInsight / ReplyResult / TabTask / 模板
+  ConfigStore.swift            App Group 配置 + v1/v2→v3 迁移 + 当前对象
   ChatStream.swift             SSE 流式客户端
   NDJSONParser.swift           NDJSON 行缓冲解析 + 结束回落
-  PromptBuilder.swift          按 tab 选模板 / 注入洞察与 NDJSON 输出规则 / 换一批指令
+  PromptBuilder.swift          按 tab 选模板 / 注入人设对象与 NDJSON 输出规则 / 换一批指令
   APIClient.swift              非流式请求（流式不兼容兜底 + 主 App 测试）
   ResponseParser.swift         旧 JSON 数组 / 纯文本解析（NDJSON 解析失败时兜底）
-  SharedResults.swift          主 App 工作台 → 键盘（含 insight）
 Packaging/entitlements.plist               主 App 的 ldid entitlements（含 App Group）
 Packaging/KeyboardExtension.entitlements   键盘扩展的 ldid entitlements（含 App Group）
-docs/需求草稿.md                最初的交互草稿（v1 语义，部分已被 v2 取代）
+docs/需求草稿.md                最初的交互草稿（v1 语义，部分已被后续版本取代）
 docs/ui-design.html            初版界面设计稿
+```
+
+## 词库重建（可选）
+
+原始 txt 不随仓库分发；需要重建时下载开源数据后执行：
+
+```bash
+python3 tools/build_ime_dict.py \
+  --pinyin  pinyin-data/pinyin.txt \
+  --phrase  phrase-pinyin-data/large_pinyin.txt \
+  --freq    jieba/dict.txt \
+  --out     KeyboardExtension/Resources
 ```
 
 ## 安装与启用
 
 1. 安装 ipa 后打开主 App，按引导填写 Base URL / API Key / 模型名，点「测试」看耗时确认连通。
-2. 设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → AI 聊天键盘，并开启「允许完全访问」（联网、读剪贴板必须）。
-3. 在微信输入框切到本键盘：复制对方消息后点「AI」→ 点卡片插入；需要打字时点「切换系统键盘」，打完再切回。
+2. 设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → AI 聊天键盘，并开启「允许完全访问」（AI 功能联网、读剪贴板需要；不开启也能正常打字）。
+3. 在微信输入框切到本键盘：直接九宫格 / 26 键打字；复制对方消息后点顶栏「AI」→ 帮我回；输入框草稿 / 选区用「帮我改 / 翻译」；点卡片插入或替换。
 
 ## 已知限制
 
-- `documentContextBeforeInput` 在微信里返回长度有限；`selectedText` 也可能为空——选区为空时退回草稿，空时引导复制消息。
-- 上下文、结果、剪贴板只在键盘扩展进程内存中，不落盘；切走后不保留历史（收藏 / 最近在 P2）。
-- App Group 依赖 TrollStore 下 ldid 写入的 entitlements；若键盘读不到主 App 设置，先检查两个二进制的 entitlements。受限模式下键盘只读展示主 App 工作台生成的结果。
+- 自建词库不如系统拼音：没有语言模型长句纠错、没有完整联想 / 云输入；常用词 + 词频 + 用户词频，目标「可用不难用」。
+- `documentContextBeforeInput` 在微信里返回长度有限；`selectedText` 也可能为空——选区为空时退回草稿。
+- 上下文、结果只在键盘扩展进程内存中，不落盘；切走后不保留历史（收藏 / 最近在 P2）。
+- App Group 依赖 TrollStore 下 ldid 写入的 entitlements；若键盘读不到主 App 设置，先看主 App「设置 → 键盘诊断」。
 - 流式依赖 OpenAI 兼容端点的 SSE；不支持时自动回退非流式（多等一会儿，但行为与旧版一致）。
 
 ## 构建入口

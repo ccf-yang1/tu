@@ -10,7 +10,6 @@ enum PromptBuilder {
         tab: KeyboardTab,
         config: AppConfig,
         persona: Persona,
-        mode: ModeConfig,
         object: ObjectProfile? = nil,
         input: String,
         contextMessages: [String],
@@ -21,9 +20,7 @@ enum PromptBuilder {
         let settings = config.replySettings
         let obj = object ?? config.object(id: nil)
 
-        let modePrompt = [mode.prompt, mode.outputRequirement]
-            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .joined(separator: "\n")
+        let taskPrompt = TabTask.combined(tab: tab)
 
         let cleanInput = input.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -48,7 +45,9 @@ enum PromptBuilder {
             "object_name": obj.name.isEmpty ? "对方" : obj.name,
             "relationship": obj.relation,
             "intimacy": "\(Int((obj.intimacy * 100).rounded()))%",
-            "mode_prompt": modePrompt,
+            "task_prompt": taskPrompt,
+            // 兼容旧自定义模板里的 {{mode_prompt}}
+            "mode_prompt": taskPrompt,
             "input": input,
             "context": seen.joined(separator: "\n"),
             "length": lengthLabel(settings.length),

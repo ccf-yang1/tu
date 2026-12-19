@@ -111,7 +111,7 @@ enum APIClient {
         let error: ErrorBody?
     }
 
-    /// 非流式请求：作为流式端点不兼容时的兜底，也供主 App 的连通性测试 / 工作台使用。
+    /// 非流式请求：作为流式端点不兼容时的兜底，也供主 App 的连通性测试使用。
     static func chat(
         model: APIModel,
         messages: [ChatMessage],

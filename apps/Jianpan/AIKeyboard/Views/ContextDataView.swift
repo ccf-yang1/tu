@@ -7,12 +7,15 @@ struct ContextDataView: View {
     var body: some View {
         Form {
             Section("键盘行为") {
+                Text("「帮我回」只处理复制的消息（剪贴板）；「帮我改」「翻译」只处理输入框里的内容，两者互不混用。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
                 Toggle("自动读取剪贴板", isOn: store.binding(\.general.autoReadClipboard))
                 Text("切到键盘时，若剪贴板计数有变化则自动读取一次；关闭后顶栏只显示「新剪贴板 · 读取」胶囊，点一下才读。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Toggle("进入「帮我回」自动生成", isOn: store.binding(\.general.autoGenerateReply))
-                Text("有可回复内容时，切到「帮我回」直接用上次的场景生成，少点一次。")
+                Text("剪贴板里有对方消息时，切到「帮我回」直接生成，少点一次。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Toggle("显示洞察（情绪 / 潜台词 / 建议）", isOn: store.binding(\.general.showInsight))

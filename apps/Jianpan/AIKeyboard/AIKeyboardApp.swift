@@ -19,13 +19,8 @@ struct RootView: View {
 
     var body: some View {
         if onboardingDone {
-            TabView {
-                NavigationStack { WorkbenchView() }
-                    .tabItem { Label("工作台", systemImage: "wand.and.stars") }
-                NavigationStack {
-                    SettingsHomeView(onShowOnboarding: { onboardingDone = false })
-                }
-                .tabItem { Label("设置", systemImage: "gearshape") }
+            NavigationStack {
+                SettingsHomeView(onShowOnboarding: { onboardingDone = false })
             }
         } else {
             OnboardingView(onContinue: { onboardingDone = true })

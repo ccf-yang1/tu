@@ -18,7 +18,6 @@ enum GenerationState {
 
 struct GenerateRequest {
     let tab: KeyboardTab
-    let mode: ModeConfig
     let input: String
     let context: [String]
     let persona: Persona
@@ -35,11 +34,9 @@ final class AICoordinator {
 
     private(set) var tab: KeyboardTab = .reply
     private(set) var state: GenerationState = .idle
-    private(set) var currentMode: ModeConfig?
 
     private struct Shown {
         let tab: KeyboardTab
-        let modeID: UUID
         let fingerprint: String
         let result: ReplyResult
         let at: Date
@@ -68,7 +65,6 @@ final class AICoordinator {
         guard tab != newTab else { return }
         tab = newTab
         variation = 0
-        currentMode = nil
         task?.cancel()
         task = nil
         runID = UUID()
@@ -117,7 +113,6 @@ final class AICoordinator {
         runID = token
         task?.cancel()
         receivedCount = 0
-        currentMode = req.mode
         state = .streaming(insight: nil, replies: [], progress: Progress.understanding)
         onChange?()
 
@@ -137,9 +132,7 @@ final class AICoordinator {
         if keepPartial, (!replies.isEmpty || !(insight?.isEmpty ?? true)) {
             let partial = ReplyResult(insight: insight, replies: replies)
             state = .done(partial)
-            if let mode = currentMode {
-                lastShown = Shown(tab: tab, modeID: mode.id, fingerprint: "", result: partial, at: Date())
-            }
+            lastShown = Shown(tab: tab, fingerprint: "", result: partial, at: Date())
         } else {
             state = .idle
         }
@@ -161,7 +154,6 @@ final class AICoordinator {
             tab: req.tab,
             config: cfg,
             persona: req.persona,
-            mode: req.mode,
             object: req.object,
             input: req.input,
             contextMessages: req.context,
@@ -335,13 +327,12 @@ final class AICoordinator {
     private func finishWith(result: ReplyResult, req: GenerateRequest, fingerprint: String) {
         let hasInsight = !(result.insight?.isEmpty ?? true)
         if result.replies.isEmpty && !hasInsight {
-            state = .failed(message: "模型返回为空，换个场景试试", canRetry: false, showDiag: false)
+            state = .failed(message: "模型返回为空，稍后重试", canRetry: false, showDiag: false)
             onChange?()
             return
         }
         lastShown = Shown(
             tab: req.tab,
-            modeID: req.mode.id,
             fingerprint: fingerprint,
             result: result,
             at: Date()
@@ -362,10 +353,14 @@ final class AICoordinator {
         let obj = req.object
         return [
             req.tab.rawValue,
-            req.mode.id.uuidString,
-            req.mode.prompt,
-            req.mode.outputRequirement,
+            TabTask.prompt(tab: req.tab),
+            req.config.promptTemplates.replyTemplate,
+            req.config.promptTemplates.rewriteTemplate,
+            req.config.promptTemplates.translationTemplate,
             req.persona.id.uuidString,
+            req.persona.personaDescription,
+            req.persona.role,
+            req.persona.exampleMessage,
             obj?.id.uuidString ?? "-",
             obj?.relation ?? "-",
             String(format: "%.2f", obj?.intimacy ?? -1),
@@ -405,7 +400,7 @@ final class AICoordinator {
                 default: return ("请求失败（\(code)）", true, true)
                 }
             case .empty:
-                return ("模型返回为空，换个场景试试", false, false)
+                return ("模型返回为空，稍后重试", false, false)
             case .malformed:
                 return ("模型返回格式异常", false, false)
             }

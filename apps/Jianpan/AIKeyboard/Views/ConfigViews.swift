@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 合并后的「模型」页：模型列表（增删改 / 默认标记 / 连通性测试）＋ 模式绑定一览
+/// 「模型」页：模型列表（增删改 / 默认标记 / 连通性测试）；人设可在「我的人设」里绑定模型
 struct ModelsView: View {
     @EnvironmentObject var store: ConfigStore
     @State private var testingIDs: Set<UUID> = []
@@ -39,24 +39,6 @@ struct ModelsView: View {
                 Text("键盘与主 App 共用这份配置；API Key 只存在本机 App Group 共享容器。测试会发送一句短请求并显示耗时。")
             }
 
-            Section("模式绑定") {
-                ForEach(store.config.modes) { mode in
-                    HStack(spacing: 8) {
-                        Circle().fill(Color(hex: mode.colorHex)).frame(width: 8, height: 8)
-                        Text(mode.name).font(.system(size: 14))
-                        Text(mode.scope.title)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Color.secondary.opacity(0.12))
-                            .clipShape(Capsule())
-                        Spacer()
-                        Text(modelName(for: mode) ?? "跟随默认")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
         .navigationTitle("模型")
         .navigationBarTitleDisplayMode(.inline)
@@ -89,11 +71,6 @@ struct ModelsView: View {
                     .lineLimit(2)
             }
         }
-    }
-
-    private func modelName(for mode: ModeConfig) -> String? {
-        guard let id = mode.modelID else { return nil }
-        return store.config.models.first(where: { $0.id == id })?.name
     }
 
     private func test(_ model: APIModel) {
@@ -143,8 +120,8 @@ struct ModelsView: View {
                 cfg.models[first].isDefault = true
             }
             let removedIDs = Set(removed.map { $0.id })
-            for index in cfg.modes.indices where cfg.modes[index].modelID.map({ removedIDs.contains($0) }) == true {
-                cfg.modes[index].modelID = nil
+            for index in cfg.personas.indices where cfg.personas[index].modelID.map({ removedIDs.contains($0) }) == true {
+                cfg.personas[index].modelID = nil
             }
         }
     }
@@ -196,8 +173,8 @@ struct ModelEditorView: View {
                             if cfg.models.first(where: { $0.isDefault }) == nil, !cfg.models.isEmpty {
                                 cfg.models[0].isDefault = true
                             }
-                            for index in cfg.modes.indices where cfg.modes[index].modelID == modelID {
-                                cfg.modes[index].modelID = nil
+                            for index in cfg.personas.indices where cfg.personas[index].modelID == modelID {
+                                cfg.personas[index].modelID = nil
                             }
                         }
                     }

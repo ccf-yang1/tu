@@ -45,7 +45,7 @@ final class NDJSONParser {
         return (out, nil)
     }
 
-    /// 非流式整包文本（例如端点不支持 stream、或主 App 工作台）按同一协议解析
+    /// 非流式整包文本（例如端点不支持 stream）按同一协议解析
     static func parseAll(_ content: String, expectedCount: Int = 6) -> (events: [NDJSONEvent], fallback: ParsedResponse?) {
         let parser = NDJSONParser()
         let fed = parser.feed(content)

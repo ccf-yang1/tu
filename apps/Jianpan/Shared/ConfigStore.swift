@@ -34,9 +34,9 @@ final class ConfigStore: ObservableObject {
         var needsSave = false
         if let data = self.defaults.data(forKey: ConfigStore.storageKey),
            let decoded = try? JSONDecoder().decode(AppConfig.self, from: data) {
-            if decoded.schemaVersion < 2 {
-                // v1 → v2：旧配置不能丢（模型、Key、旧模式、人设、模板全部保留，补对象与场景芯片）
-                loaded = AppConfig.migrate(fromV1: decoded)
+            if decoded.schemaVersion < 3 {
+                // v1/v2 → v3：旧配置不能丢（模型、Key、人设、对象、模板全部保留；去掉模式）
+                loaded = AppConfig.migrate(decoded)
                 needsSave = true
             } else {
                 loaded = decoded
@@ -68,8 +68,8 @@ final class ConfigStore: ObservableObject {
     func reload() {
         if let data = defaults.data(forKey: ConfigStore.storageKey),
            let decoded = try? decoder.decode(AppConfig.self, from: data) {
-            if decoded.schemaVersion < 2 {
-                config = AppConfig.migrate(fromV1: decoded)
+            if decoded.schemaVersion < 3 {
+                config = AppConfig.migrate(decoded)
             } else {
                 config = decoded
             }
@@ -114,10 +114,6 @@ final class ConfigStore: ObservableObject {
             copy.models[0].isDefault = true
             changed = true
         }
-        if copy.modes.isEmpty {
-            copy.modes = ModeDefaults.replyModes + ModeDefaults.rewriteModes + ModeDefaults.translateModes
-            changed = true
-        }
         if copy.personas.isEmpty {
             copy.personas = AppConfig.makeDefault().personas
             changed = true
@@ -135,15 +131,23 @@ final class ConfigStore: ObservableObject {
             )]
             changed = true
         }
-        if copy.schemaVersion != 2 {
-            copy.schemaVersion = 2
+        if copy.schemaVersion != 3 {
+            copy.schemaVersion = 3
             changed = true
         }
-        // 旧默认回复模板升级到 v2 文案
+        // 旧默认回复模板升级到 v3 文案
         if copy.promptTemplates.replyTemplate == PromptTemplates.legacyDefaultReplyTemplate
-            || copy.promptTemplates.replyTemplate == PromptTemplates.v1DefaultReplyTemplate {
+            || copy.promptTemplates.replyTemplate == PromptTemplates.v1DefaultReplyTemplate
+            || copy.promptTemplates.replyTemplate.contains("{{mode_prompt}}") {
             copy.promptTemplates.replyTemplate = PromptTemplates.defaultReplyTemplate
             changed = true
+        }
+        for keyPath in [\PromptTemplates.system, \PromptTemplates.rewriteTemplate, \PromptTemplates.translationTemplate] {
+            let value = copy.promptTemplates[keyPath: keyPath]
+            if value.contains("{{mode_prompt}}") {
+                copy.promptTemplates[keyPath: keyPath] = value.replacingOccurrences(of: "{{mode_prompt}}", with: "{{task_prompt}}")
+                changed = true
+            }
         }
         if changed {
             config = copy

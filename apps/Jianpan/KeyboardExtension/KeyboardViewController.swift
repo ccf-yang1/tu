@@ -8,6 +8,8 @@ final class KeyboardViewController: UIInputViewController {
     private let coordinator = AICoordinator()
     private let writer = TextWriter()
     private let clipboard = ClipboardWatcher()
+    private let ime = IMEState()
+    private let imeView = IMEKeyboardView()
 
     private enum Layer {
         case base
@@ -17,7 +19,6 @@ final class KeyboardViewController: UIInputViewController {
     private var layer: Layer = .base
     private var aiTab: KeyboardTab = .reply
     private var lastAITab: KeyboardTab = .reply
-    private var rememberedModeID: [KeyboardTab: UUID] = [:]
 
     private var contextMessages: [String] = []
     private var draftSnapshot: String = ""
@@ -33,6 +34,7 @@ final class KeyboardViewController: UIInputViewController {
     private var toastWorkItem: DispatchWorkItem?
     private var plainTextView: UITextView?
     private var personaSheet: PersonaSheetView?
+    private var languageToggleWork: DispatchWorkItem?
 
     // MARK: - Views
 
@@ -51,6 +53,9 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidLoad()
         refreshFullAccess()
         setupUI()
+        imeView.onEvent = { [weak self] event in
+            self?.handleIME(event)
+        }
         coordinator.onChange = { [weak self] in
             self?.coordinatorChanged()
         }
@@ -82,6 +87,9 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         clipboard.stop()
+        ime.flush()
+        languageToggleWork?.cancel()
+        languageToggleWork = nil
         hidePersonaSheet(renderAfter: false)
         coordinator.cancel(keepPartial: true)
     }
@@ -90,7 +98,9 @@ final class KeyboardViewController: UIInputViewController {
         super.textDidChange(textInput)
         refreshDraft()
         if layer == .base {
-            renderBase()
+            imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+        } else if !coordinator.isStreaming {
+            renderAI()
         }
     }
 
@@ -234,15 +244,9 @@ final class KeyboardViewController: UIInputViewController {
         return store.config.persona(id: nil)
     }
 
-    private func modeFor(tab: KeyboardTab) -> ModeConfig? {
-        let list = store.config.enabledModes(scope: ModeScope(tab: tab))
-        if let id = rememberedModeID[tab], let matched = list.first(where: { $0.id == id }) {
-            return matched
-        }
-        return list.first
-    }
-
-    /// 各 tab 的输入源：帮我回 = 最新剪贴板消息（上下文不含它）；帮我改/翻译 = 选区优先，其次草稿
+    /// 输入语义（v3）：
+    /// - 帮我回：只处理复制的消息（contextMessages 最后一条 = 最新对方消息，其余是上下文）
+    /// - 帮我改 / 翻译：只处理输入框内容（选区优先，其次光标前草稿）
     private func buildInputs(tab: KeyboardTab) -> (input: String, context: [String]) {
         let draft = draftSnapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         let selection = selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -251,11 +255,13 @@ final class KeyboardViewController: UIInputViewController {
             if let latest = contextMessages.last?.trimmingCharacters(in: .whitespacesAndNewlines), !latest.isEmpty {
                 return (latest, Array(contextMessages.dropLast()))
             }
-            return (draftSnapshot, [])
+            return ("", [])
         case .rewrite:
-            return (selection.isEmpty ? draftSnapshot : selectedTextSnapshot, contextMessages)
+            let source = selection.isEmpty ? (draft.isEmpty ? "" : draftSnapshot) : selectedTextSnapshot
+            return (source, [])
         case .translate:
-            return (selection.isEmpty ? draftSnapshot : selectedTextSnapshot, [])
+            let source = selection.isEmpty ? (draft.isEmpty ? "" : draftSnapshot) : selectedTextSnapshot
+            return (source, [])
         }
     }
 
@@ -266,9 +272,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func emptyInputHint(for tab: KeyboardTab) -> String {
         switch tab {
-        case .reply: return "先复制对方的微信消息，或直接打字写一句"
-        case .rewrite: return "先打一段草稿，或在输入框选中要改的句子"
-        case .translate: return "先打或选中要翻译的内容"
+        case .reply: return "先在聊天里复制对方的消息（帮我回只处理复制的消息）"
+        case .rewrite: return "先在输入框里打一段话或选中一句（帮我改只处理输入框内容）"
+        case .translate: return "先在输入框里打或选中要翻译的内容（只处理输入框内容）"
         }
     }
 
@@ -305,7 +311,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         renderTopBar()
         if layer == .base {
-            renderBase()
+            imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
         } else {
             renderAI()
         }
@@ -316,7 +322,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func clearContext() {
         contextMessages.removeAll()
-        renderBase()
+        if layer == .ai {
+            renderAI()
+        }
     }
 
     // MARK: - Top Bar
@@ -447,139 +455,179 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
-    // MARK: - Base Layer (输入助手，P0 不含九宫格按键)
+    // MARK: - Base Layer (P1 九宫格 / 26 键拼音键盘)
 
     private func renderBase() {
-        baseLayer.subviews.forEach { $0.removeFromSuperview() }
-
-        if restrictedMode {
-            renderShared(into: baseLayer, compact: true)
-            return
+        for sub in baseLayer.subviews where sub !== imeView {
+            sub.removeFromSuperview()
         }
-
-        let stack = UIStackView()
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.axis = .vertical
-        stack.spacing = 8
-        stack.alignment = .fill
-
-        stack.addArrangedSubview(makeSourceCard())
-        stack.addArrangedSubview(makeQuickActions())
-
-        let keyboardButton = UIFactory.button(
-            "切换系统键盘",
-            filled: false,
-            color: .systemGray,
-            fontSize: 11,
-            capsule: true,
-            insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-        )
-        keyboardButton.addAction(UIAction { [weak self] _ in
-            self?.advanceToNextInputMode()
-        }, for: .touchUpInside)
-        keyboardButton.setContentHuggingPriority(.required, for: .horizontal)
-        keyboardButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let hint = UIFactory.label("需要打字时切到系统键盘，打完再切回", size: 10, color: .tertiaryLabel, lines: 1)
-        hint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        stack.addArrangedSubview(UIFactory.hstack([keyboardButton, hint], spacing: 6))
-
-        baseLayer.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: baseLayer.topAnchor, constant: 2),
-            stack.leadingAnchor.constraint(equalTo: baseLayer.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: baseLayer.trailingAnchor, constant: -2)
-        ])
+        if imeView.superview == nil {
+            imeView.translatesAutoresizingMaskIntoConstraints = false
+            baseLayer.addSubview(imeView)
+            NSLayoutConstraint.activate([
+                imeView.topAnchor.constraint(equalTo: baseLayer.topAnchor),
+                imeView.leadingAnchor.constraint(equalTo: baseLayer.leadingAnchor),
+                imeView.trailingAnchor.constraint(equalTo: baseLayer.trailingAnchor),
+                imeView.bottomAnchor.constraint(equalTo: baseLayer.bottomAnchor)
+            ])
+        }
+        imeView.isHidden = false
+        imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
     }
 
-    private func makeSourceCard() -> UIView {
-        let draft = draftSnapshot
-        let latest = contextMessages.last ?? ""
-        var title = "还没有内容"
-        var body = "在微信里复制对方消息，或切到系统键盘打一段草稿"
-        var isPlaceholder = true
-        let hasDraft = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    // MARK: - IME Events
 
-        if !contextMessages.isEmpty {
-            title = "最近复制的消息 · 上下文 \(contextMessages.count) 条"
-            body = latest
-            isPlaceholder = false
-        } else if hasDraft {
-            title = "输入框草稿"
-            body = draft
-            isPlaceholder = false
+    private func handleIME(_ event: IMEKeyEvent) {
+        switch event {
+        case .digit(let digit):
+            ime.appendDigit(digit)
+            refreshIME()
+
+        case .letter(let letter):
+            if ime.mode == .english {
+                textDocumentProxy.insertText(ime.capsLocked ? letter.uppercased() : letter)
+            } else if ime.mode == .chinese26 {
+                ime.appendLetter(letter)
+                refreshIME()
+            }
+
+        case .text(let text):
+            textDocumentProxy.insertText(text)
+
+        case .backspace:
+            if ime.deleteCompositionCharacter() {
+                refreshIME()
+            } else {
+                textDocumentProxy.deleteBackward()
+            }
+
+        case .space:
+            if ime.hasComposition {
+                if let picked = ime.commitFirstCandidate() {
+                    textDocumentProxy.insertText(picked.text)
+                } else if let raw = ime.commitRaw() {
+                    textDocumentProxy.insertText(raw)
+                }
+                refreshIME()
+            } else {
+                textDocumentProxy.insertText(" ")
+            }
+
+        case .enter:
+            if ime.hasComposition {
+                _ = ime.commitRaw()
+                refreshIME()
+            }
+            textDocumentProxy.insertText("\n")
+
+        case .punctuation:
+            if ime.hasComposition, let picked = ime.commitFirstCandidate() {
+                textDocumentProxy.insertText(picked.text)
+                textDocumentProxy.insertText(ime.punctuation)
+                refreshIME()
+            } else {
+                textDocumentProxy.insertText(ime.mode == .english ? "." : ime.punctuation)
+            }
+
+        case .punctuationLong:
+            showPunctuationMenu()
+
+        case .toggleLanguage:
+            handleLanguageToggle()
+
+        case .symbols:
+            ime.toggleSymbols()
+            refreshIME()
+
+        case .backToLetters:
+            ime.toggleSymbols()
+            refreshIME()
+
+        case .globeTap:
+            advanceToNextInputMode()
+
+        case .globeLong(let uiEvent):
+            if let uiEvent {
+                handleInputModeList(from: imeView.globeSourceView, with: uiEvent)
+            } else {
+                advanceToNextInputMode()
+            }
+
+        case .candidate(let index):
+            if let picked = ime.pickCandidate(atPageIndex: index) {
+                textDocumentProxy.insertText(picked.text)
+                refreshIME()
+            }
+
+        case .candidateLong(let index):
+            if ime.demoteCandidate(atPageIndex: index) {
+                refreshIME()
+                showToast("已降低该候选排序", duration: 1.4)
+            }
+
+        case .nextPage:
+            ime.nextPage()
+            refreshIME()
+
+        case .raw:
+            if let raw = ime.commitRaw() {
+                textDocumentProxy.insertText(raw)
+                refreshIME()
+            }
         }
-
-        let titleLabel = UIFactory.label(title, size: 11, weight: .semibold, color: .secondaryLabel, lines: 1)
-        var headerItems: [UIView] = [titleLabel]
-        if !contextMessages.isEmpty {
-            let clear = UIFactory.button(
-                "清空",
-                filled: false,
-                color: .systemGray,
-                fontSize: 10,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 3, leading: 7, bottom: 3, trailing: 7)
-            )
-            clear.addAction(UIAction { [weak self] _ in
-                self?.clearContext()
-            }, for: .touchUpInside)
-            headerItems.append(UIView())
-            headerItems.append(clear)
-        }
-        let header = UIFactory.hstack(headerItems, spacing: 4)
-
-        let bodyLabel = UIFactory.label(
-            body,
-            size: isPlaceholder ? 12 : 13,
-            weight: isPlaceholder ? .regular : .medium,
-            color: isPlaceholder ? .secondaryLabel : .label,
-            lines: 2
-        )
-        bodyLabel.lineBreakMode = .byTruncatingTail
-
-        var views: [UIView] = [header, bodyLabel]
-
-        if !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            views.append(UIFactory.label("已选中 \(selectedTextSnapshot.count) 字：帮我改 / 翻译只处理选区", size: 10, color: .systemIndigo, lines: 1))
-        } else if draftTruncated {
-            views.append(UIFactory.label("草稿超过 \(max(100, store.config.general.maxInputChars)) 字，已截断处理", size: 10, color: .secondaryLabel, lines: 1))
-        }
-        return UIFactory.card(views, spacing: 4)
     }
 
-    private func makeQuickActions() -> UIView {
-        let specs: [(KeyboardTab, UIColor)] = [
-            (.reply, .systemIndigo),
-            (.rewrite, .systemBlue),
-            (.translate, .systemTeal)
-        ]
-        var buttons: [UIView] = []
-        for (tab, color) in specs {
-            let button = UIFactory.button(
-                tab.title,
-                filled: tab == .reply,
-                color: color,
-                fontSize: 14,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8)
-            )
-            button.addAction(UIAction { [weak self] _ in
-                self?.quickActionTapped(tab)
-            }, for: .touchUpInside)
-            buttons.append(button)
-        }
-        let row = UIStackView(arrangedSubviews: buttons)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        row.axis = .horizontal
-        row.spacing = 6
-        row.distribution = .fillEqually
-        row.heightAnchor.constraint(equalToConstant: 48).isActive = true
-        return row
+    private func refreshIME() {
+        guard layer == .base else { return }
+        imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
     }
 
-    private func quickActionTapped(_ tab: KeyboardTab) {
-        lastAITab = tab
-        openAI(tab: tab, trigger: .tapChip, auto: true)
+    /// 中/英切换：英文模式内 0.26s 内连点两下 = 大写锁定
+    private func handleLanguageToggle() {
+        if ime.mode == .english {
+            if let pending = languageToggleWork {
+                pending.cancel()
+                languageToggleWork = nil
+                ime.capsLocked.toggle()
+                imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
+                showToast(ime.capsLocked ? "大写锁定已开启" : "大写已关闭", duration: 1.1)
+                return
+            }
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.languageToggleWork = nil
+                self.ime.capsLocked = false
+                self.ime.toggleLanguage()
+                self.refreshIME()
+            }
+            languageToggleWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26, execute: work)
+        } else {
+            languageToggleWork?.cancel()
+            languageToggleWork = nil
+            ime.toggleLanguage()
+            refreshIME()
+        }
+    }
+
+    private func showPunctuationMenu() {
+        let options = ["，", "。", "！", "？", "、", "…", "~", "@"]
+        let sheet = UIAlertController(title: "常用标点", message: nil, preferredStyle: .actionSheet)
+        for mark in options {
+            let title = (mark == ime.punctuation ? "✓ " : "") + mark
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.ime.setPunctuation(mark)
+                self.textDocumentProxy.insertText(mark)
+                self.refreshIME()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: 30, y: view.bounds.maxY - 40, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
     }
 
     // MARK: - Layer Transitions
@@ -625,16 +673,13 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - Generation
 
-    private func startGeneration(trigger: Trigger, mode explicit: ModeConfig? = nil) {
+    private func startGeneration(trigger: Trigger) {
         guard !restrictedMode else {
-            showToast("当前未开启完全访问，显示主 App 工作台结果", duration: 2.5)
+            showToast("未开启「允许完全访问」，AI 暂不可用（打字仍可用）", duration: 2.5)
+            renderAI()
             return
         }
         refreshDraft()
-        guard let mode = explicit ?? modeFor(tab: aiTab) else {
-            showToast("请先在主 App 添加「\(aiTab.title)」场景", duration: 2.5)
-            return
-        }
         let pair = buildInputs(tab: aiTab)
         guard !pair.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             coordinator.showIdle(tab: aiTab)
@@ -645,7 +690,7 @@ final class KeyboardViewController: UIInputViewController {
             showToast("还没有可用人设，请到主 App 添加", duration: 2.5)
             return
         }
-        guard let model = store.config.model(for: mode) else {
+        guard let model = store.config.model(for: persona) else {
             showToast("请先在主 App 配置模型", duration: 2.5)
             return
         }
@@ -657,11 +702,9 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        rememberedModeID[aiTab] = mode.id
         insightExpanded = false
         let request = GenerateRequest(
             tab: aiTab,
-            mode: mode,
             input: pair.input,
             context: pair.context,
             persona: persona,
@@ -682,7 +725,7 @@ final class KeyboardViewController: UIInputViewController {
         if layer == .ai {
             renderAI()
         } else {
-            renderBase()
+            renderTopBar()
         }
     }
 
@@ -693,15 +736,14 @@ final class KeyboardViewController: UIInputViewController {
         plainTextView = nil
 
         if restrictedMode {
-            renderShared(into: aiLayer, compact: false)
+            renderRestricted(into: aiLayer)
             return
         }
 
-        let chipsRow = makeChipsRow()
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.showsVerticalScrollIndicator = false
-        scroll.alwaysBounceVertical = false
+        scroll.alwaysBounceVertical = true
 
         let content = UIStackView()
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -710,15 +752,24 @@ final class KeyboardViewController: UIInputViewController {
         content.alignment = .fill
         scroll.addSubview(content)
 
-        aiLayer.addSubview(chipsRow)
+        var scrollTopAnchor = aiLayer.topAnchor
+        var scrollTopConstant: CGFloat = 2
+        if aiTab == .translate {
+            let row = makeTranslateRow()
+            aiLayer.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.topAnchor.constraint(equalTo: aiLayer.topAnchor, constant: 2),
+                row.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
+                row.heightAnchor.constraint(equalToConstant: 34)
+            ])
+            scrollTopAnchor = row.bottomAnchor
+            scrollTopConstant = 6
+        }
         aiLayer.addSubview(scroll)
 
         NSLayoutConstraint.activate([
-            chipsRow.topAnchor.constraint(equalTo: aiLayer.topAnchor, constant: 2),
-            chipsRow.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
-            chipsRow.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
-            chipsRow.heightAnchor.constraint(equalToConstant: 34),
-            scroll.topAnchor.constraint(equalTo: chipsRow.bottomAnchor, constant: 6),
+            scroll.topAnchor.constraint(equalTo: scrollTopAnchor, constant: scrollTopConstant),
             scroll.leadingAnchor.constraint(equalTo: aiLayer.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: aiLayer.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: aiLayer.bottomAnchor),
@@ -732,7 +783,7 @@ final class KeyboardViewController: UIInputViewController {
         buildAIContent(into: content)
     }
 
-    private func makeChipsRow() -> UIScrollView {
+    private func makeTranslateRow() -> UIView {
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.showsHorizontalScrollIndicator = false
@@ -750,43 +801,20 @@ final class KeyboardViewController: UIInputViewController {
             row.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
         ])
 
-        if aiTab == .translate {
-            let target = store.config.general.translateTarget
-            let langButton = UIFactory.button(
-                "译成 \(target) ▾",
-                filled: false,
-                color: .systemTeal,
-                fontSize: 12,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-            )
-            langButton.addAction(UIAction { [weak self] _ in
-                self?.showTranslateTargetPicker()
-            }, for: .touchUpInside)
-            row.addArrangedSubview(langButton)
-        }
-
-        let modes = store.config.enabledModes(scope: ModeScope(tab: aiTab))
-        if modes.isEmpty {
-            row.addArrangedSubview(UIFactory.label("还没有「\(aiTab.title)」场景，请到主 App 添加", size: 11, color: .secondaryLabel, lines: 1))
-            return scroll
-        }
-        let selectedID = coordinator.currentMode?.id ?? rememberedModeID[aiTab]
-        for mode in modes {
-            let color = UIFactory.color(hex: mode.colorHex)
-            let chip = UIFactory.button(
-                mode.name,
-                filled: mode.id == selectedID,
-                color: color,
-                fontSize: 12,
-                capsule: true,
-                insets: NSDirectionalEdgeInsets(top: 6, leading: 11, bottom: 6, trailing: 11)
-            )
-            chip.addAction(UIAction { [weak self] _ in
-                self?.startGeneration(trigger: .tapChip, mode: mode)
-            }, for: .touchUpInside)
-            row.addArrangedSubview(chip)
-        }
+        let target = store.config.general.translateTarget
+        let langButton = UIFactory.button(
+            "译成 \(target) ▾",
+            filled: false,
+            color: .systemTeal,
+            fontSize: 12,
+            capsule: true,
+            insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+        )
+        langButton.addAction(UIAction { [weak self] _ in
+            self?.showTranslateTargetPicker()
+        }, for: .touchUpInside)
+        row.addArrangedSubview(langButton)
+        row.addArrangedSubview(UIFactory.label("只翻译输入框里的内容", size: 10, color: .tertiaryLabel, lines: 1))
         return scroll
     }
 
@@ -810,11 +838,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildAIContent(into content: UIStackView) {
+        content.addArrangedSubview(makeSourceCard())
+
         switch coordinator.state {
         case .idle:
-            content.addArrangedSubview(UIFactory.card([
-                UIFactory.label(idleHint(), size: 12, color: .secondaryLabel)
-            ], spacing: 0))
             if hasInput(for: aiTab) {
                 let start = UIFactory.button(
                     "开始生成",
@@ -875,7 +902,8 @@ final class KeyboardViewController: UIInputViewController {
                 self?.exitAI(cancel: false)
             }, for: .touchUpInside)
             content.addArrangedSubview(UIFactory.hstack([fresh, UIView(), keepTyping], spacing: 6))
-            content.addArrangedSubview(UIFactory.label("点卡片插入 · 左滑换一批 · 长按更多", size: 10, color: .tertiaryLabel, lines: 1))
+            let applyHint = aiTab == .reply ? "点卡片插入光标处" : "点卡片替换输入框内容"
+            content.addArrangedSubview(UIFactory.label("\(applyHint) · 左滑换一批 · 长按更多", size: 10, color: .tertiaryLabel, lines: 1))
 
         case .plain(let text):
             content.addArrangedSubview(makePlainEditor(text))
@@ -885,16 +913,86 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func idleHint() -> String {
-        let has = hasInput(for: aiTab)
+    /// 输入来源卡片：帮我回 = 最新剪贴板消息；帮我改 / 翻译 = 输入框内容
+    private func makeSourceCard() -> UIView {
+        var title = ""
+        var body = ""
+        var placeholder = false
+        var accent: UIColor = .secondaryLabel
+
         switch aiTab {
         case .reply:
-            return has ? "点上面任意场景开始生成；也可以直接「继续打字」。" : "先复制对方的微信消息，或直接打字写一句草稿，再选场景生成。"
-        case .rewrite:
-            return has ? "选一个改写场景，或点「开始生成」；选中句子时只改选区。" : "先打一段草稿或在输入框选中一句，再点上面的场景。"
-        case .translate:
-            return has ? "选一个翻译场景开始；目标语言可在上方切换。" : "先打或选中要翻译的内容，再点上面的场景。"
+            let latest = contextMessages.last?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if latest.isEmpty {
+                title = "帮我回 · 只处理复制的消息"
+                body = "先在聊天里复制对方的消息（可多选或「选择到这里」，按换行拆成多条），再回来生成；输入框里打的字不作为回复对象。"
+                placeholder = true
+            } else {
+                let extra = contextMessages.count > 1 ? " · 上下文 \(contextMessages.count - 1) 条" : ""
+                title = "对方消息（来自剪贴板）\(extra)"
+                body = latest
+                accent = .systemIndigo
+            }
+        case .rewrite, .translate:
+            let usesSelection = !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let source = usesSelection ? selectedTextSnapshot : draftSnapshot
+            let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                title = aiTab == .rewrite ? "帮我改 · 只处理输入框内容" : "翻译 · 只处理输入框内容"
+                body = aiTab == .rewrite
+                    ? "先用键盘在输入框里打一段话（或选中一句），再点生成；剪贴板内容不参与。"
+                    : "先用键盘在输入框里打要翻译的内容（或选中一句），再点生成；剪贴板内容不参与。"
+                placeholder = true
+            } else {
+                title = usesSelection ? "待处理（选中 \(trimmed.count) 字）" : "待处理（输入框草稿）"
+                body = source
+                accent = aiTab == .translate ? .systemTeal : .systemBlue
+            }
         }
+
+        let titleLabel = UIFactory.label(title, size: 11, weight: .semibold, color: placeholder ? .secondaryLabel : accent, lines: 1)
+
+        var headerItems: [UIView] = [titleLabel]
+        if aiTab == .reply && !contextMessages.isEmpty {
+            let clear = UIFactory.button(
+                "清空",
+                filled: false,
+                color: .systemGray,
+                fontSize: 10,
+                capsule: true,
+                insets: NSDirectionalEdgeInsets(top: 3, leading: 7, bottom: 3, trailing: 7)
+            )
+            clear.addAction(UIAction { [weak self] _ in
+                self?.clearContext()
+            }, for: .touchUpInside)
+            let spacer = UIView()
+            spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            headerItems.append(spacer)
+            headerItems.append(clear)
+        }
+        let header = UIFactory.hstack(headerItems, spacing: 4)
+
+        let bodyLabel = UIFactory.label(
+            body,
+            size: placeholder ? 11 : 13,
+            weight: placeholder ? .regular : .medium,
+            color: placeholder ? .secondaryLabel : .label,
+            lines: 2
+        )
+        bodyLabel.lineBreakMode = .byTruncatingTail
+
+        var views: [UIView] = [header, bodyLabel]
+        if aiTab == .rewrite || aiTab == .translate {
+            if !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                views.append(UIFactory.label("已选中 \(selectedTextSnapshot.count) 字，只处理选区", size: 10, color: .systemIndigo, lines: 1))
+            } else if draftTruncated {
+                views.append(UIFactory.label("草稿超过 \(max(100, store.config.general.maxInputChars)) 字，只处理末尾部分", size: 10, color: .secondaryLabel, lines: 1))
+            }
+        } else if !contextMessages.isEmpty {
+            views.append(UIFactory.label("回复对象 = 最新一条；其余 \(max(0, contextMessages.count - 1)) 条作为对话上下文", size: 10, color: .tertiaryLabel, lines: 1))
+        }
+        let background: UIColor = placeholder ? .secondarySystemGroupedBackground : accent.withAlphaComponent(0.06)
+        return UIFactory.card(views, spacing: 4, background: background)
     }
 
     private func makeProgressRow(_ text: String) -> UIView {
@@ -1004,91 +1102,46 @@ final class KeyboardViewController: UIInputViewController {
         return UIFactory.vstack([card, UIFactory.hstack(items, spacing: 6)], spacing: 6)
     }
 
-    // MARK: - Shared Results (受限模式 / TrollStore 兜底)
+    // MARK: - Restricted Mode (未开启允许完全访问：键盘可打字，AI 不可用)
 
-    private func renderShared(into container: UIView, compact: Bool) {
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.showsVerticalScrollIndicator = false
-        container.addSubview(scroll)
-
+    private func renderRestricted(into container: UIView) {
         let stack = UIStackView()
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 6
+        stack.spacing = 8
         stack.alignment = .fill
-        scroll.addSubview(stack)
 
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: container.topAnchor, constant: 2),
-            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
-        ])
+        let card = UIFactory.card([
+            UIFactory.label("AI 功能暂不可用", size: 13, weight: .semibold),
+            UIFactory.label(
+                "当前键盘没有「允许完全访问」：九宫格 / 26 键拼音打字、中英切换、符号页都可以正常用，只是 AI 生成需要联网和读取 App Group 配置。\n请到 系统设置 → 通用 → 键盘 → AI 聊天键盘 打开「允许完全访问」；TrollStore 下若打开后仍提示，可到主 App「设置 → 键盘诊断」查看原因。",
+                size: 12,
+                color: .secondaryLabel,
+                lines: 0
+            )
+        ], spacing: 6)
 
-        guard let payload = SharedResults.load() else {
-            stack.addArrangedSubview(UIFactory.card([
-                UIFactory.label("先在主 App 生成", size: 12, weight: .semibold),
-                UIFactory.label("当前环境下键盘扩展无法联网：打开「AI 聊天键盘」App → 工作台 输入内容并生成，结果会自动出现在这里，点一下即可插入。", size: 11, color: .secondaryLabel)
-            ]))
-            return
-        }
-
-        stack.addArrangedSubview(UIFactory.label(
-            "主 App 工作台 · \(payload.tabTitle) · \(relativeTimeText(payload.timestamp))",
-            size: 11,
-            weight: .semibold,
-            color: .systemIndigo,
-            lines: 1
-        ))
-        if let insight = payload.insight, !insight.isEmpty {
-            stack.addArrangedSubview(makeInsightView(insight))
-        }
-        for (index, item) in payload.items.enumerated() {
-            let card = ReplyCardView(text: item, index: index, isStreaming: false, compact: compact)
-            card.onTap = { [weak self] in
-                self?.applySharedText(item, tabRaw: payload.tab)
-            }
-            stack.addArrangedSubview(card)
-        }
-        let clear = UIFactory.button("清空", filled: false, color: .systemGray, fontSize: 11, capsule: true)
-        clear.addAction(UIAction { [weak self] _ in
-            SharedResults.clear()
-            self?.renderAll()
+        let copyButton = UIFactory.button("复制诊断", filled: false, color: .systemGray, fontSize: 12, capsule: true)
+        copyButton.addAction(UIAction { [weak self] _ in
+            self?.copyDiagnostic()
         }, for: .touchUpInside)
-        clear.setContentHuggingPriority(.required, for: .horizontal)
-        stack.addArrangedSubview(UIFactory.hstack([UIView(), clear], spacing: 0))
-    }
+        copyButton.setContentHuggingPriority(.required, for: .horizontal)
 
-    private func applySharedText(_ text: String, tabRaw: String) {
-        let tab = KeyboardTab(rawValue: tabRaw) ?? .reply
-        let replaceDraft = tab != .reply
-        let maxChars = max(100, store.config.general.maxInputChars)
-        guard writer.apply(text, replaceDraft: replaceDraft, proxy: textDocumentProxy, maxChars: maxChars) != nil else {
-            return
-        }
-        refreshDraft()
-        if layer == .ai {
-            renderAI()
-        } else {
-            renderBase()
-        }
-        showToast(replaceDraft ? "已替换" : "已插入", actionTitle: "撤销", action: { [weak self] in
-            self?.undoLastApply()
-        }, duration: 4)
-    }
+        let backButton = UIFactory.button("返回键盘", filled: true, fontSize: 12, capsule: true)
+        backButton.addAction(UIAction { [weak self] _ in
+            self?.exitAI(cancel: false)
+        }, for: .touchUpInside)
+        backButton.setContentHuggingPriority(.required, for: .horizontal)
 
-    private func relativeTimeText(_ timestamp: Double) -> String {
-        let diff = max(0, Date().timeIntervalSince1970 - timestamp)
-        if diff < 60 { return "刚刚" }
-        if diff < 3600 { return "\(Int(diff / 60)) 分钟前" }
-        if diff < 86400 { return "\(Int(diff / 3600)) 小时前" }
-        return "\(Int(diff / 86400)) 天前"
+        stack.addArrangedSubview(card)
+        stack.addArrangedSubview(UIFactory.hstack([copyButton, UIView(), backButton], spacing: 6))
+
+        container.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: container.topAnchor, constant: 4),
+            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
     }
 
     // MARK: - Writeback
@@ -1226,7 +1279,7 @@ final class KeyboardViewController: UIInputViewController {
         if layer == .ai {
             renderAI()
         } else {
-            renderBase()
+            imeView.render(state: ime, showGlobe: needsInputModeSwitchKey)
         }
     }
 

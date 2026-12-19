@@ -6,7 +6,7 @@ struct PersonasView: View {
     var body: some View {
         List {
             Section {
-                Text("“人设管理”= 说话人的身份/语气。键盘点右上角“人设 · 当前人设 ›”可随时切换；默认人设可改，自建人设可删。")
+                Text("“人设”= 说话人的身份与风格（原来「模式/场景」已合并到这里）。键盘顶栏「人设」可随时切换；可给人设单独绑定模型，默认人设可改，自建人设可删。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -103,6 +103,15 @@ struct PersonaEditorView: View {
                         .frame(minHeight: 110)
                 }
 
+                Section("模型") {
+                    Picker("使用模型", selection: modelBinding) {
+                        Text("跟随默认模型").tag(Optional<UUID>.none)
+                        ForEach(store.config.models) { model in
+                            Text(model.name).tag(Optional(model.id))
+                        }
+                    }
+                }
+
                 Section {
                     Toggle("在键盘里显示", isOn: store.personaBoolBinding(id: personaID, \.isEnabled))
                     Button("设为默认人设") {
@@ -129,5 +138,19 @@ struct PersonaEditorView: View {
         }
         .navigationTitle("编辑人设")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var modelBinding: Binding<UUID?> {
+        Binding(
+            get: {
+                store.config.personas.first(where: { $0.id == personaID })?.modelID
+            },
+            set: { newValue in
+                store.update { cfg in
+                    guard let index = cfg.personas.firstIndex(where: { $0.id == personaID }) else { return }
+                    cfg.personas[index].modelID = newValue
+                }
+            }
+        )
     }
 }

@@ -16,33 +16,6 @@ enum KeyboardTab: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// v2：模式归属的功能域（修掉「改写模式挂在帮我回下」的语义错配）
-enum ModeScope: String, Codable, CaseIterable, Identifiable {
-    case reply
-    case rewrite
-    case translate
-
-    var id: String { rawValue }
-
-    var tab: KeyboardTab {
-        switch self {
-        case .reply: return .reply
-        case .rewrite: return .rewrite
-        case .translate: return .translate
-        }
-    }
-
-    var title: String { tab.title }
-
-    init(tab: KeyboardTab) {
-        switch tab {
-        case .reply: self = .reply
-        case .rewrite: self = .rewrite
-        case .translate: self = .translate
-        }
-    }
-}
-
 struct APIModel: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var name: String
@@ -59,54 +32,6 @@ struct APIModel: Codable, Identifiable, Equatable {
             return URL(string: base)
         }
         return URL(string: base + "/chat/completions")
-    }
-}
-
-struct ModeConfig: Codable, Identifiable, Equatable {
-    var id: UUID = UUID()
-    var name: String
-    var prompt: String
-    var outputRequirement: String = ""
-    var colorHex: String = "#5B5CF0"
-    var isEnabled: Bool = true
-    var modelID: UUID? = nil
-    var scope: ModeScope = .rewrite
-
-    enum CodingKeys: String, CodingKey {
-        case id, name, prompt, outputRequirement, colorHex, isEnabled, modelID, scope
-    }
-
-    init(
-        id: UUID = UUID(),
-        name: String,
-        prompt: String,
-        outputRequirement: String = "",
-        colorHex: String = "#5B5CF0",
-        isEnabled: Bool = true,
-        modelID: UUID? = nil,
-        scope: ModeScope = .rewrite
-    ) {
-        self.id = id
-        self.name = name
-        self.prompt = prompt
-        self.outputRequirement = outputRequirement
-        self.colorHex = colorHex
-        self.isEnabled = isEnabled
-        self.modelID = modelID
-        self.scope = scope
-    }
-
-    /// v1 配置没有 scope 字段：缺省归入「帮我改」，由迁移逻辑改写
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "未命名"
-        prompt = try c.decodeIfPresent(String.self, forKey: .prompt) ?? ""
-        outputRequirement = try c.decodeIfPresent(String.self, forKey: .outputRequirement) ?? ""
-        colorHex = try c.decodeIfPresent(String.self, forKey: .colorHex) ?? "#5B5CF0"
-        isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
-        modelID = try c.decodeIfPresent(UUID.self, forKey: .modelID)
-        scope = try c.decodeIfPresent(ModeScope.self, forKey: .scope) ?? .rewrite
     }
 }
 
@@ -167,7 +92,7 @@ struct PromptTemplates: Codable, Equatable {
 
     【我的人设】{{persona}}
     【对象】{{object_name}} · 关系 {{relationship}} · 亲密度 {{intimacy}}
-    【任务】{{mode_prompt}}
+    【任务】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【原文】
     {{input}}
@@ -178,7 +103,7 @@ struct PromptTemplates: Codable, Equatable {
 
     【我的人设】{{persona}}
     【对方】{{object_name}} · 关系 {{relationship}} · 亲密度 {{intimacy}}
-    【回复场景】{{mode_prompt}}
+    【回复场景】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【之前的对话】
     {{context}}
@@ -192,7 +117,7 @@ struct PromptTemplates: Codable, Equatable {
     {{system}}
 
     【我的人设】{{persona}}
-    【任务】{{mode_prompt}}
+    【任务】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【源语言】{{source_language}} → 【目标语言】{{target_language}}
     【原文】
@@ -212,7 +137,7 @@ struct PromptTemplates: Codable, Equatable {
 
     【人设】{{persona}}
     【关系】{{relationship}} · 亲密度 {{intimacy}}
-    【任务】{{mode_prompt}}
+    【任务】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【对话上下文】
     {{context}}
@@ -226,7 +151,7 @@ struct PromptTemplates: Codable, Equatable {
 
     【人设】{{persona}}
     【关系】{{relationship}} · 亲密度 {{intimacy}}
-    【任务】{{mode_prompt}}
+    【任务】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【对方消息（来自剪贴板 / 上下文）】
     {{context}}
@@ -240,7 +165,7 @@ struct PromptTemplates: Codable, Equatable {
 
     【人设】{{persona}}
     【关系】{{relationship}} · 亲密度 {{intimacy}}
-    【任务】{{mode_prompt}}
+    【任务】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【上下文】{{context}}
     【原文】
@@ -253,7 +178,7 @@ struct PromptTemplates: Codable, Equatable {
     {{system}}
 
     【人设】{{persona}}
-    【任务】{{mode_prompt}}
+    【任务】{{task_prompt}}
     【长度】{{length}} · 语气 {{tone}} · Emoji {{emoji}}
     【源语言】{{source_language}} → 【目标语言】{{target_language}}
     【原文】
@@ -319,9 +244,9 @@ struct GeneralSettings: Codable, Equatable {
 }
 
 struct AppConfig: Codable, Equatable {
-    var schemaVersion: Int = 2
+    /// v3：去掉「模式/场景」，只保留「人设 + 对象」；人设自带风格与绑定模型
+    var schemaVersion: Int = 3
     var models: [APIModel]
-    var modes: [ModeConfig]
     var personas: [Persona]
     var objects: [ObjectProfile] = []
     var promptTemplates: PromptTemplates
@@ -332,13 +257,12 @@ struct AppConfig: Codable, Equatable {
     static let translateTargets = ["English", "日本語", "한국어", "繁體中文", "中文"]
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, models, modes, personas, objects, promptTemplates, replySettings, general
+        case schemaVersion, models, personas, objects, promptTemplates, replySettings, general
     }
 
     init(
-        schemaVersion: Int = 2,
+        schemaVersion: Int = 3,
         models: [APIModel],
-        modes: [ModeConfig],
         personas: [Persona],
         objects: [ObjectProfile] = [],
         promptTemplates: PromptTemplates,
@@ -347,7 +271,6 @@ struct AppConfig: Codable, Equatable {
     ) {
         self.schemaVersion = schemaVersion
         self.models = models
-        self.modes = modes
         self.personas = personas
         self.objects = objects
         self.promptTemplates = promptTemplates
@@ -360,7 +283,6 @@ struct AppConfig: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         models = try c.decodeIfPresent([APIModel].self, forKey: .models) ?? []
-        modes = try c.decodeIfPresent([ModeConfig].self, forKey: .modes) ?? []
         personas = try c.decodeIfPresent([Persona].self, forKey: .personas) ?? []
         objects = try c.decodeIfPresent([ObjectProfile].self, forKey: .objects) ?? []
         promptTemplates = try c.decodeIfPresent(PromptTemplates.self, forKey: .promptTemplates) ?? .default
@@ -397,9 +319,8 @@ struct AppConfig: Codable, Equatable {
         )
 
         return AppConfig(
-            schemaVersion: 2,
+            schemaVersion: 3,
             models: [model],
-            modes: ModeDefaults.replyModes + ModeDefaults.rewriteModes + ModeDefaults.translateModes,
             personas: personas,
             objects: [obj],
             promptTemplates: .default,
@@ -408,40 +329,39 @@ struct AppConfig: Codable, Equatable {
         )
     }
 
-    /// v1 → v2：旧模式归入「帮我改」，补 reply / translate 场景芯片，旧关系/亲密度生成默认对象「对方」
-    static func migrate(fromV1 old: AppConfig) -> AppConfig {
+    /// v1/v2 → v3：去掉模式（只留人设 + 对象）；旧模板变量 {{mode_prompt}} 改名 {{task_prompt}}；
+    /// 旧关系/亲密度生成默认对象；旧默认模板升级到 v3 文案
+    static func migrate(_ old: AppConfig) -> AppConfig {
         var cfg = old
-        cfg.schemaVersion = 2
-        cfg.modes = cfg.modes.map { m in
-            var copy = m
-            copy.scope = .rewrite
-            return copy
+        if old.schemaVersion < 2 {
+            if cfg.objects.isEmpty {
+                cfg.objects = [ObjectProfile(
+                    name: "对方",
+                    relation: old.replySettings.relationship,
+                    intimacy: old.replySettings.intimacy,
+                    personaID: old.replySettings.defaultPersonaID
+                )]
+            }
+            let t = cfg.promptTemplates
+            if t.replyTemplate == PromptTemplates.legacyDefaultReplyTemplate || t.replyTemplate == PromptTemplates.v1DefaultReplyTemplate {
+                cfg.promptTemplates.replyTemplate = PromptTemplates.defaultReplyTemplate
+            }
+            if t.rewriteTemplate == PromptTemplates.v1DefaultRewriteTemplate {
+                cfg.promptTemplates.rewriteTemplate = PromptTemplates.defaultRewriteTemplate
+            }
+            if t.translationTemplate == PromptTemplates.v1DefaultTranslationTemplate {
+                cfg.promptTemplates.translationTemplate = PromptTemplates.defaultTranslationTemplate
+            }
+            if t.outputRule == PromptTemplates.defaultOutputRule || t.outputRule.contains("JSON 字符串数组解析") || t.outputRule.contains("优先按 JSON 字符串数组") {
+                cfg.promptTemplates.outputRule = PromptTemplates.defaultOutputRule
+            }
         }
-        cfg.modes += ModeDefaults.replyModes + ModeDefaults.translateModes
-
-        if cfg.objects.isEmpty {
-            cfg.objects = [ObjectProfile(
-                name: "对方",
-                relation: old.replySettings.relationship,
-                intimacy: old.replySettings.intimacy,
-                personaID: old.replySettings.defaultPersonaID
-            )]
-        }
-
-        // 旧默认模板升级到 v2 文案；用户自己改过的模板保持不动
-        let t = cfg.promptTemplates
-        if t.replyTemplate == PromptTemplates.legacyDefaultReplyTemplate || t.replyTemplate == PromptTemplates.v1DefaultReplyTemplate {
-            cfg.promptTemplates.replyTemplate = PromptTemplates.defaultReplyTemplate
-        }
-        if t.rewriteTemplate == PromptTemplates.v1DefaultRewriteTemplate {
-            cfg.promptTemplates.rewriteTemplate = PromptTemplates.defaultRewriteTemplate
-        }
-        if t.translationTemplate == PromptTemplates.v1DefaultTranslationTemplate {
-            cfg.promptTemplates.translationTemplate = PromptTemplates.defaultTranslationTemplate
-        }
-        if t.outputRule == PromptTemplates.defaultOutputRule || t.outputRule.contains("JSON 字符串数组解析") || t.outputRule.contains("优先按 JSON 字符串数组") {
-            cfg.promptTemplates.outputRule = PromptTemplates.defaultOutputRule
-        }
+        // 模板变量改名（渲染时仍兼容旧变量名）
+        cfg.promptTemplates.system = cfg.promptTemplates.system.replacingOccurrences(of: "{{mode_prompt}}", with: "{{task_prompt}}")
+        cfg.promptTemplates.replyTemplate = cfg.promptTemplates.replyTemplate.replacingOccurrences(of: "{{mode_prompt}}", with: "{{task_prompt}}")
+        cfg.promptTemplates.rewriteTemplate = cfg.promptTemplates.rewriteTemplate.replacingOccurrences(of: "{{mode_prompt}}", with: "{{task_prompt}}")
+        cfg.promptTemplates.translationTemplate = cfg.promptTemplates.translationTemplate.replacingOccurrences(of: "{{mode_prompt}}", with: "{{task_prompt}}")
+        cfg.schemaVersion = 3
         return cfg
     }
 
@@ -449,8 +369,8 @@ struct AppConfig: Codable, Equatable {
         models.first(where: { $0.isDefault }) ?? models.first
     }
 
-    func model(for mode: ModeConfig?) -> APIModel? {
-        if let id = mode?.modelID, let matched = models.first(where: { $0.id == id }) {
+    func model(for persona: Persona?) -> APIModel? {
+        if let id = persona?.modelID, let matched = models.first(where: { $0.id == id }) {
             return matched
         }
         return defaultModel()
@@ -474,52 +394,30 @@ struct AppConfig: Codable, Equatable {
         return objects.first ?? ObjectProfile(name: "对方", relation: replySettings.relationship, intimacy: replySettings.intimacy, personaID: replySettings.defaultPersonaID)
     }
 
-    /// 按功能域取场景芯片
-    func enabledModes(scope: ModeScope) -> [ModeConfig] {
-        modes.filter { $0.isEnabled && $0.scope == scope }
-    }
-
-    /// 兼容旧调用：全部已启用模式
-    func enabledModes() -> [ModeConfig] {
-        modes.filter { $0.isEnabled }
-    }
 }
 
-/// v2 预设场景（芯片）
-enum ModeDefaults {
-    static var replyModes: [ModeConfig] {
-        [
-            ModeConfig(name: "高情商", prompt: "先接住对方的情绪，再给出回应；体贴、会接话，不敷衍也不说教。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#5B5CF0", scope: .reply),
-            ModeConfig(name: "真诚", prompt: "直接、坦率地表达真实想法，不绕弯子也不套路，但不生硬。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#30B15B", scope: .reply),
-            ModeConfig(name: "幽默", prompt: "用轻松诙谐的方式接话，可以适度玩梗、自嘲，但不冒犯、不油腻。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#E08A1E", scope: .reply),
-            ModeConfig(name: "简短", prompt: "用 1 句话、20 字以内说清重点，不展开。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#8A7CFF", scope: .reply),
-            ModeConfig(name: "松弛", prompt: "语气放松随意，像和熟人日常聊天，可以用口语和语气词，不必太完整。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#2AA9A0", scope: .reply),
-            ModeConfig(name: "暧昧", prompt: "保持若有若无的暧昧感，留一点想象空间，不过界、不低俗。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#D65DB1", scope: .reply),
-            ModeConfig(name: "邀约", prompt: "自然地把话题引向见面或一起做某件事，给出具体的时间和理由，不给对方压力。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#E5484D", scope: .reply),
-            ModeConfig(name: "安慰", prompt: "先共情对方的情绪，再给陪伴或实际支持，不说教、不灌鸡汤。", outputRequirement: "每条回复可直接发送，口语自然，不要引号、编号或解释。", colorHex: "#4E7CF6", scope: .reply)
-        ]
+/// v3：每个功能只保留一套内置任务说明（人设负责说话风格，不再有「模式/场景」）
+enum TabTask {
+    static func prompt(tab: KeyboardTab) -> String {
+        switch tab {
+        case .reply:
+            return "针对最新这条对方消息，结合之前的对话，写出可以直接发送的回复。先接住对方情绪，再自然回应，不敷衍也不说教。"
+        case .rewrite:
+            return "在保留原意的前提下改写输入框里的文字，让表达更清楚、自然、得体。"
+        case .translate:
+            return "把输入框里的文字翻译成目标语言，译文准确自然，保留原文语气。"
+        }
     }
 
-    static var rewriteModes: [ModeConfig] {
-        [
-            ModeConfig(name: "逻辑", prompt: "重新组织句子顺序，理顺因果和转折，保留原意，不添加原文没有的信息。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#5B5CF0", scope: .rewrite),
-            ModeConfig(name: "流畅", prompt: "改掉拗口、重复、口语赘余，让表达顺滑自然，保留原意。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#30B15B", scope: .rewrite),
-            ModeConfig(name: "格式", prompt: "整理分段、标点、列表，让消息清晰易读，保留原意。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#E08A1E", scope: .rewrite),
-            ModeConfig(name: "简短礼貌", prompt: "压缩到 1~2 句，语气礼貌克制，保留核心意思。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#8A7CFF", scope: .rewrite),
-            ModeConfig(name: "更自然", prompt: "改掉书面腔和翻译腔，让它像真人随口说出来的话，保留原意。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#3B9EFF", scope: .rewrite),
-            ModeConfig(name: "更短", prompt: "压缩到原意不变的最短表达，删掉重复和铺垫。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#2AA9A0", scope: .rewrite),
-            ModeConfig(name: "更礼貌", prompt: "在保留原意的前提下，让措辞更客气、体面、留有余地。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#D65DB1", scope: .rewrite),
-            ModeConfig(name: "更正式", prompt: "改成正式、得体的书面表达，用词准确、结构完整。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#7A5AF8", scope: .rewrite),
-            ModeConfig(name: "更有条理", prompt: "把要点分条或分段讲清楚，层次分明，保留原意。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#E5484D", scope: .rewrite),
-            ModeConfig(name: "更撩", prompt: "让语气更有心动感和调侃感，但不轻浮、不越界。", outputRequirement: "只输出改写后的文本，不要解释或加引号。", colorHex: "#F25F9C", scope: .rewrite)
-        ]
+    static func outputRequirement(tab: KeyboardTab) -> String {
+        switch tab {
+        case .reply: return "每条回复可直接发送，口语自然，不要引号、编号或解释。"
+        case .rewrite: return "只输出改写后的文本，不要解释或加引号。"
+        case .translate: return "只输出译文，不要解释，不要加引号。"
+        }
     }
 
-    static var translateModes: [ModeConfig] {
-        [
-            ModeConfig(name: "直译", prompt: "忠实原文逐句翻译，不增删信息，不改写语气。", outputRequirement: "只输出译文，不要解释，不要加引号。", colorHex: "#5B5CF0", scope: .translate),
-            ModeConfig(name: "自然口语", prompt: "译成目标语言母语者日常会说的表达，通顺自然，不逐字硬译。", outputRequirement: "只输出译文，不要解释，不要加引号。", colorHex: "#30B15B", scope: .translate),
-            ModeConfig(name: "保留语气", prompt: "保留原文的语气、情绪强度和口癖，让译文听起来还是同一个人说的。", outputRequirement: "只输出译文，不要解释，不要加引号。", colorHex: "#E08A1E", scope: .translate)
-        ]
+    static func combined(tab: KeyboardTab) -> String {
+        prompt(tab: tab) + "\n" + outputRequirement(tab: tab)
     }
 }

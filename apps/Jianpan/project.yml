@@ -55,6 +55,9 @@ targets:
         excludes:
           - Info.plist
           - KeyboardExtension.entitlements
+          - Resources
+      - path: KeyboardExtension/Resources
+        buildPhase: resources
       - path: Shared
     settings:
       base:

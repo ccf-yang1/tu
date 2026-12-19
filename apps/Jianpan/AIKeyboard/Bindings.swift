@@ -42,34 +42,6 @@ extension ConfigStore {
         )
     }
 
-    func modeStringBinding(id: UUID, _ keyPath: WritableKeyPath<ModeConfig, String>) -> Binding<String> {
-        Binding(
-            get: {
-                self.config.modes.first(where: { $0.id == id })?[keyPath: keyPath] ?? ""
-            },
-            set: { value in
-                self.update { cfg in
-                    guard let index = cfg.modes.firstIndex(where: { $0.id == id }) else { return }
-                    cfg.modes[index][keyPath: keyPath] = value
-                }
-            }
-        )
-    }
-
-    func modeBoolBinding(id: UUID, _ keyPath: WritableKeyPath<ModeConfig, Bool>) -> Binding<Bool> {
-        Binding(
-            get: {
-                self.config.modes.first(where: { $0.id == id })?[keyPath: keyPath] ?? false
-            },
-            set: { value in
-                self.update { cfg in
-                    guard let index = cfg.modes.firstIndex(where: { $0.id == id }) else { return }
-                    cfg.modes[index][keyPath: keyPath] = value
-                }
-            }
-        )
-    }
-
     func personaStringBinding(id: UUID, _ keyPath: WritableKeyPath<Persona, String>) -> Binding<String> {
         Binding(
             get: {
