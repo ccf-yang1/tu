@@ -16,6 +16,7 @@ enum IMEKeyEvent {
     case switchLayout
     case switchNineKey
     case pickPinyin
+    case openAI
     case selectFirstSyllable(String?)
     case resetComposition
     case globeTap
@@ -403,6 +404,7 @@ final class IMEKeyboardView: UIView {
         case function
         case space
         case enter
+        case accent
     }
 
     private func styleColors(_ style: KeyStyle) -> (bg: UIColor, fg: UIColor) {
@@ -415,6 +417,8 @@ final class IMEKeyboardView: UIView {
             return (Theme.keyLetter, Theme.keyLetterText)
         case .enter:
             return (Theme.keySend, .white)
+        case .accent:
+            return (Theme.accent, .white)
         }
     }
 
@@ -437,7 +441,7 @@ final class IMEKeyboardView: UIView {
         if let title {
             cfg.title = title
             let size: CGFloat = titleSize ?? (style == .letter ? 18 : 15)
-            let weight: UIFont.Weight = style == .enter ? .semibold : .medium
+            let weight: UIFont.Weight = (style == .enter || style == .accent) ? .semibold : .medium
             cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var out = incoming
                 out.font = UIFont.systemFont(ofSize: size, weight: weight)
@@ -455,9 +459,10 @@ final class IMEKeyboardView: UIView {
         button.titleLabel?.textAlignment = .center
         button.translatesAutoresizingMaskIntoConstraints = true
         button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = style == .enter ? 0.16 : 0.10
+        let strong = style == .enter || style == .accent
+        button.layer.shadowOpacity = strong ? 0.16 : 0.10
         button.layer.shadowOffset = CGSize(width: 0, height: 1.5)
-        button.layer.shadowRadius = style == .enter ? 3 : 1.5
+        button.layer.shadowRadius = strong ? 3 : 1.5
         button.layer.masksToBounds = false
     }
 
@@ -573,9 +578,12 @@ final class IMEKeyboardView: UIView {
             }
             // 左列拼音栏
             add(0, 0, (pinyinColumn, 1), rowSpan: 3)
-            add(3, 0, functionKey("符号", event: .symbols, titleSize: 15))
-            // 第 1 行
-            add(0, 1, functionKey("'词", event: .pickPinyin, titleSize: 16))
+            // 左下：常用逗号，点一下直接输入「，」，长按可选其它标点
+            add(3, 0, punctuationKey())
+            // 第 1 行：AI 切换键（原「'词」改为直接进 AI 面板）
+            let aiButton = makeButton("AI", style: .accent, titleSize: 16)
+            wire(aiButton, .openAI)
+            add(0, 1, (aiButton, 1))
             add(0, 2, digitKey("2", letters: "ABC"))
             add(0, 3, digitKey("3", letters: "DEF"))
             add(0, 4, backspaceKey(weight: 1))

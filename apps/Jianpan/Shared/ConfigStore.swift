@@ -118,6 +118,22 @@ final class ConfigStore: ObservableObject {
             copy.personas = AppConfig.makeDefault().personas
             changed = true
         }
+        // 已下线的预设人设（暖男 / 暧昧拉扯 / 情场高手）：旧配置里自动移除，默认人设/对象绑定回退到「高情商」
+        let retiredPresetNames: Set<String> = ["暖男", "暧昧拉扯", "情场高手"]
+        let retiredIDs = Set(copy.personas.filter { $0.isPreset && retiredPresetNames.contains($0.name) }.map { $0.id })
+        if !retiredIDs.isEmpty {
+            copy.personas.removeAll { retiredIDs.contains($0.id) }
+            let fallback = copy.personas.first(where: { $0.name == "高情商" })?.id ?? copy.personas.first?.id
+            if let current = copy.replySettings.defaultPersonaID, retiredIDs.contains(current) {
+                copy.replySettings.defaultPersonaID = fallback
+            }
+            for index in copy.objects.indices {
+                if let bound = copy.objects[index].personaID, retiredIDs.contains(bound) {
+                    copy.objects[index].personaID = fallback
+                }
+            }
+            changed = true
+        }
         // 内置预设人设（高情商 / 成熟稳重 / 活跃气氛…）：旧配置自动补齐，可复用可修改
         let presets = AppConfig.presetPersonas()
         let legacyDescriptions: Set<String> = [

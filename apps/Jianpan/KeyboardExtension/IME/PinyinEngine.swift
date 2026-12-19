@@ -118,45 +118,58 @@ final class PinyinEngine {
         if let cached = candidateCache[cacheKey] { return cached }
         let chars = Array(digits)
 
-        var segs = segmentDigits(chars, limit: 12, firstSyllable: firstSyllable)
+        // 用户逐音节 / 整串选定的拼音：只按选定切分算候选（如选定 mi'hao 就出 mi'hao 的候选）
+        var segs: [[String]]
+        var lockedPreferred = false
         if let preferred, !preferred.isEmpty {
             let pref = preferred.split(separator: "'").map(String.init)
             if !pref.isEmpty, pref.joined().count == digits.count {
-                segs.removeAll { $0.joined(separator: "'") == preferred }
-                segs.insert(pref, at: 0)
+                segs = [pref]
+                lockedPreferred = true
+            } else {
+                segs = segmentDigits(chars, limit: 12, firstSyllable: firstSyllable)
             }
+        } else {
+            segs = segmentDigits(chars, limit: 12, firstSyllable: firstSyllable)
         }
 
         var results: [Candidate] = []
         for (idx, seg) in segs.enumerated() {
             let base = 2.55 - 0.02 * Double(idx)
             if seg.count >= 2 {
-                addSentenceVariants(syllables: seg, results: &results, scoreBase: base)
+                addSentenceVariants(syllables: seg, results: &results, scoreBase: base, maxVariants: lockedPreferred ? 6 : 2)
             }
             addExact(segments: seg, results: &results, exactBonus: base - 0.08)
         }
 
-        // 前缀补全（已输入完整音节但没选词：niha → 你好…）
-        for seg in segs.prefix(3) {
-            let flat = seg.joined()
-            if seg.count < 6, flat.count >= 2, flat.count <= 14 {
-                addPrefix(flat: flat, results: &results, limit: 8, scoreBase: 1.9)
+        if !lockedPreferred {
+            // 前缀补全（已输入完整音节但没选词：niha → 你好…）
+            for seg in segs.prefix(3) {
+                let flat = seg.joined()
+                if seg.count < 6, flat.count >= 2, flat.count <= 14 {
+                    addPrefix(flat: flat, results: &results, limit: 8, scoreBase: 1.9)
+                }
             }
+            // 尾部未完成音节：digits[pos...] 只是某个音节数字编码的前缀
+            addDigitTailCompletions(chars, segs: segs, results: &results)
         }
-
-        // 尾部未完成音节：digits[pos...] 只是某个音节数字编码的前缀
-        addDigitTailCompletions(chars, segs: segs, results: &results)
 
         let out = finalize(results, limit: limit)
         storeCache(cacheKey, out)
         return out
     }
 
+    /// 某个数字编码（426）可对应的全部合法音节（按权重排序），用于逐音节选拼音
+    func syllableOptions(forDigits code: String, limit: Int = 16) -> [String] {
+        guard let list = t9ToSyllables[code] else { return [] }
+        return Array(list.prefix(max(1, limit)))
+    }
+
     /// 整串切分选项（「选拼音」列表），如 min's'lu'hu's'lo'g'ni'mo
-    func segmentationOptions(digits raw: String, limit: Int = 8) -> [String] {
+    func segmentationOptions(digits raw: String, limit: Int = 8, firstSyllable: String? = nil) -> [String] {
         let digits = String(raw.filter { $0 >= "2" && $0 <= "9" }.prefix(96))
         guard !digits.isEmpty else { return [] }
-        let segs = segmentDigits(Array(digits), limit: limit, firstSyllable: nil)
+        let segs = segmentDigits(Array(digits), limit: limit, firstSyllable: firstSyllable)
         return segs.map { $0.joined(separator: "'") }
     }
 
@@ -279,7 +292,7 @@ final class PinyinEngine {
     // MARK: - Sentence
 
     /// 音节序列 → 多个整句候选（词级 beam DP，保留最优 + 若干备选）
-    private func addSentenceVariants(syllables: [String], results: inout [Candidate], scoreBase: Double) {
+    private func addSentenceVariants(syllables: [String], results: inout [Candidate], scoreBase: Double, maxVariants: Int = 2) {
         let n = syllables.count
         guard n >= 2, n <= 40 else { return }
         var dp = Array(repeating: [(score: Double, text: String)](), count: n + 1)
@@ -308,7 +321,8 @@ final class PinyinEngine {
                     }
                 } else {
                     for w in dict.lookup(key: key, limit: 3).prefix(2) {
-                        let bonus = 0.75 + 0.25 * Double(j - i - 1)
+                        // 词组命中要明显强于「生僻同音字凑句」，否则长句会被高频单字组合带偏
+                        let bonus = 1.9 + 0.95 * Double(j - i)
                         options.append((w.word, 0.45 * log1p(Double(w.freq)) + bonus))
                     }
                     // 多音节段没命中词时，拆成单字兜底（由 DP 后续自然补齐）
@@ -346,7 +360,7 @@ final class PinyinEngine {
         dp[n].sort { $0.score > $1.score }
         var seen = Set<String>()
         var rank = 0
-        for item in dp[n] where rank < 2 {
+        for item in dp[n] where rank < max(1, maxVariants) {
             guard seen.insert(item.text).inserted else { continue }
             // 按平均字频打分（不按总长累加），避免「多音节生僻字」靠字数压过高频词
             let avg = item.score / Double(max(1, item.text.count))

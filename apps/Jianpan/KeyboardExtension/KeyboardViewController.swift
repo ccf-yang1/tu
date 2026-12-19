@@ -54,10 +54,14 @@ final class KeyboardViewController: UIInputViewController {
     private let toastStack = UIStackView()
     private let toastLabel = UILabel()
 
-    // 顶部展示条（白底：打字态显示拼音串，AI 态显示场景提示）
+    // 顶部展示条（白底：打字态显示可点选的拼音音节，AI 态显示场景提示）
     private let displayLabel = UILabel()
     private let displayCursor = UIView()
     private let displayClearButton = UIButton(type: .system)
+    private let topAIButton = UIButton(type: .system)
+    private let syllableScroll = UIScrollView()
+    private let syllableStack = UIStackView()
+    private var syllableChipSignature = ""
 
     // AI 层持久化视图（参考 Lovekey：工具行 / 来源卡片 / 人设宫格 / 右侧动作列）
     private let aiToolbarHost = UIView()
@@ -212,6 +216,41 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         topBarHost.addSubview(displayClearButton)
 
+        // 打字面板右上角 AI 切换按钮（AI 面板时隐藏）
+        var aiCfg = UIButton.Configuration.filled()
+        aiCfg.title = "AI"
+        aiCfg.baseBackgroundColor = Theme.accent
+        aiCfg.baseForegroundColor = .white
+        aiCfg.cornerStyle = .capsule
+        aiCfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
+        aiCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var out = incoming
+            out.font = UIFont.systemFont(ofSize: 12.5, weight: .bold)
+            out.foregroundColor = UIColor.white
+            return out
+        }
+        topAIButton.configuration = aiCfg
+        topAIButton.translatesAutoresizingMaskIntoConstraints = false
+        topAIButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.openAI(tab: self.lastAITab)
+        }, for: .touchUpInside)
+        topBarHost.addSubview(topAIButton)
+
+        // 顶栏可点选拼音音节条（9 键打字时替换纯文本显示）
+        syllableScroll.translatesAutoresizingMaskIntoConstraints = false
+        syllableScroll.showsHorizontalScrollIndicator = false
+        syllableScroll.showsVerticalScrollIndicator = false
+        syllableScroll.alwaysBounceHorizontal = false
+        syllableScroll.isHidden = true
+        topBarHost.addSubview(syllableScroll)
+
+        syllableStack.translatesAutoresizingMaskIntoConstraints = false
+        syllableStack.axis = .horizontal
+        syllableStack.spacing = 0
+        syllableStack.alignment = .center
+        syllableScroll.addSubview(syllableStack)
+
         NSLayoutConstraint.activate([
             displayLabel.leadingAnchor.constraint(equalTo: topBarHost.leadingAnchor, constant: 14),
             displayLabel.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
@@ -219,11 +258,24 @@ final class KeyboardViewController: UIInputViewController {
             displayCursor.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
             displayCursor.widthAnchor.constraint(equalToConstant: 2),
             displayCursor.heightAnchor.constraint(equalToConstant: 20),
-            displayCursor.trailingAnchor.constraint(lessThanOrEqualTo: displayClearButton.leadingAnchor, constant: -6),
+            displayCursor.trailingAnchor.constraint(lessThanOrEqualTo: topAIButton.leadingAnchor, constant: -4),
+            topAIButton.trailingAnchor.constraint(equalTo: displayClearButton.leadingAnchor, constant: -2),
+            topAIButton.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
+            topAIButton.heightAnchor.constraint(equalToConstant: 28),
+            topAIButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 34),
             displayClearButton.trailingAnchor.constraint(equalTo: topBarHost.trailingAnchor, constant: -8),
             displayClearButton.centerYAnchor.constraint(equalTo: topBarHost.centerYAnchor),
             displayClearButton.widthAnchor.constraint(equalToConstant: 34),
-            displayClearButton.heightAnchor.constraint(equalToConstant: 34)
+            displayClearButton.heightAnchor.constraint(equalToConstant: 34),
+            syllableScroll.leadingAnchor.constraint(equalTo: topBarHost.leadingAnchor, constant: 8),
+            syllableScroll.trailingAnchor.constraint(equalTo: topAIButton.leadingAnchor, constant: -4),
+            syllableScroll.topAnchor.constraint(equalTo: topBarHost.topAnchor, constant: 2),
+            syllableScroll.bottomAnchor.constraint(equalTo: topBarHost.bottomAnchor, constant: -2),
+            syllableStack.leadingAnchor.constraint(equalTo: syllableScroll.contentLayoutGuide.leadingAnchor),
+            syllableStack.trailingAnchor.constraint(equalTo: syllableScroll.contentLayoutGuide.trailingAnchor),
+            syllableStack.topAnchor.constraint(equalTo: syllableScroll.contentLayoutGuide.topAnchor),
+            syllableStack.bottomAnchor.constraint(equalTo: syllableScroll.contentLayoutGuide.bottomAnchor),
+            syllableStack.heightAnchor.constraint(equalTo: syllableScroll.frameLayoutGuide.heightAnchor)
         ])
 
         bodyHost.translatesAutoresizingMaskIntoConstraints = false
@@ -449,10 +501,19 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// 顶部展示条：打字态显示带 ' 的拼音串；AI 态显示「粘贴对话后选择回复方式」等提示
+    /// 顶部展示条：打字态（9 键）显示可点选的拼音音节；AI 态显示「粘贴对话后选择回复方式」等提示
     private func updateDisplayBar() {
+        topAIButton.isHidden = (layer == .ai)
         if layer == .base {
             if ime.hasComposition {
+                if ime.mode == .chinese9 {
+                    let syllables = ime.displaySyllables
+                    updateSyllableBar(syllables, show: !syllables.isEmpty)
+                    displayLabel.isHidden = true
+                    displayCursor.isHidden = true
+                    displayComposing = true
+                    return
+                }
                 let text = ime.compositionDisplay.isEmpty ? ime.composing : ime.compositionDisplay
                 displayLabel.text = text
                 displayLabel.font = .systemFont(ofSize: 18, weight: .semibold)
@@ -488,7 +549,83 @@ final class KeyboardViewController: UIInputViewController {
             displayLabel.lineBreakMode = .byTruncatingTail
             displayComposing = false
         }
+        updateSyllableBar([], show: false)
+        displayLabel.isHidden = false
         displayCursor.isHidden = (displayLabel.text ?? "").isEmpty
+    }
+
+    /// 顶栏音节条：每个音节可单独点开选拼音（如 ni'hao → 点 hao 换成 gao）
+    private func updateSyllableBar(_ syllables: [String], show: Bool) {
+        syllableScroll.isHidden = !show
+        guard show else {
+            syllableChipSignature = ""
+            return
+        }
+        let signature = syllables.joined(separator: "|")
+        if signature == syllableChipSignature { return }
+        syllableChipSignature = signature
+        syllableStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (index, syllable) in syllables.enumerated() {
+            if index > 0 {
+                let sep = UILabel()
+                sep.font = .systemFont(ofSize: 16, weight: .medium)
+                sep.textColor = Theme.mutedText
+                sep.text = "'"
+                syllableStack.addArrangedSubview(sep)
+            }
+            var cfg = UIButton.Configuration.plain()
+            cfg.title = syllable
+            cfg.baseForegroundColor = Theme.accent
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4)
+            cfg.titleLineBreakMode = .byClipping
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var out = incoming
+                out.font = UIFont.systemFont(ofSize: 18, weight: .semibold)
+                out.foregroundColor = Theme.accent
+                return out
+            }
+            let button = UIButton(configuration: cfg)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.addAction(UIAction { [weak self] _ in
+                self?.showSyllableAlternatives(at: index)
+            }, for: .touchUpInside)
+            syllableStack.addArrangedSubview(button)
+        }
+        syllableScroll.setContentOffset(.zero, animated: false)
+    }
+
+    /// 点顶栏某个音节：列出同数字编码的其它音节；也可继续打开整串切分
+    private func showSyllableAlternatives(at index: Int) {
+        guard ime.mode == .chinese9, ime.hasComposition else { return }
+        let syllables = ime.displaySyllables
+        guard syllables.indices.contains(index), !(syllables.count == 1 && syllables[0] == ime.composing) else {
+            showPinyinPicker()
+            return
+        }
+        let options = ime.syllableAlternatives(at: index)
+        let current = syllables[index]
+        let sheet = UIAlertController(
+            title: "选择第 \(index + 1) 个拼音",
+            message: syllables.joined(separator: "'"),
+            preferredStyle: .actionSheet
+        )
+        for syllable in options.prefix(10) {
+            let title = (syllable == current ? "✓ " : "") + syllable
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.ime.selectSyllable(at: index, as: syllable)
+                self.refreshIME()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "更多切分 / 选拼音…", style: .default) { [weak self] _ in
+            DispatchQueue.main.async { self?.showPinyinPicker() }
+        })
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: 44, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
     }
 
     @objc private func displayBarTapped() {
@@ -619,8 +756,8 @@ final class KeyboardViewController: UIInputViewController {
 
         let intimacy = Int((store.selectedObject.intimacy * 100).rounded())
         let heart = UIFactory.pill(
-            "♥ \(intimacy)%",
-            foreground: .systemPink,
+            "\(intimacy)%",
+            foreground: Theme.mutedText,
             background: Theme.panel,
             fontSize: 11,
             weight: .semibold,
@@ -928,6 +1065,9 @@ final class KeyboardViewController: UIInputViewController {
         case .pickPinyin:
             showPinyinPicker()
 
+        case .openAI:
+            openAI(tab: lastAITab)
+
         case .selectFirstSyllable(let syllable):
             ime.setFirstSyllable(syllable)
             refreshIME()
@@ -1071,7 +1211,14 @@ final class KeyboardViewController: UIInputViewController {
             self.ime.setPinyinFilter(nil)
             self.refreshIME()
         })
-        for option in options {
+        // 当前正在用的切分放到最前面，方便直接点到
+        var ordered = options
+        let currentSeg = ime.selectedSegmentation?.joined(separator: "'")
+            ?? ime.displaySyllables.joined(separator: "'")
+        if !currentSeg.isEmpty, currentSeg != ime.composing, !ordered.contains(currentSeg) {
+            ordered.insert(currentSeg, at: 0)
+        }
+        for option in ordered {
             let title = (ime.pinyinFilter == option ? "✓ " : "") + option
             sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
                 guard let self else { return }

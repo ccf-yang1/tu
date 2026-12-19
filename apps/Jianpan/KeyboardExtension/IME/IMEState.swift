@@ -21,6 +21,10 @@ final class IMEState {
     private(set) var pinyinFilter: String?
     /// 左侧拼音栏强制的首音节（如 min / nin / mi / ni）
     private(set) var forcedFirstSyllable: String?
+    /// 当前最佳切分的音节列表
+    private(set) var bestSegmentation: [String] = []
+    /// 用户手动选定的整串音节（逐音节选拼音 / 选分词后固定，覆盖整个 composing 数字串）
+    private(set) var selectedSegmentation: [String]?
     /// 当前最佳切分的拼音显示串（带 '），如 min's'lu'hu...
     private(set) var segmentedText: String = ""
     private(set) var page: Int = 0
@@ -67,6 +71,37 @@ final class IMEState {
     var pinyinOptions: [String] {
         guard mode == .chinese9, !composing.isEmpty else { return [] }
         return engine.segmentationOptions(digits: composing, limit: 8)
+    }
+
+    /// 顶栏可点选的音节序列：手动选过就按选定切分，否则按当前最佳切分；切不开时整串作为一个块
+    var displaySyllables: [String] {
+        guard mode == .chinese9, !composing.isEmpty else { return [] }
+        if let selected = selectedSegmentation, !selected.isEmpty, selected.joined().count == composing.count {
+            return selected
+        }
+        if !segmentedText.isEmpty {
+            let parts = segmentedText.split(separator: "'").map(String.init)
+            if !parts.isEmpty, parts.joined().count == composing.count, !parts.contains(where: { $0.contains(where: { $0 >= "2" && $0 <= "9" }) }) {
+                return parts
+            }
+        }
+        if !bestSegmentation.isEmpty, bestSegmentation.joined().count == composing.count {
+            return bestSegmentation
+        }
+        return [composing]
+    }
+
+    /// 第 index 个音节在当前数字编码下可选的其它音节（如 426 → hao / gao / kao / lao …）
+    func syllableAlternatives(at index: Int) -> [String] {
+        guard mode == .chinese9, hasComposition else { return [] }
+        let path = displaySyllables
+        guard path.indices.contains(index), path.count > 1 || path[0] != composing else { return [] }
+        let start = path[0..<index].reduce(0) { $0 + $1.count }
+        let length = path[index].count
+        let chars = Array(composing)
+        guard length > 0, start + length <= chars.count else { return [] }
+        let code = String(chars[start..<(start + length)])
+        return engine.syllableOptions(forDigits: code, limit: 16)
     }
 
     // MARK: - Mode
@@ -131,6 +166,7 @@ final class IMEState {
         composing.append(ch)
         pinyinFilter = nil
         forcedFirstSyllable = nil
+        selectedSegmentation = nil
         recompute()
         return true
     }
@@ -143,6 +179,7 @@ final class IMEState {
         guard composing.count < Self.maxLetterComposition else { return false }
         composing.append(ch)
         pinyinFilter = nil
+        selectedSegmentation = nil
         recompute()
         return true
     }
@@ -150,18 +187,23 @@ final class IMEState {
     private func recompute() {
         page = 0
         if mode == .chinese9 {
-            segmentedText = engine.segmentationOptions(digits: composing, limit: 1).first ?? ""
+            bestSegmentation = engine.segmentationOptions(digits: composing, limit: 1).first
+                .map { $0.split(separator: "'").map(String.init) } ?? []
+            let preferred = selectedSegmentation.map { $0.joined(separator: "'") } ?? pinyinFilter
             allCandidates = engine.candidates(
                 digits: composing,
                 limit: 40,
                 firstSyllable: forcedFirstSyllable,
-                preferred: pinyinFilter
+                preferred: preferred
             )
+            segmentedText = (selectedSegmentation ?? bestSegmentation).joined(separator: "'")
         } else if mode == .chinese26 {
             segmentedText = composing
+            bestSegmentation = []
             allCandidates = engine.candidates(letters: composing, limit: 40)
         } else {
             segmentedText = ""
+            bestSegmentation = []
             allCandidates = []
         }
         applyFilter()
@@ -171,6 +213,10 @@ final class IMEState {
     /// 显示串跟随最佳候选的拼音切分（如 64426 首候选「你好」→ ni'hao）
     private func syncSegmentedTextFromBestCandidate() {
         guard mode == .chinese9 else { return }
+        if let selected = selectedSegmentation, !selected.isEmpty {
+            segmentedText = selected.joined(separator: "'")
+            return
+        }
         if let filter = pinyinFilter, !filter.isEmpty {
             segmentedText = filter
             return
@@ -193,10 +239,20 @@ final class IMEState {
         page = min(page, max(0, pageCount - 1))
     }
 
-    /// 「选拼音」：按某个整串切分过滤候选；传 nil 恢复全部
+    /// 「选拼音」：按某个整串切分固定拼音；传 nil 恢复自动切分
     func setPinyinFilter(_ value: String?) {
         guard mode == .chinese9, hasComposition else { return }
-        pinyinFilter = value
+        if let value, !value.isEmpty {
+            let parts = value.split(separator: "'").map(String.init)
+            guard !parts.isEmpty, parts.joined().count == composing.count else { return }
+            selectedSegmentation = parts
+            pinyinFilter = value
+            forcedFirstSyllable = nil
+        } else {
+            pinyinFilter = nil
+            selectedSegmentation = nil
+            forcedFirstSyllable = nil
+        }
         recomputeOrdered()
     }
 
@@ -204,27 +260,42 @@ final class IMEState {
     func setFirstSyllable(_ syllable: String?) {
         guard mode == .chinese9, hasComposition else { return }
         forcedFirstSyllable = syllable
-        pinyinFilter = nil
+        if let syllable {
+            let matched = engine.segmentationOptions(digits: composing, limit: 6, firstSyllable: syllable).first
+            if let matched {
+                let parts = matched.split(separator: "'").map(String.init)
+                selectedSegmentation = parts
+                pinyinFilter = parts.joined(separator: "'")
+                forcedFirstSyllable = parts.first
+            } else {
+                selectedSegmentation = nil
+                pinyinFilter = nil
+            }
+        } else {
+            selectedSegmentation = nil
+            pinyinFilter = nil
+        }
         recomputeOrdered()
     }
 
+    /// 逐音节选拼音：把第 index 个音节换成同数字编码的另一个音节，其余音节保持不变
+    @discardableResult
+    func selectSyllable(at index: Int, as syllable: String) -> Bool {
+        guard mode == .chinese9, hasComposition else { return false }
+        var path = displaySyllables
+        guard path.indices.contains(index), path.count > 1 || path[0] != composing else { return false }
+        guard T9Mapper.digits(for: syllable) == T9Mapper.digits(for: path[index]) else { return false }
+        path[index] = syllable
+        guard path.joined().count == composing.count else { return false }
+        selectedSegmentation = path
+        pinyinFilter = path.joined(separator: "'")
+        forcedFirstSyllable = nil
+        recomputeOrdered()
+        return true
+    }
+
     private func recomputeOrdered() {
-        page = 0
-        segmentedText = engine.segmentationOptions(digits: composing, limit: 1).first ?? ""
-        allCandidates = engine.candidates(
-            digits: composing,
-            limit: 40,
-            firstSyllable: forcedFirstSyllable,
-            preferred: pinyinFilter
-        )
-        if let filter = pinyinFilter, !filter.isEmpty {
-            let filtered = allCandidates.filter { $0.pinyin == filter }
-            candidates = filtered.isEmpty ? allCandidates : filtered
-        } else {
-            candidates = allCandidates
-        }
-        page = min(page, max(0, pageCount - 1))
-        syncSegmentedTextFromBestCandidate()
+        recompute()
     }
 
     @discardableResult
@@ -233,8 +304,10 @@ final class IMEState {
         composing.removeLast()
         pinyinFilter = nil
         forcedFirstSyllable = nil
+        selectedSegmentation = nil
         if composing.isEmpty {
             segmentedText = ""
+            bestSegmentation = []
             allCandidates = []
             candidates = []
             page = 0
@@ -250,6 +323,8 @@ final class IMEState {
         allCandidates = []
         pinyinFilter = nil
         forcedFirstSyllable = nil
+        selectedSegmentation = nil
+        bestSegmentation = []
         segmentedText = ""
         page = 0
     }
