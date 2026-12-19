@@ -31,6 +31,10 @@ final class KeyboardViewController: UIInputViewController {
     private var effectiveFullAccess = true
 
     private var heightConstraint: NSLayoutConstraint!
+    private var topBarHeightConstraint: NSLayoutConstraint!
+    private var aiRenderWork: DispatchWorkItem?
+    private var aiLastRenderAt = Date.distantPast
+    private var lastAIStreamingRender = false
     private var toastWorkItem: DispatchWorkItem?
     private var plainTextView: UITextView?
     private var personaSheet: PersonaSheetView?
@@ -175,12 +179,13 @@ final class KeyboardViewController: UIInputViewController {
         }
         aiLayer.isHidden = true
 
+        topBarHeightConstraint = topBarHost.heightAnchor.constraint(equalToConstant: 34)
         NSLayoutConstraint.activate([
             rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
             rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
             rootStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
             rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
-            topBarHost.heightAnchor.constraint(equalToConstant: 34)
+            topBarHeightConstraint
         ])
 
         // Toast
@@ -222,14 +227,20 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func renderAll() {
+        aiRenderWork?.cancel()
+        aiRenderWork = nil
+        lastAIStreamingRender = false
         if layer == .base {
             setHeight(300)
             baseLayer.isHidden = false
             aiLayer.isHidden = true
+            topBarHeightConstraint.constant = 34
         } else {
             setHeight(300)
             baseLayer.isHidden = true
             aiLayer.isHidden = false
+            // AI 顶栏（帮我回 / 帮我改 / 翻译）加高一点，更好点按
+            topBarHeightConstraint.constant = 44
         }
         renderTopBar()
         if layer == .base {
@@ -416,7 +427,8 @@ final class KeyboardViewController: UIInputViewController {
             )
             aiButton.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
-                self.openAI(tab: self.lastAITab, trigger: .reenterTab, auto: true)
+                // 只打开 AI 面板，不自动发请求；点「开始生成」才请求
+                self.openAI(tab: self.lastAITab)
             }, for: .touchUpInside)
             items.append(aiButton)
 
@@ -434,16 +446,32 @@ final class KeyboardViewController: UIInputViewController {
 
             bar = UIFactory.hstack(items, spacing: 5)
         } else {
+            // 退出按钮收窄，右侧新增「清空」直接清空输入框内容
             let close = UIFactory.pill(
                 "×",
                 foreground: Theme.mutedText,
                 background: Theme.panel,
-                fontSize: 16,
-                insets: NSDirectionalEdgeInsets(top: 3, leading: 9, bottom: 3, trailing: 9)
+                fontSize: 15,
+                insets: NSDirectionalEdgeInsets(top: 4, leading: 5, bottom: 4, trailing: 5)
             )
             close.addAction(UIAction { [weak self] _ in
                 self?.exitAI(cancel: true)
             }, for: .touchUpInside)
+            close.setContentHuggingPriority(.required, for: .horizontal)
+            close.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+            let clear = UIFactory.pill(
+                "清空",
+                foreground: Theme.mutedText,
+                background: Theme.panel,
+                fontSize: 11,
+                insets: NSDirectionalEdgeInsets(top: 4, leading: 7, bottom: 4, trailing: 7)
+            )
+            clear.addAction(UIAction { [weak self] _ in
+                self?.clearInputBox()
+            }, for: .touchUpInside)
+            clear.setContentHuggingPriority(.required, for: .horizontal)
+            clear.setContentCompressionResistancePriority(.required, for: .horizontal)
 
             let segment = UISegmentedControl(items: KeyboardTab.allCases.map { $0.title })
             segment.selectedSegmentIndex = KeyboardTab.allCases.firstIndex(of: aiTab) ?? 0
@@ -476,7 +504,7 @@ final class KeyboardViewController: UIInputViewController {
             }, for: .touchUpInside)
             profileButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-            bar = UIFactory.hstack([close, segment, profileButton], spacing: 5)
+            bar = UIFactory.hstack([close, clear, segment, profileButton], spacing: 4)
         }
 
         topBarHost.addSubview(bar)
@@ -513,15 +541,21 @@ final class KeyboardViewController: UIInputViewController {
     private func handleIME(_ event: IMEKeyEvent) {
         switch event {
         case .digit(let digit):
-            ime.appendDigit(digit)
-            refreshIME()
+            if ime.appendDigit(digit) {
+                refreshIME()
+            } else {
+                showToast("拼音太长了，先选一个候选吧", duration: 1.4)
+            }
 
         case .letter(let letter):
             if ime.mode == .english {
                 textDocumentProxy.insertText(ime.capsLocked ? letter.uppercased() : letter)
             } else if ime.mode == .chinese26 {
-                ime.appendLetter(letter)
-                refreshIME()
+                if ime.appendLetter(letter) {
+                    refreshIME()
+                } else {
+                    showToast("拼音太长了，先选一个候选吧", duration: 1.4)
+                }
             }
 
         case .text(let text):
@@ -579,6 +613,9 @@ final class KeyboardViewController: UIInputViewController {
         case .backToLetters:
             ime.toggleSymbols()
             refreshIME()
+
+        case .clearInput:
+            clearInputBox()
 
         case .switchLayout:
             ime.toggleChineseLayout()
@@ -658,6 +695,34 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// 清空输入框内容：清掉选区与光标前后文本（上限 4000 字，避免极端长文本卡主线程）
+    private func clearInputBox() {
+        ime.clearComposition()
+        let proxy = textDocumentProxy
+        if let selected = proxy.selectedText, !selected.isEmpty {
+            proxy.deleteBackward()
+        }
+        let before = proxy.documentContextBeforeInput?.count ?? 0
+        let after = proxy.documentContextAfterInput?.count ?? 0
+        if after > 0 {
+            // 先把光标移到末尾，再统一向前删除
+            proxy.adjustTextPosition(byCharacterOffset: after)
+        }
+        let total = min(4000, before + after)
+        var deleted = 0
+        while deleted < total {
+            proxy.deleteBackward()
+            deleted += 1
+        }
+        refreshDraft()
+        if layer == .base {
+            renderIME()
+        } else {
+            renderAI()
+        }
+        showToast("已清空输入框", duration: 1.4)
+    }
+
     private func showPunctuationMenu() {
         let options = ["，", "。", "！", "？", "、", "…", "~", "@"]
         let sheet = UIAlertController(title: "常用标点", message: nil, preferredStyle: .actionSheet)
@@ -713,7 +778,7 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - Layer Transitions
 
-    private func openAI(tab: KeyboardTab, trigger: Trigger, auto: Bool) {
+    private func openAI(tab: KeyboardTab) {
         refreshDraft()
         lastAITab = tab
         aiTab = tab
@@ -722,12 +787,6 @@ final class KeyboardViewController: UIInputViewController {
         pendingScrollReset = true
         coordinator.setTab(tab)
         renderAll()
-        guard auto else { return }
-        if hasInput(for: tab) {
-            startGeneration(trigger: trigger)
-        } else if trigger == .tapChip {
-            showToast(emptyInputHint(for: tab), duration: 2.5)
-        }
     }
 
     private func aiTabChanged(index: Int) {
@@ -741,14 +800,14 @@ final class KeyboardViewController: UIInputViewController {
         pendingScrollReset = true
         coordinator.setTab(tab)
         renderAll()
-        if tab == .reply, store.config.general.autoGenerateReply, hasInput(for: .reply) {
-            startGeneration(trigger: .reenterTab)
-        }
     }
 
     private func exitAI(cancel: Bool) {
         layer = .base
         pendingScrollReset = true
+        aiRenderWork?.cancel()
+        aiRenderWork = nil
+        lastAIStreamingRender = false
         if cancel {
             coordinator.cancel(keepPartial: true)
         }
@@ -807,11 +866,44 @@ final class KeyboardViewController: UIInputViewController {
             requestSucceeded = true
             refreshFullAccess()
         }
-        if layer == .ai {
-            renderAI()
-        } else {
+        guard layer == .ai else {
             renderTopBar()
+            return
         }
+        if coordinator.isStreaming {
+            // 流式逐 token 回调：首次立即渲染，后续最多 ~8fps 合并刷新，避免主线程被重建 UI 拖死
+            if !lastAIStreamingRender {
+                lastAIStreamingRender = true
+                aiRenderWork?.cancel()
+                aiRenderWork = nil
+                aiLastRenderAt = Date()
+                renderAI()
+            } else {
+                scheduleAIStreamRender()
+            }
+        } else {
+            lastAIStreamingRender = false
+            aiRenderWork?.cancel()
+            aiRenderWork = nil
+            aiLastRenderAt = Date()
+            renderAI()
+        }
+    }
+
+    private func scheduleAIStreamRender() {
+        guard aiRenderWork == nil else { return }
+        let interval = 0.12
+        let elapsed = Date().timeIntervalSince(aiLastRenderAt)
+        let delay = max(0.01, interval - elapsed)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.aiRenderWork = nil
+            guard self.layer == .ai, self.coordinator.isStreaming else { return }
+            self.aiLastRenderAt = Date()
+            self.renderAI()
+        }
+        aiRenderWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     // MARK: - AI Layer

@@ -119,21 +119,31 @@ final class IMEState {
 
     // MARK: - Composition
 
-    func appendDigit(_ digit: String) {
-        guard mode == .chinese9 else { return }
-        guard let ch = digit.first, ch >= "2", ch <= "9" else { return }
+    /// 组合串上限：防止一直不选候选时无限膨胀（超过后提示先选一个）
+    static let maxDigitComposition = 32
+    static let maxLetterComposition = 48
+
+    @discardableResult
+    func appendDigit(_ digit: String) -> Bool {
+        guard mode == .chinese9 else { return false }
+        guard let ch = digit.first, ch >= "2", ch <= "9" else { return false }
+        guard composing.count < Self.maxDigitComposition else { return false }
         composing.append(ch)
         pinyinFilter = nil
         recompute()
+        return true
     }
 
-    func appendLetter(_ letter: String) {
-        guard mode == .chinese26 else { return }
+    @discardableResult
+    func appendLetter(_ letter: String) -> Bool {
+        guard mode == .chinese26 else { return false }
         let lower = letter.lowercased()
-        guard lower.count == 1, let ch = lower.first, ch.isASCII, ch >= "a", ch <= "z" else { return }
+        guard lower.count == 1, let ch = lower.first, ch.isASCII, ch >= "a", ch <= "z" else { return false }
+        guard composing.count < Self.maxLetterComposition else { return false }
         composing.append(ch)
         pinyinFilter = nil
         recompute()
+        return true
     }
 
     private func recompute() {

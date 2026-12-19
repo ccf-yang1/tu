@@ -29,6 +29,7 @@ final class DictStore {
     private var singleDataStart = 0
 
     private var prefixTable: [String: [Int]]?
+    private var prefixResultCache: [String: [DictWord]] = [:]
     private var syllableWeights: [(syllable: String, weight: Double)]?
     private var syllableSetCache: Set<String>?
 
@@ -190,8 +191,12 @@ final class DictStore {
 
     /// 前缀补全：flat 为纯字母拼音（nih）；短前缀走 Top 表，其余按 flat 排序二分扫描
     func prefixTop(flat: String, limit: Int = 12) -> [DictWord] {
+        guard !flat.isEmpty else { return [] }
         ensureWords()
-        guard !flat.isEmpty, wordData != nil else { return [] }
+        guard wordData != nil else { return [] }
+        let cacheKey = "\(flat)|\(limit)"
+        if let cached = prefixResultCache[cacheKey] { return cached }
+        var result: [DictWord]
         if flat.count <= 3 {
             ensurePrefix()
             if let list = prefixTable?[flat], !list.isEmpty {
@@ -200,10 +205,16 @@ final class DictStore {
                     guard out.count < limit else { break }
                     if let w = wordEntry(at: index) { out.append(w) }
                 }
-                return out
+                result = out
+            } else {
+                result = scanPrefix(flat: flat, limit: limit)
             }
+        } else {
+            result = scanPrefix(flat: flat, limit: limit)
         }
-        return scanPrefix(flat: flat, limit: limit)
+        if prefixResultCache.count >= 256 { prefixResultCache.removeAll(keepingCapacity: true) }
+        prefixResultCache[cacheKey] = result
+        return result
     }
 
     private func flatPinyin(of entry: DictWord) -> String {

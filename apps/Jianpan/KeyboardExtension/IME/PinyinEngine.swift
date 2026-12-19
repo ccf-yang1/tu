@@ -22,6 +22,9 @@ final class PinyinEngine {
 
     private var userFreq: [String: Int] = [:]
     private var saveWorkItem: DispatchWorkItem?
+    /// 候选结果小缓存：退格 / 重算同一组合串时直接命中，避免主线程重复查表
+    private var candidateCache: [String: [Candidate]] = [:]
+    private let maxCacheEntries = 64
     private let userFreqKey = "jianpan.ime.userfreq.v1"
     private let maxUserWords = 2000
 
@@ -57,10 +60,12 @@ final class PinyinEngine {
                 }
             }
         }
-        for (code, list) in t9ToSyllables {
+        for code in Array(t9ToSyllables.keys) {
+            guard let list = t9ToSyllables[code] else { continue }
             t9ToSyllables[code] = list.sorted { weight($0) > weight($1) }
         }
-        for (code, list) in t9PrefixLetters {
+        for code in Array(t9PrefixLetters.keys) {
+            guard let list = t9PrefixLetters[code] else { continue }
             // 长前缀优先（信息量更大），同长按权重
             t9PrefixLetters[code] = list.sorted { a, b in
                 if a.count != b.count { return a.count > b.count }
@@ -75,47 +80,63 @@ final class PinyinEngine {
 
     // MARK: - Public candidates
 
-    /// 26 键：字母串 → 候选（含整串精确词、单字、前缀补全）
+    /// 26 键：字母串 → 候选（整句切词、整串精确词、单字、前缀补全）
     func candidates(letters raw: String, limit: Int = 30) -> [Candidate] {
         let letters = String(raw.lowercased().filter { $0.isASCII && $0 >= "a" && $0 <= "z" })
         guard !letters.isEmpty else { return [] }
+        let cacheKey = "l:\(letters):\(limit)"
+        if let cached = candidateCache[cacheKey] { return cached }
+        let capped = String(letters.prefix(64))
+
         var results: [Candidate] = []
-        let segs = segment(letters, maxPaths: 3)
-        for seg in segs {
+        let segs = segment(capped, maxPaths: 3)
+        for (idx, seg) in segs.enumerated() {
+            if seg.count >= 3, idx < 2 {
+                // 整句：按音节序列做词级 DP，拼出可直接上屏的整句候选
+                addSentence(syllables: seg, results: &results, scoreBase: 2.4 + 0.15 * Double(seg.count))
+            }
             addExact(segments: seg, results: &results, exactBonus: 2.4)
         }
         // 前缀补全：即使最后一节还没拼完整（nih / niha）也能出词
-        if letters.count >= 2 {
-            addPrefix(flat: letters, results: &results, limit: 10, scoreBase: 1.25)
+        if capped.count >= 2, capped.count <= 24 {
+            addPrefix(flat: capped, results: &results, limit: 10, scoreBase: 1.25)
         }
-        return finalize(results, limit: limit)
+        let out = finalize(results, limit: limit)
+        storeCache(cacheKey, out)
+        return out
     }
 
-    /// 9 键：数字串 → 候选（数字串展开为合法音节序列 + 尾部未完成音节的字母前缀）
+    /// 9 键：数字串 → 候选（数字串展开为合法音节序列 → 整句 / 整词 / 尾部未完成音节前缀）
     func candidates(digits raw: String, limit: Int = 30) -> [Candidate] {
-        let digits = String(raw.filter { $0 >= "2" && $0 <= "9" })
+        let digits = String(raw.filter { $0 >= "2" && $0 <= "9" }.prefix(48))
         guard !digits.isEmpty else { return [] }
+        let cacheKey = "d:\(digits):\(limit)"
+        if let cached = candidateCache[cacheKey] { return cached }
         let chars = Array(digits)
         let n = chars.count
 
         var states = Array(repeating: [(score: Double, syllables: [String])](), count: n + 1)
         states[0] = [(0, [])]
+        let maxStatesPerSlot = 24
         for i in 0..<n {
             guard !states[i].isEmpty else { continue }
-            if states[i].count > 8 {
+            if states[i].count > 12 {
                 states[i].sort { $0.score > $1.score }
-                states[i] = Array(states[i].prefix(5))
+                states[i] = Array(states[i].prefix(6))
             }
             let maxLen = min(6, n - i)
             for len in 1...maxLen {
                 let code = String(chars[i..<(i + len)])
                 guard let syls = t9ToSyllables[code], !syls.isEmpty else { continue }
+                let target = i + len
                 for syl in syls.prefix(3) {
                     let w = weight(syl)
                     let add = w - segmentPenalty - 0.35
                     for st in states[i] {
-                        states[i + len].append((st.score + add, st.syllables + [syl]))
+                        guard states[target].count < maxStatesPerSlot else { break }
+                        states[target].append((st.score + add, st.syllables + [syl]))
                     }
+                    if states[target].count >= maxStatesPerSlot { break }
                 }
             }
         }
@@ -129,9 +150,12 @@ final class PinyinEngine {
             let key = st.syllables.joined(separator: "'")
             guard seenKeys.insert(key).inserted else { continue }
             let bonus = 2.4 + 0.15 * Double(st.syllables.count)
+            if st.syllables.count >= 3, used < 3 {
+                addSentence(syllables: st.syllables, results: &results, scoreBase: bonus)
+            }
             addExact(segments: st.syllables, results: &results, exactBonus: bonus)
             let flat = st.syllables.joined()
-            if flat.count >= 2 {
+            if used < 2, flat.count >= 2, flat.count <= 12 {
                 addPrefix(flat: flat, results: &results, limit: 8, scoreBase: 1.25)
             }
             used += 1
@@ -140,7 +164,7 @@ final class PinyinEngine {
 
         // 尾部未完成音节：digits[pos...] 只是某个音节数字编码的前缀
         if n >= 2 {
-            for pos in 1..<n {
+            for pos in max(1, n - 5)..<n {
                 let remaining = n - pos
                 guard remaining <= 5, !states[pos].isEmpty else { continue }
                 let partialCode = String(chars[pos..<n])
@@ -152,9 +176,11 @@ final class PinyinEngine {
                 }
                 for st in baseStates {
                     let prevFlat = st.syllables.joined()
-                    for variant in variants.prefix(5) {
+                    for variant in variants.prefix(3) {
+                        let flat = prevFlat + variant
+                        guard flat.count <= 24 else { continue }
                         addPrefix(
-                            flat: prevFlat + variant,
+                            flat: flat,
                             results: &results,
                             limit: 4,
                             scoreBase: 1.15 + 0.08 * st.score
@@ -163,13 +189,59 @@ final class PinyinEngine {
                 }
             }
         }
-        return finalize(results, limit: limit)
+        let out = finalize(results, limit: limit)
+        storeCache(cacheKey, out)
+        return out
+    }
+
+    private func storeCache(_ key: String, _ value: [Candidate]) {
+        if candidateCache.count >= maxCacheEntries { candidateCache.removeAll(keepingCapacity: true) }
+        candidateCache[key] = value
+    }
+
+    /// 音节序列 → 整句候选：dp 选择词频最高的分词组合并拼成文本
+    private func addSentence(syllables: [String], results: inout [Candidate], scoreBase: Double) {
+        let n = syllables.count
+        guard n >= 2, n <= 24 else { return }
+        var dp: [(score: Double, text: String)?] = Array(repeating: nil, count: n + 1)
+        dp[0] = (0, "")
+        for i in 0..<n {
+            guard let cur = dp[i] else { continue }
+            let maxJ = min(n, i + 4)
+            for j in (i + 1)...maxJ {
+                let key = syllables[i..<j].joined(separator: "'")
+                let isSingle = (j == i + 1)
+                let words = dict.lookup(key: key, limit: isSingle ? 4 : 3)
+                if !words.isEmpty {
+                    for word in words.prefix(isSingle ? 3 : 2) {
+                        let add = 0.35 * log1p(Double(word.freq)) + 0.2 * Double(j - i - 1)
+                        let score = cur.score + add
+                        if dp[j] == nil || dp[j]!.score < score {
+                            dp[j] = (score, cur.text + word.word)
+                        }
+                    }
+                } else if isSingle, let ch = dict.singleChars(for: syllables[i]).first {
+                    let score = cur.score + 0.3 * log1p(Double(ch.freq))
+                    if dp[j] == nil || dp[j]!.score < score {
+                        dp[j] = (score, cur.text + ch.char)
+                    }
+                }
+            }
+        }
+        guard let best = dp[n], !best.text.isEmpty else { return }
+        let count = syllables.joined().count
+        let score = scoreBase + best.score - 0.03 * Double(count) - segmentPenalty * 0.02
+        results.append(Candidate(
+            text: best.text,
+            pinyin: syllables.joined(separator: "'"),
+            score: score
+        ))
     }
 
     // MARK: - Segmentation
 
     private func segment(_ letters: String, maxPaths: Int) -> [[String]] {
-        let chars = Array(letters)
+        let chars = Array(letters.prefix(64))
         let n = chars.count
         guard n > 0 else { return [] }
         var states = Array(repeating: [(score: Double, path: [String])](), count: n + 1)
@@ -264,6 +336,7 @@ final class PinyinEngine {
 
     func recordPick(_ text: String) {
         guard !text.isEmpty else { return }
+        candidateCache.removeAll(keepingCapacity: true)
         let current = userFreq[text] ?? 0
         userFreq[text] = min(max(current, 0) + 1, 999)
         trimUserFreqIfNeeded()
@@ -273,6 +346,7 @@ final class PinyinEngine {
     /// 长按候选：长期降权（负分），不再推荐
     func demote(_ text: String) {
         guard !text.isEmpty else { return }
+        candidateCache.removeAll(keepingCapacity: true)
         userFreq[text] = -1
         scheduleSave()
     }

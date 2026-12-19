@@ -12,6 +12,7 @@ enum IMEKeyEvent {
     case toggleLanguage
     case symbols
     case backToLetters
+    case clearInput
     case switchLayout
     case switchNineKey
     case pickPinyin
@@ -517,8 +518,8 @@ final class IMEKeyboardView: UIView {
             add(0, 2, digitKey("2", letters: "ABC"))
             add(0, 3, digitKey("3", letters: "DEF"))
             add(0, 4, backspaceKey(weight: 1.05))
-            // 第 2 行：#@¥ / GHI(4) / JKL(5) / MNO(6) / 中英
-            add(1, 0, functionKey("#@¥", event: .symbols))
+            // 第 2 行：清空（清空输入框）/ GHI(4) / JKL(5) / MNO(6) / 中英
+            add(1, 0, functionKey("清空", event: .clearInput, titleSize: 14))
             add(1, 1, digitKey("4", letters: "GHI"))
             add(1, 2, digitKey("5", letters: "JKL"))
             add(1, 3, digitKey("6", letters: "MNO"))
@@ -569,16 +570,28 @@ final class IMEKeyboardView: UIView {
             keyPanel.setRows([row0, row1, row2, row3])
 
         case .symbols:
-            let row0: [KeyItem] = [textKey("1"), textKey("2"), textKey("3"), backspaceKey(weight: 1.25)]
-            let row1: [KeyItem] = [textKey("4"), textKey("5"), textKey("6"), textKey("-")]
-            let row2: [KeyItem] = [textKey("7"), textKey("8"), textKey("9"), textKey("，")]
-            var row3: [KeyItem] = [
-                functionKey("返回", event: .backToLetters, weight: 1.2, titleSize: 14),
-                textKey("0")
-            ]
-            row3.append(spaceKey(weight: 1.65))
-            row3.append(enterKey(title: enterTitle, weight: 1.2))
-            keyPanel.setRows([row0, row1, row2, row3])
+            // 4 列等宽网格：所有行左右对齐，删除键跨两行，不再压缩第一行
+            let columns: [CGFloat] = [1, 1, 1, 1]
+            var cells: [GridCellSpec] = []
+            func addCell(_ row: Int, _ col: Int, _ item: KeyItem, rowSpan: Int = 1) {
+                cells.append(GridCellSpec(row: row, col: col, colSpan: 1, rowSpan: rowSpan, item: item))
+            }
+            addCell(0, 0, textKey("1"))
+            addCell(0, 1, textKey("2"))
+            addCell(0, 2, textKey("3"))
+            addCell(0, 3, backspaceKey(), rowSpan: 2)
+            addCell(1, 0, textKey("4"))
+            addCell(1, 1, textKey("5"))
+            addCell(1, 2, textKey("6"))
+            addCell(2, 0, textKey("7"))
+            addCell(2, 1, textKey("8"))
+            addCell(2, 2, textKey("9"))
+            addCell(2, 3, textKey("，"))
+            addCell(3, 0, functionKey("返回", event: .backToLetters, titleSize: 14))
+            addCell(3, 1, textKey("0"))
+            addCell(3, 2, spaceKey())
+            addCell(3, 3, enterKey(title: enterTitle, titleSize: 14))
+            keyPanel.setGrid(columnWeights: columns, rows: 4, cells: cells)
         }
     }
 
