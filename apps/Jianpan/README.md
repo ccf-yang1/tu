@@ -1,4 +1,4 @@
-# AI 聊天键盘（Jianpan）v2.9
+# AI 聊天键盘（Jianpan）v2.10
 
 自用 AI 聊天键盘：主 App 负责配置，键盘扩展本身是一把可日常使用的九宫格 / 26 键拼音键盘，同时带「帮我回 / 帮我改 / 翻译」三个 AI 功能。模型走自备的 OpenAI 兼容接口，不登录、不订阅、无会员、无截图分析、无统计 SDK。
 
@@ -6,6 +6,12 @@
 - 最低系统：iOS 16.0
 - 形态：SwiftUI 主 App + 自定义键盘扩展（UIKit），GitHub Actions 产出无签名 ipa（TrollStore 安装）
 - App Group：`group.com.jianpan.app`（主 App 与扩展共享配置、输入法用户词频）
+
+## v2.10 改了什么
+
+### 左侧拼音栏真正居中
+- 上一版拼音栏内部仍用 Auto Layout 放在 frame 布局的按键面板里，约束不生效，导致「拼音 / wo / yo」缩在左上角。
+- 改为手动 `layoutSubviews` 排版：选项固定 34pt 高、整组在跨三行的左列里垂直居中，文字水平居中，选中项整行浅蓝圆角高亮。
 
 ## v2.9 改了什么
 

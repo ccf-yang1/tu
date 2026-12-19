@@ -163,33 +163,21 @@ final class CandidateBarView: UIView {
 }
 
 /// 九宫格左侧拼音栏：竖排显示当前数字串可匹配的首音节（min / nin / mi / ni）
+/// 注意：父视图 KeyPanelView 用 frame 布局，这里也用手动 layoutSubviews 居中排列，
+/// 避免内部 Auto Layout 在 frame 布局的容器里约束不生效导致内容缩在左上角。
 final class PinyinColumnView: UIView {
     var onSelect: ((String?) -> Void)?
 
-    private let stack = UIStackView()
     private var options: [String] = []
     private var selected: String?
+    private var itemViews: [UIView] = []
+    private let itemHeight: CGFloat = 34
+    private let itemSpacing: CGFloat = 2
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        translatesAutoresizingMaskIntoConstraints = false
         backgroundColor = Theme.keyFunction
         layer.cornerRadius = 12
-
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.axis = .vertical
-        stack.spacing = 2
-        stack.distribution = .fill
-        stack.alignment = .fill
-        addSubview(stack)
-        // 左列跨三行高度：选项作为一组整体垂直居中，不再用 fillEqually 拉伸到上/下边缘
-        NSLayoutConstraint.activate([
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 4),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -4),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1)
-        ])
     }
 
     @available(*, unavailable)
@@ -197,41 +185,59 @@ final class PinyinColumnView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard !itemViews.isEmpty else { return }
+        let count = CGFloat(itemViews.count)
+        let total = count * itemHeight + max(0, count - 1) * itemSpacing
+        var y = max(4, (bounds.height - total) / 2)
+        let width = max(0, bounds.width - 8)
+        for view in itemViews {
+            view.frame = CGRect(x: 4, y: y, width: width, height: itemHeight)
+            y += itemHeight + itemSpacing
+        }
+    }
+
     func update(options newOptions: [String], selected newSelected: String?) {
-        guard newOptions != options || newSelected != selected else { return }
+        guard newOptions != options || newSelected != selected else {
+            if bounds.width > 0 { layoutIfNeeded() }
+            return
+        }
         options = newOptions
         selected = newSelected
-        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        itemViews.forEach { $0.removeFromSuperview() }
+        itemViews.removeAll()
+
         if newOptions.isEmpty {
             let label = UILabel()
             label.text = "拼音"
             label.font = .systemFont(ofSize: 13, weight: .medium)
             label.textColor = Theme.mutedText
             label.textAlignment = .center
-            label.translatesAutoresizingMaskIntoConstraints = false
-            label.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            stack.addArrangedSubview(label)
-            return
+            addSubview(label)
+            itemViews.append(label)
+        } else {
+            for option in newOptions.prefix(4) {
+                let button = UIButton(type: .system)
+                button.setTitle(option, for: .normal)
+                let isSelected = (option == newSelected)
+                button.setTitleColor(isSelected ? Theme.accent : Theme.keyFunctionText, for: .normal)
+                button.titleLabel?.font = .systemFont(ofSize: 15, weight: isSelected ? .bold : .medium)
+                button.titleLabel?.textAlignment = .center
+                button.contentHorizontalAlignment = .center
+                button.contentVerticalAlignment = .center
+                button.backgroundColor = isSelected ? Theme.accent.withAlphaComponent(0.12) : .clear
+                button.layer.cornerRadius = 8
+                button.addAction(UIAction { [weak self] _ in
+                    let next: String? = (self?.selected == option) ? nil : option
+                    self?.onSelect?(next)
+                }, for: .touchUpInside)
+                addSubview(button)
+                itemViews.append(button)
+            }
         }
-        for option in newOptions.prefix(4) {
-            let button = UIButton(type: .system)
-            button.setTitle(option, for: .normal)
-            let isSelected = (option == newSelected)
-            button.setTitleColor(isSelected ? Theme.accent : Theme.keyFunctionText, for: .normal)
-            button.titleLabel?.font = .systemFont(ofSize: 15, weight: isSelected ? .bold : .medium)
-            button.titleLabel?.textAlignment = .center
-            button.contentHorizontalAlignment = .center
-            button.contentVerticalAlignment = .center
-            button.backgroundColor = isSelected ? Theme.accent.withAlphaComponent(0.10) : .clear
-            button.layer.cornerRadius = 8
-            button.translatesAutoresizingMaskIntoConstraints = false
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            button.addAction(UIAction { [weak self] _ in
-                let next: String? = (self?.selected == option) ? nil : option
-                self?.onSelect?(next)
-            }, for: .touchUpInside)
-            stack.addArrangedSubview(button)
-        }
+        setNeedsLayout()
+        layoutIfNeeded()
     }
 }
 
