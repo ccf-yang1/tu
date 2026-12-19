@@ -46,13 +46,9 @@ struct ContextDataView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-                Stepper(value: store.binding(\.general.maxInputChars), in: 500...4000, step: 100) {
-                    HStack {
-                        Text("最大读取字数")
-                        Spacer()
-                        Text("\(store.config.general.maxInputChars) 字").foregroundStyle(.secondary)
-                    }
-                }
+                Text("输入框里的文字会全部参与「帮我改 / 翻译」，不再只截取末尾；选中文字时只处理选区。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
 
             Section("隐私与本地数据") {

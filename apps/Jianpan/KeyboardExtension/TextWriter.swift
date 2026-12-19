@@ -18,11 +18,11 @@ final class TextWriter {
 
     /// - Parameters:
     ///   - replaceDraft: true = 替换选区或光标前草稿（帮我改 / 翻译）；false = 光标处插入（帮我回）
+    /// 说明：草稿始终按完整内容处理，不截取末尾。
     func apply(
         _ text: String,
         replaceDraft: Bool,
-        proxy: UITextDocumentProxy,
-        maxChars: Int
+        proxy: UITextDocumentProxy
     ) -> Writeback? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -44,11 +44,10 @@ final class TextWriter {
             return wb
         }
 
-        // 2) 替换光标前草稿（超出上限时只处理末尾 maxChars 字）
+        // 2) 替换光标前全部草稿（不截断，输入框里有多少字就处理多少字）
         let draft = proxy.documentContextBeforeInput ?? ""
         if replaceDraft, !draft.isEmpty {
-            let capped = draft.count > maxChars ? String(draft.suffix(maxChars)) : draft
-            let oldChars = Array(capped)
+            let oldChars = Array(draft)
             let newChars = Array(trimmed)
             var prefix = 0
             while prefix < oldChars.count && prefix < newChars.count && oldChars[prefix] == newChars[prefix] {
@@ -67,7 +66,7 @@ final class TextWriter {
             let wb = Writeback(
                 deletedCount: deleted,
                 inserted: inserted,
-                before: capped,
+                before: draft,
                 after: trimmed,
                 replacedDraft: true
             )

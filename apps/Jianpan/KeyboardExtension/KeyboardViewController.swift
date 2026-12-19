@@ -16,14 +16,14 @@ final class KeyboardViewController: UIInputViewController {
         case ai
     }
 
-    private var layer: Layer = .base
+    // 默认进入 AI 面板（顶栏左侧「键盘」可回到正常打字）
+    private var layer: Layer = .ai
     private var aiTab: KeyboardTab = .reply
     private var lastAITab: KeyboardTab = .reply
 
     private var contextMessages: [String] = []
     private var draftSnapshot: String = ""
     private var selectedTextSnapshot: String = ""
-    private var draftTruncated: Bool = false
     private var insightExpanded: Bool = false
     private var hasNewClipboard: Bool = false
 
@@ -226,17 +226,21 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private let baseKeyboardHeight: CGFloat = 300
+    private let aiKeyboardHeight: CGFloat = 356
+
     private func renderAll() {
         aiRenderWork?.cancel()
         aiRenderWork = nil
         lastAIStreamingRender = false
         if layer == .base {
-            setHeight(300)
+            setHeight(baseKeyboardHeight)
             baseLayer.isHidden = false
             aiLayer.isHidden = true
             topBarHeightConstraint.constant = 34
         } else {
-            setHeight(300)
+            // AI 面板更高：给输入内容 / 选区展示区和结果区留足高度
+            setHeight(aiKeyboardHeight)
             baseLayer.isHidden = true
             aiLayer.isHidden = false
             // AI 顶栏（帮我回 / 帮我改 / 翻译）加高一点，更好点按
@@ -254,13 +258,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refreshDraft() {
         let proxy = textDocumentProxy
-        let raw = proxy.documentContextBeforeInput ?? ""
-        let maxChars = max(100, store.config.general.maxInputChars)
-        draftTruncated = raw.count > maxChars
-        draftSnapshot = draftTruncated ? String(raw.suffix(maxChars)) : raw
-
-        let selection = proxy.selectedText ?? ""
-        selectedTextSnapshot = selection.count > maxChars ? String(selection.prefix(maxChars)) : selection
+        // 输入框与选区都按完整内容快照，不再截取末尾，改写 / 翻译会处理全部文字
+        draftSnapshot = proxy.documentContextBeforeInput ?? ""
+        selectedTextSnapshot = proxy.selectedText ?? ""
     }
 
     /// 回车键文案：聊天类输入框（returnKeyType = send/done/go…）显示「发送」，其余显示「换行」
@@ -446,65 +446,78 @@ final class KeyboardViewController: UIInputViewController {
 
             bar = UIFactory.hstack(items, spacing: 5)
         } else {
-            // 退出按钮收窄，右侧新增「清空」直接清空输入框内容
-            let close = UIFactory.pill(
-                "×",
-                foreground: Theme.mutedText,
+            // 顶栏按钮按使用频率分级：
+            // 1) 模式切换（帮我回 / 帮我改 / 翻译）最常用 → 最高最宽，占满剩余空间
+            // 2) 「切换」人设/对象次常用 → 中等宽度，只显示「切换」二字不占地方
+            // 3) 「键盘」回到正常打字 → 中等偏小
+            // 4) 「清空」低频 → 最小最矮
+            let keyboardButton = UIFactory.pill(
+                "键盘",
+                foreground: Theme.accent,
                 background: Theme.panel,
-                fontSize: 15,
-                insets: NSDirectionalEdgeInsets(top: 4, leading: 5, bottom: 4, trailing: 5)
+                fontSize: 12,
+                weight: .semibold,
+                insets: NSDirectionalEdgeInsets(top: 6, leading: 11, bottom: 6, trailing: 11)
             )
-            close.addAction(UIAction { [weak self] _ in
+            keyboardButton.addAction(UIAction { [weak self] _ in
                 self?.exitAI(cancel: true)
             }, for: .touchUpInside)
-            close.setContentHuggingPriority(.required, for: .horizontal)
-            close.setContentCompressionResistancePriority(.required, for: .horizontal)
+            keyboardButton.setContentHuggingPriority(.required, for: .horizontal)
+            keyboardButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+            keyboardButton.heightAnchor.constraint(equalToConstant: 32).isActive = true
 
             let clear = UIFactory.pill(
                 "清空",
                 foreground: Theme.mutedText,
                 background: Theme.panel,
-                fontSize: 11,
-                insets: NSDirectionalEdgeInsets(top: 4, leading: 7, bottom: 4, trailing: 7)
+                fontSize: 10.5,
+                weight: .medium,
+                insets: NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
             )
             clear.addAction(UIAction { [weak self] _ in
                 self?.clearInputBox()
             }, for: .touchUpInside)
             clear.setContentHuggingPriority(.required, for: .horizontal)
             clear.setContentCompressionResistancePriority(.required, for: .horizontal)
+            clear.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
             let segment = UISegmentedControl(items: KeyboardTab.allCases.map { $0.title })
+            segment.translatesAutoresizingMaskIntoConstraints = false
             segment.selectedSegmentIndex = KeyboardTab.allCases.firstIndex(of: aiTab) ?? 0
             segment.backgroundColor = Theme.panel
             segment.selectedSegmentTintColor = Theme.accent
             segment.setTitleTextAttributes([
                 .foregroundColor: Theme.mutedText,
-                .font: UIFont.systemFont(ofSize: 12, weight: .medium)
+                .font: UIFont.systemFont(ofSize: 12.5, weight: .medium)
             ], for: .normal)
             segment.setTitleTextAttributes([
                 .foregroundColor: UIColor.white,
-                .font: UIFont.systemFont(ofSize: 12, weight: .semibold)
+                .font: UIFont.systemFont(ofSize: 12.5, weight: .semibold)
             ], for: .selected)
             segment.setContentHuggingPriority(.defaultLow, for: .horizontal)
             segment.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            segment.heightAnchor.constraint(equalToConstant: 34).isActive = true
             segment.addAction(UIAction { [weak self, weak segment] _ in
                 guard let self else { return }
                 self.aiTabChanged(index: segment?.selectedSegmentIndex ?? 0)
             }, for: .valueChanged)
 
             let profileButton = UIFactory.pill(
-                profileTitle(),
+                "切换",
                 foreground: Theme.accent,
                 background: Theme.panel,
-                fontSize: 11,
-                insets: NSDirectionalEdgeInsets(top: 5, leading: 9, bottom: 5, trailing: 9)
+                fontSize: 12,
+                weight: .semibold,
+                insets: NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
             )
             profileButton.addAction(UIAction { [weak self] _ in
                 self?.presentPersonaSheet()
             }, for: .touchUpInside)
-            profileButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            profileButton.setContentHuggingPriority(.required, for: .horizontal)
+            profileButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+            profileButton.heightAnchor.constraint(equalToConstant: 32).isActive = true
 
-            bar = UIFactory.hstack([close, clear, segment, profileButton], spacing: 4)
+            bar = UIFactory.hstack([keyboardButton, clear, segment, profileButton], spacing: 5)
         }
 
         topBarHost.addSubview(bar)
@@ -1130,12 +1143,14 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// 输入来源卡片：帮我回 = 最新剪贴板消息；帮我改 / 翻译 = 输入框内容
+    /// 输入来源卡片：帮我回 = 最新剪贴板消息；帮我改 / 翻译 = 输入框里的全部内容（或选区）
     private func makeSourceCard() -> UIView {
         var title = ""
         var body = ""
         var placeholder = false
         var accent: UIColor = .secondaryLabel
+        var bodyHeight: CGFloat = 88
+        var footer: String?
 
         switch aiTab {
         case .reply:
@@ -1149,6 +1164,8 @@ final class KeyboardViewController: UIInputViewController {
                 title = "对方消息（来自剪贴板）\(extra)"
                 body = latest
                 accent = .systemIndigo
+                bodyHeight = 92
+                footer = "回复对象 = 最新一条；其余 \(max(0, contextMessages.count - 1)) 条作为对话上下文"
             }
         case .rewrite, .translate:
             let usesSelection = !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1161,9 +1178,13 @@ final class KeyboardViewController: UIInputViewController {
                     : "先用键盘在输入框里打要翻译的内容（或选中一句），再点生成；剪贴板内容不参与。"
                 placeholder = true
             } else {
-                title = usesSelection ? "待处理（选中 \(trimmed.count) 字）" : "待处理（输入框草稿）"
+                title = usesSelection ? "待处理（选中 \(selectedTextSnapshot.count) 字）" : "待处理（输入框全部 \(draftSnapshot.count) 字）"
                 body = source
                 accent = aiTab == .translate ? .systemTeal : .systemBlue
+                bodyHeight = 150
+                footer = usesSelection
+                    ? "已选中 \(selectedTextSnapshot.count) 字，将处理选区全部内容"
+                    : "输入框共 \(draftSnapshot.count) 字，全部参与处理（不截断）"
             }
         }
 
@@ -1189,27 +1210,39 @@ final class KeyboardViewController: UIInputViewController {
         }
         let header = UIFactory.hstack(headerItems, spacing: 4)
 
-        let bodyLabel = UIFactory.label(
-            body,
-            size: placeholder ? 11 : 13,
-            weight: placeholder ? .regular : .medium,
-            color: placeholder ? .secondaryLabel : .label,
-            lines: 2
-        )
-        bodyLabel.lineBreakMode = .byTruncatingTail
-
-        var views: [UIView] = [header, bodyLabel]
-        if aiTab == .rewrite || aiTab == .translate {
-            if !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                views.append(UIFactory.label("已选中 \(selectedTextSnapshot.count) 字，只处理选区", size: 10, color: .systemIndigo, lines: 1))
-            } else if draftTruncated {
-                views.append(UIFactory.label("草稿超过 \(max(100, store.config.general.maxInputChars)) 字，只处理末尾部分", size: 10, color: .secondaryLabel, lines: 1))
-            }
-        } else if !contextMessages.isEmpty {
-            views.append(UIFactory.label("回复对象 = 最新一条；其余 \(max(0, contextMessages.count - 1)) 条作为对话上下文", size: 10, color: .tertiaryLabel, lines: 1))
+        var views: [UIView] = [header]
+        if placeholder {
+            let bodyLabel = UIFactory.label(body, size: 11, weight: .regular, color: .secondaryLabel, lines: 0)
+            views.append(bodyLabel)
+        } else {
+            views.append(makeSourceTextView(body, height: bodyHeight))
+        }
+        if let footer, !footer.isEmpty {
+            views.append(UIFactory.label(footer, size: 10, color: .tertiaryLabel, lines: 1))
         }
         let background: UIColor = placeholder ? .secondarySystemGroupedBackground : accent.withAlphaComponent(0.06)
-        return UIFactory.card(views, spacing: 4, background: background)
+        return UIFactory.card(views, spacing: 5, background: background)
+    }
+
+    /// 输入 / 选区展示区：固定较大高度 + 内部滚动，长文本也能看清全部内容
+    private func makeSourceTextView(_ text: String, height: CGFloat) -> UITextView {
+        let textView = UITextView()
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        textView.text = text
+        textView.font = .systemFont(ofSize: 13, weight: .regular)
+        textView.textColor = Theme.keyLetterText
+        textView.backgroundColor = Theme.panel
+        textView.layer.cornerRadius = 10
+        textView.layer.borderWidth = 1
+        textView.layer.borderColor = Theme.panelBorder.cgColor
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isScrollEnabled = true
+        textView.alwaysBounceVertical = true
+        textView.showsVerticalScrollIndicator = true
+        textView.textContainerInset = UIEdgeInsets(top: 7, left: 6, bottom: 7, right: 6)
+        textView.heightAnchor.constraint(equalToConstant: height).isActive = true
+        return textView
     }
 
     private func makeProgressRow(_ text: String) -> UIView {
@@ -1266,8 +1299,8 @@ final class KeyboardViewController: UIInputViewController {
         textView.isScrollEnabled = true
         textView.alwaysBounceVertical = true
         textView.showsVerticalScrollIndicator = true
-        textView.textContainerInset = UIEdgeInsets(top: 6, left: 5, bottom: 6, right: 5)
-        textView.heightAnchor.constraint(equalToConstant: 92).isActive = true
+        textView.textContainerInset = UIEdgeInsets(top: 7, left: 6, bottom: 7, right: 6)
+        textView.heightAnchor.constraint(equalToConstant: 132).isActive = true
         plainTextView = textView
 
         let regen = UIFactory.button("重新生成", filled: false, fontSize: 12, capsule: true)
@@ -1372,8 +1405,7 @@ final class KeyboardViewController: UIInputViewController {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let replaceDraft = aiTab != .reply || !store.config.replySettings.insertReply
-        let maxChars = max(100, store.config.general.maxInputChars)
-        guard writer.apply(trimmed, replaceDraft: replaceDraft, proxy: textDocumentProxy, maxChars: maxChars) != nil else {
+        guard writer.apply(trimmed, replaceDraft: replaceDraft, proxy: textDocumentProxy) != nil else {
             showToast("没有内容可写入", duration: 2)
             return
         }
