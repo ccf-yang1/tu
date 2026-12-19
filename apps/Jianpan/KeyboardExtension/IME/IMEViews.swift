@@ -590,7 +590,7 @@ final class IMEKeyboardView: UIView {
             addCell(3, 0, functionKey("返回", event: .backToLetters, titleSize: 14))
             addCell(3, 1, textKey("0"))
             addCell(3, 2, spaceKey())
-            addCell(3, 3, enterKey(title: enterTitle, titleSize: 14))
+            addCell(3, 3, enterKey(title: enterTitle))
             keyPanel.setGrid(columnWeights: columns, rows: 4, cells: cells)
         }
     }
