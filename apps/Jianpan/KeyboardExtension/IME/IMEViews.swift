@@ -255,13 +255,13 @@ final class KeyPanelView: UIView {
         setNeedsLayout()
     }
 
-    func setGrid(columnWeights: [CGFloat], rowCount: Int, cells: [GridCellSpec]) {
+    func setGrid(columnWeights: [CGFloat], rows rowTotal: Int, cells: [GridCellSpec]) {
         subviews.forEach { $0.removeFromSuperview() }
         rows = []
         rowCount = 0
         isGrid = true
         gridColumns = columnWeights
-        gridRowCount = rowCount
+        gridRowCount = rowTotal
         gridCells = cells
         for cell in cells { addSubview(cell.item.view) }
         setNeedsLayout()
@@ -534,7 +534,7 @@ final class IMEKeyboardView: UIView {
             add(3, 1, functionKey("选拼音", event: .pickPinyin, titleSize: 13))
             add(3, 2, spaceKey(), colSpan: 2)
 
-            keyPanel.setGrid(columnWeights: columns, rowCount: 4, cells: cells)
+            keyPanel.setGrid(columnWeights: columns, rows: 4, cells: cells)
 
         case .chinese26, .english:
             let top = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
