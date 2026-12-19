@@ -122,11 +122,11 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        refreshDraft()
-        if layer == .base {
-            renderIME()
-        } else if !coordinator.isStreaming {
-            renderAI()
+        // 打字态不逐字读取全文（避免每敲一个字都移动光标），进入 AI 面板 / 生成前再读取
+        if layer == .base { return }
+        if !isReadingDraft {
+            refreshDraft()
+            if !coordinator.isStreaming { renderAI() }
         }
     }
 
@@ -368,10 +368,16 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - Config Snapshots
 
+    private var isReadingDraft = false
+
     private func refreshDraft() {
+        guard !isReadingDraft else { return }
+        isReadingDraft = true
+        defer { isReadingDraft = false }
         let proxy = textDocumentProxy
-        // 输入框与选区都按完整内容快照，不再截取末尾，改写 / 翻译会处理全部文字
-        draftSnapshot = proxy.documentContextBeforeInput ?? ""
+        // 输入框与选区都按完整内容快照：部分宿主单次 documentContextBeforeInput 只有近处窗口，
+        // 这里分段读取光标前全部文本，避免「帮我改 / 翻译」只处理末尾一小段。
+        draftSnapshot = TextDocumentReader.fullTextBeforeCursor(proxy)
         selectedTextSnapshot = proxy.selectedText ?? ""
     }
 
@@ -1146,25 +1152,23 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// 清空输入框内容：清掉选区与光标前后文本（上限 4000 字，避免极端长文本卡主线程）
+    /// 清空输入框内容：先移动到末尾，再把光标前全部文本删除（上限 4000 字，避免极端长文本卡主线程）
     private func clearInputBox() {
         ime.clearComposition()
         let proxy = textDocumentProxy
+        isReadingDraft = true
         if let selected = proxy.selectedText, !selected.isEmpty {
             proxy.deleteBackward()
         }
-        let before = proxy.documentContextBeforeInput?.count ?? 0
-        let after = proxy.documentContextAfterInput?.count ?? 0
-        if after > 0 {
-            // 先把光标移到末尾，再统一向前删除
-            proxy.adjustTextPosition(byCharacterOffset: after)
-        }
-        let total = min(4000, before + after)
+        TextDocumentReader.moveCursorToEnd(proxy)
+        let full = TextDocumentReader.fullTextBeforeCursor(proxy)
+        let total = min(4000, full.count)
         var deleted = 0
         while deleted < total {
             proxy.deleteBackward()
             deleted += 1
         }
+        isReadingDraft = false
         refreshDraft()
         if layer == .base {
             renderIME()
@@ -1803,20 +1807,31 @@ final class KeyboardViewController: UIInputViewController {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let replaceDraft = aiTab != .reply || !store.config.replySettings.insertReply
-        guard writer.apply(trimmed, replaceDraft: replaceDraft, proxy: textDocumentProxy) != nil else {
+        isReadingDraft = true
+        let writeback = writer.apply(trimmed, replaceDraft: replaceDraft, proxy: textDocumentProxy)
+        isReadingDraft = false
+        guard writeback != nil else {
             showToast("没有内容可写入", duration: 2)
             return
         }
         refreshDraft()
-        layer = .base
-        renderAll()
+        // 应用结果后留在 AI 面板继续看候选 / 换一批，不再自动跳回打字面板
+        if layer == .ai {
+            renderAI()
+            refreshChrome()
+        } else {
+            renderAll()
+        }
         showToast(replaceDraft ? "已替换" : "已插入", actionTitle: "撤销", action: { [weak self] in
             self?.undoLastApply()
         }, duration: 4)
     }
 
     private func undoLastApply() {
-        guard writer.undo(proxy: textDocumentProxy) else { return }
+        isReadingDraft = true
+        let undone = writer.undo(proxy: textDocumentProxy)
+        isReadingDraft = false
+        guard undone else { return }
         refreshDraft()
         if layer == .ai {
             renderAI()

@@ -178,13 +178,15 @@ final class PinyinColumnView: UIView {
 
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 0
-        stack.distribution = .fillEqually
+        stack.spacing = 2
+        stack.distribution = .fill
         stack.alignment = .fill
         addSubview(stack)
+        // 左列跨三行高度：选项作为一组整体垂直居中，不再用 fillEqually 拉伸到上/下边缘
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 4),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -4),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1)
         ])
@@ -206,6 +208,8 @@ final class PinyinColumnView: UIView {
             label.font = .systemFont(ofSize: 13, weight: .medium)
             label.textColor = Theme.mutedText
             label.textAlignment = .center
+            label.translatesAutoresizingMaskIntoConstraints = false
+            label.heightAnchor.constraint(equalToConstant: 34).isActive = true
             stack.addArrangedSubview(label)
             return
         }
@@ -215,6 +219,13 @@ final class PinyinColumnView: UIView {
             let isSelected = (option == newSelected)
             button.setTitleColor(isSelected ? Theme.accent : Theme.keyFunctionText, for: .normal)
             button.titleLabel?.font = .systemFont(ofSize: 15, weight: isSelected ? .bold : .medium)
+            button.titleLabel?.textAlignment = .center
+            button.contentHorizontalAlignment = .center
+            button.contentVerticalAlignment = .center
+            button.backgroundColor = isSelected ? Theme.accent.withAlphaComponent(0.10) : .clear
+            button.layer.cornerRadius = 8
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
             button.addAction(UIAction { [weak self] _ in
                 let next: String? = (self?.selected == option) ? nil : option
                 self?.onSelect?(next)
