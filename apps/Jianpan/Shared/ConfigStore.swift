@@ -5,6 +5,7 @@ final class ConfigStore: ObservableObject {
     static let shared = ConfigStore()
     static let appGroupID = "group.com.jianpan.app"
     static let storageKey = "jianpan.appconfig.v1"
+    static let selectedObjectKey = "jianpan.selectedObjectID"
 
     private let defaults: UserDefaults
     private let encoder = JSONEncoder()
@@ -14,16 +15,49 @@ final class ConfigStore: ObservableObject {
         didSet { save() }
     }
 
+    /// v2：当前对象档案（App Group 里记住上次选的对象）
+    @Published var selectedObjectID: UUID? {
+        didSet {
+            guard oldValue != selectedObjectID else { return }
+            if let id = selectedObjectID {
+                defaults.set(id.uuidString, forKey: ConfigStore.selectedObjectKey)
+            } else {
+                defaults.removeObject(forKey: ConfigStore.selectedObjectKey)
+            }
+        }
+    }
+
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults ?? (UserDefaults(suiteName: ConfigStore.appGroupID) ?? .standard)
+
+        var loaded: AppConfig?
+        var needsSave = false
         if let data = self.defaults.data(forKey: ConfigStore.storageKey),
            let decoded = try? JSONDecoder().decode(AppConfig.self, from: data) {
-            self.config = decoded
+            if decoded.schemaVersion < 2 {
+                // v1 → v2：旧配置不能丢（模型、Key、旧模式、人设、模板全部保留，补对象与场景芯片）
+                loaded = AppConfig.migrate(fromV1: decoded)
+                needsSave = true
+            } else {
+                loaded = decoded
+            }
+        }
+
+        if let loaded {
+            self.config = loaded
         } else {
             self.config = AppConfig.makeDefault()
-            save()
+            needsSave = true
         }
+
+        var selected: UUID?
+        if let raw = self.defaults.string(forKey: ConfigStore.selectedObjectKey) {
+            selected = UUID(uuidString: raw)
+        }
+        self.selectedObjectID = selected
+
         normalizeIfNeeded()
+        if needsSave { save() }
     }
 
     func save() {
@@ -34,7 +68,11 @@ final class ConfigStore: ObservableObject {
     func reload() {
         if let data = defaults.data(forKey: ConfigStore.storageKey),
            let decoded = try? decoder.decode(AppConfig.self, from: data) {
-            config = decoded
+            if decoded.schemaVersion < 2 {
+                config = AppConfig.migrate(fromV1: decoded)
+            } else {
+                config = decoded
+            }
         }
     }
 
@@ -46,6 +84,23 @@ final class ConfigStore: ObservableObject {
 
     func resetToDefaults() {
         config = AppConfig.makeDefault()
+        selectedObjectID = config.objects.first?.id
+    }
+
+    /// 当前对象：选中且仍存在的；否则第一个对象
+    var selectedObject: ObjectProfile {
+        if let id = selectedObjectID, let matched = config.objects.first(where: { $0.id == id }) {
+            return matched
+        }
+        return config.objects.first ?? ObjectProfile(name: "对方", relation: config.replySettings.relationship, intimacy: config.replySettings.intimacy, personaID: config.replySettings.defaultPersonaID)
+    }
+
+    func selectObject(_ id: UUID) {
+        selectedObjectID = id
+        update { cfg in
+            guard let index = cfg.objects.firstIndex(where: { $0.id == id }) else { return }
+            cfg.objects[index].lastUsedAt = Date().timeIntervalSince1970
+        }
     }
 
     private func normalizeIfNeeded() {
@@ -60,7 +115,7 @@ final class ConfigStore: ObservableObject {
             changed = true
         }
         if copy.modes.isEmpty {
-            copy.modes = AppConfig.makeDefault().modes
+            copy.modes = ModeDefaults.replyModes + ModeDefaults.rewriteModes + ModeDefaults.translateModes
             changed = true
         }
         if copy.personas.isEmpty {
@@ -71,12 +126,31 @@ final class ConfigStore: ObservableObject {
             copy.replySettings.defaultPersonaID = copy.personas.first?.id
             changed = true
         }
-        if copy.promptTemplates.replyTemplate == PromptTemplates.legacyDefaultReplyTemplate {
+        if copy.objects.isEmpty {
+            copy.objects = [ObjectProfile(
+                name: "对方",
+                relation: copy.replySettings.relationship,
+                intimacy: copy.replySettings.intimacy,
+                personaID: copy.replySettings.defaultPersonaID
+            )]
+            changed = true
+        }
+        if copy.schemaVersion != 2 {
+            copy.schemaVersion = 2
+            changed = true
+        }
+        // 旧默认回复模板升级到 v2 文案
+        if copy.promptTemplates.replyTemplate == PromptTemplates.legacyDefaultReplyTemplate
+            || copy.promptTemplates.replyTemplate == PromptTemplates.v1DefaultReplyTemplate {
             copy.promptTemplates.replyTemplate = PromptTemplates.defaultReplyTemplate
             changed = true
         }
         if changed {
             config = copy
+        }
+        // 选中的对象不存在了 → 回落到第一个
+        if let id = selectedObjectID, !config.objects.contains(where: { $0.id == id }) {
+            selectedObjectID = config.objects.first?.id
         }
     }
 }

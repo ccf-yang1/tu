@@ -41,7 +41,7 @@ struct ReplyConfigView: View {
                 Toggle("记住选中的回复（仅当前会话）", isOn: store.binding(\.replySettings.rememberSelected))
                 Toggle("回复后插入光标处", isOn: store.binding(\.replySettings.insertReply))
             } footer: {
-                Text("这些是键盘里的默认值；在键盘“人设与参数面板”里临时修改后也会保存为新的默认值。")
+                Text("这些是全局默认值：关系 / 亲密度按「对象」单独记住（到「对象」页编辑），长度 / 语气 / Emoji 也可以在键盘半屏面板的「更多参数」里临时调，选中即生效。")
             }
         }
         .navigationTitle("回复配置")

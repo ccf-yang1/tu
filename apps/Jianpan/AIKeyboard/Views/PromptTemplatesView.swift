@@ -49,7 +49,7 @@ struct PromptTemplatesView: View {
                     Text(variablesText)
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(.secondary)
-                    Text("变量会在每次请求时自动替换。每个模式自己的任务说明在“模式配置 → 编辑模式”里改，对应 {{mode_prompt}}；人设描述在“人设管理”里改，对应 {{persona}}。")
+                    Text("变量会在每次请求时自动替换。每个场景自己的处理指令在「模式 → 编辑场景」里改，对应 {{mode_prompt}}；人设描述在「我的人设」里改，对应 {{persona}}；对象档案对应 {{object_name}} / {{relationship}} / {{intimacy}}。NDJSON 输出格式由程序自动追加在末尾，无需手写。")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -67,7 +67,7 @@ struct PromptTemplatesView: View {
     }
 
     private var variablesText: String {
-        "{{system}} {{input}} {{context}} {{persona}} {{relationship}} {{intimacy}} {{mode_prompt}} {{length}} {{tone}} {{emoji}} {{source_language}} {{target_language}} {{result_count}}"
+        "{{system}} {{input}} {{context}} {{persona}} {{object_name}} {{relationship}} {{intimacy}} {{mode_prompt}} {{length}} {{tone}} {{emoji}} {{source_language}} {{target_language}} {{result_count}}"
     }
 
     private func templateBinding(for kind: PromptKind) -> Binding<String> {

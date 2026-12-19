@@ -10,6 +10,8 @@ struct SharedResultPayload: Codable, Equatable {
     var tab: String
     var input: String
     var items: [String]
+    /// v2：帮我回的洞察（旧数据没有此字段，解码为 nil）
+    var insight: AnalysisInsight? = nil
 
     var tabTitle: String {
         KeyboardTab(rawValue: tab)?.title ?? tab
@@ -23,12 +25,13 @@ enum SharedResults {
         UserDefaults(suiteName: ConfigStore.appGroupID) ?? .standard
     }
 
-    static func save(tab: KeyboardTab, input: String, items: [String]) {
+    static func save(tab: KeyboardTab, input: String, items: [String], insight: AnalysisInsight? = nil) {
         let payload = SharedResultPayload(
             timestamp: Date().timeIntervalSince1970,
             tab: tab.rawValue,
             input: input,
-            items: items
+            items: items,
+            insight: insight
         )
         if let data = try? JSONEncoder().encode(payload) {
             let d = defaults

@@ -29,7 +29,8 @@ enum APIError: LocalizedError {
             switch code {
             case 401, 403: return "API Key 无效或无权限（\(code)）：\(detail)"
             case 404: return "接口地址不存在（404），请检查 Base URL"
-            case 429: return "请求太频繁（429），稍后再试"
+            case 429:
+                return detail.isEmpty ? "请求太频繁（429），稍后再试" : "请求太频繁（429）：\(detail)"
             case 500...599: return "模型服务暂时异常（\(code)）：\(detail)"
             default: return "请求失败（\(code)）：\(detail)"
             }
@@ -45,10 +46,41 @@ enum APIError: LocalizedError {
         case .timeout, .network:
             return true
         case .http(let code, _):
+            return (500...599).contains(code) || code == 429
+        default:
+            return false
+        }
+    }
+
+    /// 尚未收到任何内容时允许自动重试一次的错误（首字前 5xx / 网络抖动 / 超时）
+    var isTransientForRetry: Bool {
+        switch self {
+        case .timeout, .network:
+            return true
+        case .http(let code, _):
             return (500...599).contains(code)
         default:
             return false
         }
+    }
+}
+
+enum APIErrorMapper {
+    static func map(_ error: Error) -> Error {
+        if let api = error as? APIError { return api }
+        if error is CancellationError { return APIError.cancelled }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .cancelled:
+                return APIError.cancelled
+            case .timedOut:
+                return APIError.timeout
+            default:
+                let detail = "\(urlError.localizedDescription) [\(urlError.code.rawValue)]"
+                return APIError.network(detail)
+            }
+        }
+        return error
     }
 }
 
@@ -79,6 +111,7 @@ enum APIClient {
         let error: ErrorBody?
     }
 
+    /// 非流式请求：作为流式端点不兼容时的兜底，也供主 App 的连通性测试 / 工作台使用。
     static func chat(
         model: APIModel,
         messages: [ChatMessage],
@@ -97,6 +130,37 @@ enum APIClient {
             throw APIError.missingConfig("缺少模型名")
         }
 
+        var attempt = 0
+        while true {
+            do {
+                return try await performChat(
+                    url: url,
+                    key: key,
+                    modelName: modelName,
+                    messages: messages,
+                    timeout: timeout,
+                    filterReasoning: filterReasoning
+                )
+            } catch let apiError as APIError {
+                if attempt == 0, apiError.isTransientForRetry {
+                    attempt += 1
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    if Task.isCancelled { throw APIError.cancelled }
+                    continue
+                }
+                throw apiError
+            }
+        }
+    }
+
+    private static func performChat(
+        url: URL,
+        key: String,
+        modelName: String,
+        messages: [ChatMessage],
+        timeout: TimeInterval,
+        filterReasoning: Bool
+    ) async throws -> String {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -136,7 +200,12 @@ enum APIClient {
                 throw APIError.malformed("没有 HTTP 响应")
             }
             guard (200..<300).contains(http.statusCode) else {
-                let detail = parseErrorDetail(data) ?? String((String(data: data, encoding: .utf8) ?? "").prefix(160))
+                var detail = parseErrorDetail(data) ?? String((String(data: data, encoding: .utf8) ?? "").prefix(160))
+                if http.statusCode == 429 {
+                    if let retryAfter = http.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines), !retryAfter.isEmpty {
+                        detail += detail.isEmpty ? "\(retryAfter) 秒后可重试" : "（\(retryAfter) 秒后可重试）"
+                    }
+                }
                 throw APIError.http(http.statusCode, detail)
             }
 
@@ -166,20 +235,8 @@ enum APIClient {
         } catch let error as APIError {
             throw error
         } catch let urlError as URLError {
-            let detail = "\(urlError.localizedDescription) [\(urlError.code.rawValue)]"
-            switch urlError.code {
-            case .cancelled:
-                throw APIError.cancelled
-            case .timedOut:
-                throw APIError.timeout
-            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost,
-                 .cannotConnectToHost, .dnsLookupFailed, .internationalRoamingOff,
-                 .dataNotAllowed, .secureConnectionFailed, .serverCertificateUntrusted,
-                 .serverCertificateHasBadDate, .serverCertificateNotYetValid:
-                throw APIError.network(detail)
-            default:
-                throw APIError.network(detail)
-            }
+            let mapped = APIErrorMapper.map(urlError)
+            throw mapped
         }
     }
 
