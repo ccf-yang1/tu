@@ -61,7 +61,7 @@ struct SettingsHomeView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("AI 聊天键盘")
                         .font(.system(size: 16, weight: .bold))
-                    Text("\(store.config.selectedObject.name) · \(currentPersonaName)")
+                    Text("\(store.selectedObject.name) · \(currentPersonaName)")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -76,7 +76,7 @@ struct SettingsHomeView: View {
     }
 
     private var currentPersonaName: String {
-        if let id = store.config.selectedObject.personaID, let matched = store.config.personas.first(where: { $0.id == id }) {
+        if let id = store.selectedObject.personaID, let matched = store.config.personas.first(where: { $0.id == id }) {
             return matched.name
         }
         return store.config.persona(id: nil)?.name ?? "未选人设"
