@@ -411,17 +411,22 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// 输入语义（v3）：
-    /// - 帮我回：只处理复制的消息（contextMessages 最后一条 = 最新对方消息，其余是上下文）
+    /// - 帮我回：只处理复制的消息（整批消息按顺序带上序号全部交给模型，避免只读一条）
     /// - 帮我改 / 翻译：只处理输入框内容（选区优先，其次光标前草稿）
     private func buildInputs(tab: KeyboardTab) -> (input: String, context: [String]) {
         let draft = draftSnapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         let selection = selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         switch tab {
         case .reply:
-            if let latest = contextMessages.last?.trimmingCharacters(in: .whitespacesAndNewlines), !latest.isEmpty {
-                return (latest, Array(contextMessages.dropLast()))
-            }
-            return ("", [])
+            let messages = contextMessages
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if messages.isEmpty { return ("", []) }
+            // 复制的多条消息全部放进输入，带序号交给模型自行判断哪条最新
+            let numbered = messages.enumerated()
+                .map { "\($0.offset + 1). \($0.element)" }
+                .joined(separator: "\n")
+            return (numbered, [])
         case .rewrite:
             let source = selection.isEmpty ? (draft.isEmpty ? "" : draftSnapshot) : selectedTextSnapshot
             return (source, [])
@@ -815,15 +820,19 @@ final class KeyboardViewController: UIInputViewController {
         var fullText = ""
         switch aiTab {
         case .reply:
-            let latest = contextMessages.last?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if latest.isEmpty {
+            let msgs = contextMessages
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if msgs.isEmpty {
                 label.text = "粘贴对方消息后显示在这里"
                 label.font = .systemFont(ofSize: 15, weight: .medium)
                 label.textColor = Theme.mutedText
             } else {
-                label.text = latest
+                label.text = msgs.count > 1
+                    ? "共\(msgs.count)条：\(msgs.joined(separator: " / "))"
+                    : msgs[0]
                 label.textColor = Theme.accent
-                fullText = latest
+                fullText = msgs.joined(separator: "\n")
             }
         case .rewrite, .translate:
             let usesSelection = !selectedTextSnapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -864,7 +873,11 @@ final class KeyboardViewController: UIInputViewController {
 
     @objc private func sourceCardTapped(_ gesture: UITapGestureRecognizer) {
         if aiTab == .reply {
-            readClipboardIntoContext()
+            if contextMessages.isEmpty {
+                readClipboardIntoContext()
+            } else if !sourceCardTapText.isEmpty {
+                showFullText(sourceCardTapText)
+            }
         } else if !sourceCardTapText.isEmpty {
             showFullText(sourceCardTapText)
         }

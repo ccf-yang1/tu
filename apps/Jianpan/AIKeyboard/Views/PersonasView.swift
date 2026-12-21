@@ -89,6 +89,7 @@ struct PersonasView: View {
                     store.update { cfg in
                         let defaults = AppConfig.makeDefault().personas
                         cfg.personas = defaults
+                        cfg.deletedPresetNames = []
                         cfg.replySettings.defaultPersonaID = defaults.first?.id
                     }
                 }
@@ -101,6 +102,12 @@ struct PersonasView: View {
     private func deletePersonas(at offsets: IndexSet) {
         store.update { cfg in
             let removedIDs: [UUID] = offsets.compactMap { cfg.personas.indices.contains($0) ? cfg.personas[$0].id : nil }
+            let removedPresets = offsets.compactMap { cfg.personas.indices.contains($0) ? cfg.personas[$0] : nil }
+                .filter { $0.isPreset }
+                .map { $0.name }
+            for name in removedPresets where !cfg.deletedPresetNames.contains(name) {
+                cfg.deletedPresetNames.append(name)
+            }
             cfg.personas.remove(atOffsets: offsets)
             if let defaultID = cfg.replySettings.defaultPersonaID, removedIDs.contains(defaultID) {
                 cfg.replySettings.defaultPersonaID = cfg.personas.first?.id
@@ -150,6 +157,10 @@ struct PersonaEditorView: View {
                 Section {
                     Button("删除人设", role: .destructive) {
                         store.update { cfg in
+                            if let removed = cfg.personas.first(where: { $0.id == personaID }), removed.isPreset,
+                               !cfg.deletedPresetNames.contains(removed.name) {
+                                cfg.deletedPresetNames.append(removed.name)
+                            }
                             cfg.personas.removeAll(where: { $0.id == personaID })
                             if cfg.replySettings.defaultPersonaID == personaID {
                                 cfg.replySettings.defaultPersonaID = cfg.personas.first?.id

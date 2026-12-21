@@ -60,6 +60,10 @@ enum ClipboardSplitter {
         let unique = lines.reduce(into: [String]()) { acc, line in
             if acc.last != line { acc.append(line) }
         }
-        return Array(unique.suffix(max(1, limit)))
+        let cap = max(1, limit)
+        guard unique.count > cap else { return unique }
+        // 超出条数上限时不丢正文：前面多行合并成一条，保留最近 cap-1 条
+        let head = unique.prefix(unique.count - cap + 1).joined(separator: "\n")
+        return [head] + unique.suffix(cap - 1)
     }
 }

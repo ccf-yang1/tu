@@ -295,12 +295,16 @@ struct AppConfig: Codable, Equatable {
     var promptTemplates: PromptTemplates
     var replySettings: ReplySettings
     var general: GeneralSettings
+    /// 用户手动删除过的预设人设名称（墓碑）：避免每次启动 normalize 时又把删掉的预设补回来
+    var deletedPresetNames: [String] = []
+    /// 预设人设自动初始化版本：>=1 表示已完成过首次补齐，之后缺失的预设视为用户主动删除
+    var presetSeedingVersion: Int = 0
 
     static let relationships = ["陌生人", "朋友", "熟悉", "恋人", "职场"]
     static let translateTargets = ["English", "日本語", "한국어", "繁體中文", "中文"]
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, models, personas, objects, promptTemplates, replySettings, general
+        case schemaVersion, models, personas, objects, promptTemplates, replySettings, general, deletedPresetNames, presetSeedingVersion
     }
 
     init(
@@ -331,6 +335,8 @@ struct AppConfig: Codable, Equatable {
         promptTemplates = try c.decodeIfPresent(PromptTemplates.self, forKey: .promptTemplates) ?? .default
         replySettings = try c.decodeIfPresent(ReplySettings.self, forKey: .replySettings) ?? ReplySettings()
         general = try c.decodeIfPresent(GeneralSettings.self, forKey: .general) ?? GeneralSettings()
+        deletedPresetNames = try c.decodeIfPresent([String].self, forKey: .deletedPresetNames) ?? []
+        presetSeedingVersion = try c.decodeIfPresent(Int.self, forKey: .presetSeedingVersion) ?? 0
     }
 
     /// 内置预设人设（参考 Lovekey 的人设/风格预设：高情商、成熟稳重、活跃气氛…），

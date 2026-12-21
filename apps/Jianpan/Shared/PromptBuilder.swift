@@ -79,6 +79,9 @@ enum PromptBuilder {
         if variation > 0 {
             userText += "\n\n【换一批】第 \(variation) 轮：换表达、换切入点、换长度节奏，不要与上一轮重复。"
         }
+        if tab == .reply {
+            userText += "\n\n【多条消息说明】若【最新这条对方消息】里包含多条消息（通常带序号，复制顺序可能是从早到晚，也可能是从晚到早），请务必先根据对话逻辑判断哪一条是对方最后发出的最新消息，结合全部消息来回复这一条；不要只回复第一条，也不要忽略后面的消息。"
+        }
 
         let includeInsight = (tab == .reply) && config.general.showInsight
         userText += "\n\n" + outputFormatRule(tab: tab, count: max(1, settings.resultCount), includeInsight: includeInsight)

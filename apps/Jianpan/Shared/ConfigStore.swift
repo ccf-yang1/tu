@@ -114,8 +114,19 @@ final class ConfigStore: ObservableObject {
             copy.models[0].isDefault = true
             changed = true
         }
+        // 是否已经有过预设人设（v2.7+ 初始化过）：有则说明缺失的预设是用户主动删掉的
+        let hadPresetHistory = copy.presetSeedingVersion >= 1
+            || copy.personas.contains { $0.isPreset || $0.role == "预设人设" }
+            || !copy.deletedPresetNames.isEmpty
         if copy.personas.isEmpty {
-            copy.personas = AppConfig.makeDefault().personas
+            if hadPresetHistory {
+                copy.personas = [Persona(name: "默认人设", role: "自定义", personaDescription: "直接、自然、短句为主。", exampleMessage: "")]
+            } else {
+                let seeds = AppConfig.makeDefault().personas.filter { !copy.deletedPresetNames.contains($0.name) }
+                copy.personas = seeds.isEmpty
+                    ? [Persona(name: "默认人设", role: "自定义", personaDescription: "直接、自然、短句为主。", exampleMessage: "")]
+                    : seeds
+            }
             changed = true
         }
         // 已下线的预设人设（暖男 / 暧昧拉扯 / 情场高手）：旧配置里自动移除，默认人设/对象绑定回退到「高情商」
@@ -140,7 +151,18 @@ final class ConfigStore: ObservableObject {
             "体贴、会接话、照顾对方感受，表达自然不生硬。",
             "轻松吐槽、偶尔玩梗、不油腻。"
         ]
+        let seedsNeedInit = copy.presetSeedingVersion < 1
+        if seedsNeedInit, hadPresetHistory {
+            // 旧版本已经初始化过预设：这次缺失的预设说明用户删过，记成墓碑，不再补回
+            for preset in presets where !copy.personas.contains(where: { $0.name == preset.name }) {
+                if !copy.deletedPresetNames.contains(preset.name) {
+                    copy.deletedPresetNames.append(preset.name)
+                }
+            }
+        }
         for preset in presets {
+            // 用户手动删过的预设不再自动补回
+            if copy.deletedPresetNames.contains(preset.name) { continue }
             if let index = copy.personas.firstIndex(where: { $0.name == preset.name }) {
                 var existing = copy.personas[index]
                 var mutated = false
@@ -159,10 +181,15 @@ final class ConfigStore: ObservableObject {
                     copy.personas[index] = existing
                     changed = true
                 }
-            } else {
+            } else if seedsNeedInit {
+                // 仅在首次初始化（旧配置升级）时补齐；之后缺失的预设视为用户已删除
                 copy.personas.append(preset)
                 changed = true
             }
+        }
+        if copy.presetSeedingVersion < 1 {
+            copy.presetSeedingVersion = 1
+            changed = true
         }
         if copy.replySettings.defaultPersonaID == nil {
             copy.replySettings.defaultPersonaID = copy.personas.first(where: { $0.name == "高情商" })?.id ?? copy.personas.first?.id
