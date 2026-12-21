@@ -115,33 +115,35 @@ struct DrivingCanvas: View {
 
     private func drawPlayerCar(center: CGPoint, size: CGSize, angle: Double,
                                context: GraphicsContext) {
+        // 用 CGAffineTransform 把车身 Path 变换到目标位置与角度，避开 context.transform（iOS 16 只读）
+        var transform = CGAffineTransform.identity
+        transform = transform.translatedBy(x: center.x, y: center.y)
+        transform = transform.rotated(by: CGFloat(angle) * .pi / 180)
+
         let rect = CGRect(x: -size.width / 2, y: -size.height / 2,
                           width: size.width, height: size.height)
-        var t = GraphicsContext.Transform.identity
-        t = t.translatedBy(x: center.x, y: center.y)
-        t = t.rotated(by: CGFloat(angle) * .pi / 180)
-        context.transform = t
 
-        let body = Path(roundedRect: rect, cornerRadius: size.width * 0.28)
+        // 车身
+        let body = Path(roundedRect: rect, cornerRadius: size.width * 0.28).applying(transform)
         context.fill(body, with: .color(Color(red: 1.0, green: 0.36, blue: 0.30)))
         context.stroke(body, with: .color(Color.white.opacity(0.5)), lineWidth: 1.5)
+
         // 车窗
         let win = CGRect(x: rect.minX + size.width * 0.15,
                          y: rect.minY + size.height * 0.22,
                          width: size.width * 0.70,
                          height: size.height * 0.30)
-        context.fill(Path(roundedRect: win, cornerRadius: 3),
+        context.fill(Path(roundedRect: win, cornerRadius: 3).applying(transform),
                      with: .color(Color(red: 0.15, green: 0.25, blue: 0.32)))
+
         // 车头灯
         let lw = size.width * 0.18
         let lh = size.height * 0.07
         context.fill(Path(ellipseIn: CGRect(x: rect.minX + size.width * 0.12, y: rect.minY + size.height * 0.04,
-                                            width: lw, height: lh)),
+                                            width: lw, height: lh)).applying(transform),
                      with: .color(Color(red: 1.0, green: 0.95, blue: 0.7)))
         context.fill(Path(ellipseIn: CGRect(x: rect.maxX - size.width * 0.12 - lw, y: rect.minY + size.height * 0.04,
-                                            width: lw, height: lh)),
+                                            width: lw, height: lh)).applying(transform),
                      with: .color(Color(red: 1.0, green: 0.95, blue: 0.7)))
-
-        context.transform = .identity
     }
 }
