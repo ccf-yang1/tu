@@ -39,16 +39,26 @@ final class ClipboardWatcher {
         timer = nil
     }
 
-    /// 仅在用户点胶囊 / 开启自动读取时调用。
-    /// 注意：微信等 App 复制多条消息时可能写入多个 pasteboard item（每条一个），
-    /// 只取 `UIPasteboard.general.string` 会仅得到第一个 item（第一条消息）；
-    /// 这里遍历全部 item 取文本并按空行拼接，避免空行 / 多 item 复制丢内容。
-    func readText() -> String? {
+    /// 最近一次 readText 是否可能不完整：
+    /// iOS「允许粘贴」授权首次读取可能只返回第一个 pasteboard item（或只返回第一条），
+    /// 通过 numberOfItems 与实际拿到文本的 item 数对比检测。
+    private(set) var lastReadMayBeIncomplete = false
+
+    private struct Collected {
+        var pieces: [String]
+        var textItemCount: Int
+        var expectedItems: Int
+    }
+
+    private func collectText() -> Collected {
         let pasteboard = UIPasteboard.general
+        let expected = max(1, pasteboard.numberOfItems)
+        let items = pasteboard.items
         let textKeys = ["public.utf8-plain-text", "public.plain-text", "public.text", "NSStringPboardType"]
 
         var pieces: [String] = []
-        for item in pasteboard.items {
+        var textItemCount = 0
+        for item in items {
             var text: String?
             for key in textKeys {
                 if let value = item[key] as? String {
@@ -66,16 +76,40 @@ final class ClipboardWatcher {
             }
             guard let raw = text else { continue }
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, pieces.last != trimmed else { continue }
+            guard !trimmed.isEmpty else { continue }
+            textItemCount += 1
+            guard pieces.last != trimmed else { continue }
             pieces.append(trimmed)
         }
-
         if pieces.isEmpty, let single = pasteboard.string {
             let trimmed = single.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { pieces.append(trimmed) }
+            if !trimmed.isEmpty {
+                pieces.append(trimmed)
+                textItemCount = max(textItemCount, 1)
+            }
         }
-        guard !pieces.isEmpty else { return nil }
-        return pieces.joined(separator: "\n\n")
+        return Collected(pieces: pieces, textItemCount: textItemCount, expectedItems: expected)
+    }
+
+    /// 仅在用户点胶囊 / 开启自动读取时调用。
+    /// 注意：微信等 App 复制多条消息时可能写入多个 pasteboard item（每条一个），
+    /// 只取 `UIPasteboard.general.string` 会仅得到第一个 item（第一条消息）；
+    /// 这里遍历全部 item 取文本并按空行拼接，避免空行 / 多 item 复制丢内容。
+    func readText() -> String? {
+        var result = collectText()
+        var mayBeIncomplete = result.expectedItems > 1 && result.textItemCount < result.expectedItems
+
+        // 授权确认后首次 items 可能只给了第一个：已授权状态下立即再读一次补全
+        if mayBeIncomplete {
+            let retry = collectText()
+            if retry.pieces.count > result.pieces.count || retry.textItemCount > result.textItemCount {
+                result = retry
+            }
+            mayBeIncomplete = result.expectedItems > 1 && result.textItemCount < result.expectedItems
+        }
+        lastReadMayBeIncomplete = mayBeIncomplete
+        guard !result.pieces.isEmpty else { return nil }
+        return result.pieces.joined(separator: "\n\n")
     }
 }
 

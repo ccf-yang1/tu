@@ -37,6 +37,8 @@ final class KeyboardViewController: UIInputViewController {
     private var clipboardRetryWork: DispatchWorkItem?
     private var clipboardRetryCount: Int = 0
     private var clipboardAutoAnnounce: Bool = false
+    private var clipboardRecheckWork: DispatchWorkItem?
+    private var clipboardRecheckRemaining: Int = 0
 
     private var requestSucceeded = false
     private var effectiveFullAccess = true
@@ -481,6 +483,10 @@ final class KeyboardViewController: UIInputViewController {
         if let raw = clipboard.readText(), !raw.isEmpty {
             clearPendingClipboard()
             applyClipboardText(raw, announce: announce)
+            // 自动读取 / 首次授权读取可能只拿到第一条：延迟复查，拿到更完整内容时覆盖刷新
+            if !announce || clipboard.lastReadMayBeIncomplete {
+                scheduleClipboardRecheckIfNeeded()
+            }
             return
         }
         // 有文本但读取为空：通常是复制后系统「允许粘贴」弹窗还没确认（键盘扩展首次读取会先返回空）。
@@ -525,6 +531,50 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// 自动读取后的完整性复查：授权弹窗刚确认时首次可能只返回第一个 item，
+    /// 延迟重读几次，读到更完整内容就替换上下文并刷新界面。
+    private func scheduleClipboardRecheckIfNeeded() {
+        clipboardRecheckWork?.cancel()
+        clipboardRecheckWork = nil
+        clipboardRecheckRemaining = 3
+        scheduleClipboardRecheck()
+    }
+
+    private func scheduleClipboardRecheck() {
+        guard clipboardRecheckRemaining > 0 else { return }
+        clipboardRecheckRemaining -= 1
+        let delay: TimeInterval = clipboardRecheckRemaining >= 2 ? 0.45 : 0.8
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            guard let raw = self.clipboard.readText(), !raw.isEmpty else {
+                if self.clipboard.lastReadMayBeIncomplete || UIPasteboard.general.hasStrings {
+                    self.scheduleClipboardRecheck()
+                }
+                return
+            }
+            let general = self.store.config.general
+            let limit = max(1, general.maxContextItems)
+            let parts = ClipboardSplitter.messages(from: raw, limit: limit)
+            let currentText = self.contextMessages.joined(separator: "\n")
+            let newText = parts.joined(separator: "\n")
+            let fuller = parts.count > self.contextMessages.count || newText.count > currentText.count
+            if fuller {
+                self.applyClipboardText(raw, announce: false)
+            }
+            if self.clipboard.lastReadMayBeIncomplete {
+                self.scheduleClipboardRecheck()
+            }
+        }
+        clipboardRecheckWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelClipboardRecheck() {
+        clipboardRecheckWork?.cancel()
+        clipboardRecheckWork = nil
+        clipboardRecheckRemaining = 0
+    }
+
     /// 弹窗确认后（或键盘重新出现时）恢复挂起的剪贴板读取并立即重试
     private func restorePendingClipboardIfNeeded() {
         if pendingClipboardAction == .none, KeyboardViewController.savedPendingClipboardAction != .none {
@@ -563,6 +613,7 @@ final class KeyboardViewController: UIInputViewController {
                 applyManualPasted(raw)
             case .autoRead:
                 applyClipboardText(raw, announce: clipboardAutoAnnounce)
+                scheduleClipboardRecheckIfNeeded()
             case .none:
                 break
             }
@@ -584,6 +635,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func clearContext() {
+        cancelClipboardRecheck()
         contextMessages.removeAll()
         sourceCardExpanded = false
         sourceCardSignature = ""
@@ -619,6 +671,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func applyManualPasted(_ raw: String) {
+        cancelClipboardRecheck()
         let limit = max(1, store.config.general.maxContextItems)
         let parts = ClipboardSplitter.messages(from: raw, limit: limit)
         guard !parts.isEmpty else {
