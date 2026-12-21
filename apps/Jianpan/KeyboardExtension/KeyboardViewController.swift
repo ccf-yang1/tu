@@ -29,6 +29,14 @@ final class KeyboardViewController: UIInputViewController {
     private var sourceCardSignature: String = ""
     private var aiSourceHeightConstraint: NSLayoutConstraint!
     private var hasNewClipboard: Bool = false
+    // 剪贴板读取挂起状态：iOS 16+ 键盘扩展首次读取会弹系统「允许粘贴」确认，
+    // 确认前读取返回空；挂起后等确认完成自动重试，避免丢掉这次复制。
+    private enum ClipboardPendingAction { case none, autoRead, manualPaste }
+    private var pendingClipboardAction: ClipboardPendingAction = .none
+    private static var savedPendingClipboardAction: ClipboardPendingAction = .none
+    private var clipboardRetryWork: DispatchWorkItem?
+    private var clipboardRetryCount: Int = 0
+    private var clipboardAutoAnnounce: Bool = false
 
     private var requestSucceeded = false
     private var effectiveFullAccess = true
@@ -101,6 +109,7 @@ final class KeyboardViewController: UIInputViewController {
         refreshFullAccess()
         refreshDraft()
         clipboard.start()
+        restorePendingClipboardIfNeeded()
         renderAll()
     }
 
@@ -464,12 +473,32 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func readClipboardIntoContext(announce: Bool = true) {
-        guard let raw = clipboard.readText(), !raw.isEmpty else {
-            hasNewClipboard = false
-            refreshChrome()
+        clipboardAutoAnnounce = announce
+        clipboardRetryWork?.cancel()
+        clipboardRetryWork = nil
+        clipboardRetryCount = 0
+
+        if let raw = clipboard.readText(), !raw.isEmpty {
+            clearPendingClipboard()
+            applyClipboardText(raw, announce: announce)
             return
         }
-        hasNewClipboard = false
+        // 有文本但读取为空：通常是复制后系统「允许粘贴」弹窗还没确认（键盘扩展首次读取会先返回空）。
+        // 挂起并在弹窗确认后自动重试，不再丢掉这次复制。
+        if UIPasteboard.general.hasStrings {
+            pendingClipboardAction = .autoRead
+            KeyboardViewController.savedPendingClipboardAction = .autoRead
+            hasNewClipboard = true
+            refreshChrome()
+            scheduleClipboardRetry()
+        } else {
+            clearPendingClipboard()
+            hasNewClipboard = false
+            refreshChrome()
+        }
+    }
+
+    private func applyClipboardText(_ raw: String, announce: Bool) {
         let general = store.config.general
         let limit = max(1, general.maxContextItems)
         let parts = ClipboardSplitter.messages(from: raw, limit: limit)
@@ -483,6 +512,7 @@ final class KeyboardViewController: UIInputViewController {
                 contextMessages.removeFirst(contextMessages.count - limit)
             }
         }
+        hasNewClipboard = false
         if layer == .base {
             // 参考 Lovekey：复制消息后自动进入 AI 面板，直接点人设生成
             openAI(tab: lastAITab)
@@ -493,6 +523,64 @@ final class KeyboardViewController: UIInputViewController {
         if announce {
             showToast("已读取剪贴板 \(parts.count) 条消息", duration: 1.5)
         }
+    }
+
+    /// 弹窗确认后（或键盘重新出现时）恢复挂起的剪贴板读取并立即重试
+    private func restorePendingClipboardIfNeeded() {
+        if pendingClipboardAction == .none, KeyboardViewController.savedPendingClipboardAction != .none {
+            pendingClipboardAction = KeyboardViewController.savedPendingClipboardAction
+        }
+        guard pendingClipboardAction != .none else { return }
+        clipboardRetryWork?.cancel()
+        clipboardRetryWork = nil
+        retryPendingClipboardRead()
+    }
+
+    private func scheduleClipboardRetry() {
+        guard clipboardRetryCount < 6 else {
+            // 多次仍读不到（用户可能点了不允许）：保持挂起状态，等再次点按钮/键盘重新出现时重试
+            refreshChrome()
+            return
+        }
+        clipboardRetryCount += 1
+        clipboardRetryWork?.cancel()
+        let delay: TimeInterval = clipboardRetryCount <= 2 ? 0.5 : 0.9
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.pendingClipboardAction != .none else { return }
+            self.retryPendingClipboardRead()
+        }
+        clipboardRetryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func retryPendingClipboardRead() {
+        guard pendingClipboardAction != .none else { return }
+        if let raw = clipboard.readText(), !raw.isEmpty {
+            let action = pendingClipboardAction
+            clearPendingClipboard()
+            switch action {
+            case .manualPaste:
+                applyManualPasted(raw)
+            case .autoRead:
+                applyClipboardText(raw, announce: clipboardAutoAnnounce)
+            case .none:
+                break
+            }
+            return
+        }
+        if UIPasteboard.general.hasStrings, clipboardRetryCount < 6 {
+            scheduleClipboardRetry()
+        } else {
+            refreshChrome()
+        }
+    }
+
+    private func clearPendingClipboard() {
+        clipboardRetryWork?.cancel()
+        clipboardRetryWork = nil
+        clipboardRetryCount = 0
+        pendingClipboardAction = .none
+        KeyboardViewController.savedPendingClipboardAction = .none
     }
 
     private func clearContext() {
@@ -507,10 +595,30 @@ final class KeyboardViewController: UIInputViewController {
 
     /// 手动粘贴：每次点击都把当前剪贴板内容追加进「帮我回」的来源消息，可连续多次粘贴
     private func pasteClipboardToContext() {
-        guard let raw = clipboard.readText(), !raw.isEmpty else {
-            showToast("剪贴板是空的", duration: 1.5)
+        clipboardAutoAnnounce = false
+        clipboardRetryWork?.cancel()
+        clipboardRetryWork = nil
+        clipboardRetryCount = 0
+
+        if let raw = clipboard.readText(), !raw.isEmpty {
+            clearPendingClipboard()
+            applyManualPasted(raw)
             return
         }
+        if UIPasteboard.general.hasStrings {
+            // 系统「允许粘贴」弹窗确认前读取为空：挂起，确认后自动完成粘贴
+            pendingClipboardAction = .manualPaste
+            KeyboardViewController.savedPendingClipboardAction = .manualPaste
+            hasNewClipboard = true
+            refreshChrome()
+            showToast("请在系统弹窗点「允许粘贴」", duration: 1.8)
+            scheduleClipboardRetry()
+            return
+        }
+        showToast("剪贴板是空的", duration: 1.5)
+    }
+
+    private func applyManualPasted(_ raw: String) {
         let limit = max(1, store.config.general.maxContextItems)
         let parts = ClipboardSplitter.messages(from: raw, limit: limit)
         guard !parts.isEmpty else {
@@ -583,7 +691,9 @@ final class KeyboardViewController: UIInputViewController {
             let text: String
             switch aiTab {
             case .reply:
-                if contextMessages.isEmpty {
+                if pendingClipboardAction != .none {
+                    text = "请在弹窗点「允许粘贴」，将自动读取剪贴板"
+                } else if contextMessages.isEmpty {
                     text = "👇 在键盘粘贴对话后，选择回复方式"
                 } else {
                     text = "已读取 \(contextMessages.count) 条消息 · 点人设直接生成"
@@ -857,7 +967,9 @@ final class KeyboardViewController: UIInputViewController {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             if msgs.isEmpty {
-                labelText = "粘贴对方消息后显示在这里"
+                labelText = pendingClipboardAction != .none
+                    ? "请在系统弹窗点「允许粘贴」，将自动读取刚才复制的内容"
+                    : "粘贴对方消息后显示在这里"
                 labelFont = .systemFont(ofSize: 15, weight: .medium)
                 labelColor = Theme.mutedText
             } else {
