@@ -427,8 +427,8 @@ final class KeyboardViewController: UIInputViewController {
             if messages.isEmpty { return ("", []) }
             // 复制的多条消息全部放进输入，带序号交给模型自行判断哪条最新
             let numbered = messages.enumerated()
-                .map { "\($0.offset + 1). \($0.element)" }
-                .joined(separator: "\n")
+                .map { "【消息\($0.offset + 1)】\n\($0.element)" }
+                .joined(separator: "\n\n")
             return (numbered, [])
         case .rewrite:
             let source = selection.isEmpty ? (draft.isEmpty ? "" : draftSnapshot) : selectedTextSnapshot
@@ -865,7 +865,7 @@ final class KeyboardViewController: UIInputViewController {
                     ? "共\(msgs.count)条：\(msgs.joined(separator: " / "))"
                     : msgs[0]
                 labelColor = Theme.accent
-                fullText = msgs.joined(separator: "\n")
+                fullText = msgs.joined(separator: "\n\n")
                 expandable = true
             }
         case .rewrite, .translate:
