@@ -13,6 +13,7 @@
 | [Maixiang](apps/Maixiang/README.md) | 脉象大全 · 中医脉学手册 | `com.maixiang.app` | iOS 16.0 | Actions → **Build Maixiang** |
 | [R50](apps/R50/README.md) | R50助手 | `com.r50.guide` | iOS 16.0 | Actions → **Build R50** |
 | [Jianpan](apps/Jianpan/README.md) | AI 聊天键盘（主 App + 键盘扩展） | `com.jianpan.aikeyboard` | iOS 16.0 | Actions → **Build Jianpan** |
+| [JoyRide](apps/JoyRide/README.md) | 兜风 | `com.joyride.app` | iOS 16.0 | Actions → **Build JoyRide** |
 
 ## 目录结构
 

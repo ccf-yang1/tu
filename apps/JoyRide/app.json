@@ -1,0 +1,8 @@
+{
+  "name": "JoyRide",
+  "displayName": "兜风",
+  "bundleId": "com.joyride.app",
+  "minIOS": "16.0",
+  "scheme": "JoyRide",
+  "summary": "兜风 · 俯视 2D 无限开车看风景游戏"
+}

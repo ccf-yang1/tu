@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>兜风 JoyRide · 界面设计稿</title>
+<style>
+:root{
+  --bg:#0b0c0f; --panel:#14161b; --panel-2:#1b1e25; --line:#262a33;
+  --text:#f2f4f8; --text-2:#a8b0bf; --text-3:#6c7484;
+  --accent:#ffb454; --accent-soft:#3a2a12;
+  --danger:#ff5f57; --ok:#37c37f; --warn:#f0b429;
+  --r-s:8px; --r-m:14px; --r-l:22px;
+  --phone-w:390px; --phone-h:844px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:
+    radial-gradient(900px 500px at 15% -10%, #1a2340 0%, transparent 60%),
+    radial-gradient(700px 400px at 95% 10%, #3a2a12 0%, transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  min-height:100vh;
+}
+.top{max-width:1180px;margin:0 auto;padding:44px 32px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.top h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+.top p{margin:0;color:var(--text-2);font-size:13px;max-width:640px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text-2);font-size:12px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 32px 96px;display:grid;grid-template-columns:440px 1fr;gap:64px;align-items:start}
+@media (max-width:980px){ .wrap{grid-template-columns:1fr;gap:32px} .stage{position:static!important} }
+.stage{position:sticky;top:32px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.phone{width:var(--phone-w);height:var(--phone-h);position:relative;background:#000;border:10px solid #17181c;border-radius:56px;box-shadow:0 0 0 2px #2b2d34 inset, 0 40px 80px -20px rgba(0,0,0,.9), 0 0 0 1px #000;overflow:hidden}
+.island{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:118px;height:34px;background:#000;border-radius:20px;z-index:60}
+.statusbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:20px 30px 0;font-size:13px;font-weight:600;letter-spacing:.2px;color:#fff;pointer-events:none}
+.statusbar .right{display:flex;align-items:center;gap:5px}
+.statusbar svg{width:16px;height:11px;fill:#fff}
+.screens{position:absolute;inset:0;background:var(--bg)}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg);color:var(--text)}
+.screen.active{display:flex}
+.nav{height:88px;padding:54px 12px 0;display:flex;align-items:center;gap:4px;flex:0 0 auto;background:rgba(11,12,15,.82);backdrop-filter:blur(18px);border-bottom:.5px solid var(--line);position:relative;z-index:20}
+.nav h2{font-size:17px;font-weight:600;margin:0;position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+.nav .lead,.nav .trail{display:flex;align-items:center;gap:14px;z-index:1;color:var(--accent)}
+.nav .trail{margin-left:auto}
+.nav button{background:none;border:0;color:var(--accent);font:inherit;padding:6px;display:flex;align-items:center;cursor:pointer}
+.icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center}
+.icon-btn:active{background:#ffffff14}
+.body{flex:1;overflow:auto;padding:18px 16px 110px;overscroll-behavior:contain}
+.body::-webkit-scrollbar{width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 20px;border-radius:var(--r-m);border:0;background:var(--accent);color:#20160a;font:600 15px/1 inherit;cursor:pointer;transition:transform .12s ease, filter .12s ease;width:100%}
+.btn:active{transform:scale(.975);filter:brightness(.92)}
+.btn.ghost{background:var(--panel-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.subtle{background:transparent;color:var(--accent);height:40px}
+.btn.danger{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px #4a2422;height:44px}
+.btn[disabled]{opacity:.38;pointer-events:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:18px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--r-m);background:var(--panel);border:1px solid var(--line)}
+.row + .row{margin-top:8px}
+.row .grow{flex:1;min-width:0}
+.row .t{font-size:15px}
+.row .s{font-size:12px;color:var(--text-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{color:var(--text-3);flex:0 0 auto}
+.label{font-size:12px;color:var(--text-2);margin:0 0 8px 2px;letter-spacing:.03em}
+.hint{font-size:12px;color:var(--text-3);line-height:1.6}
+.title-lg{font-size:24px;font-weight:700;margin:0 0 8px;letter-spacing:.2px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100%;gap:14px;color:var(--text-2);padding-bottom:40px}
+.empty .glyph{width:74px;height:74px;border-radius:22px;background:var(--panel-2);display:grid;place-items:center;color:var(--text-3);border:1px solid var(--line)}
+.empty .glyph svg{width:34px;height:34px}
+.empty h3{margin:4px 0 0;font-size:17px;color:var(--text)}
+.empty p{margin:0;font-size:13px;max-width:240px;line-height:1.65}
+.sheet-mask{position:absolute;inset:0;background:#000a;backdrop-filter:blur(2px);display:none;z-index:70}
+.sheet-mask.on{display:block}
+.sheet{position:absolute;left:12px;right:12px;bottom:12px;z-index:80;background:var(--panel-2);border:1px solid var(--line);border-radius:24px;padding:22px 18px 18px;display:none;box-shadow:0 30px 60px #000a}
+.sheet.on{display:block}
+.sheet h4{margin:0 0 6px;font-size:17px}
+.sheet p{margin:0 0 18px;font-size:13px;color:var(--text-2);line-height:1.6}
+.sheet .acts{display:flex;flex-direction:column;gap:8px}
+/* ============ 游戏画面专用 ============ */
+.game{position:absolute;inset:0;overflow:hidden;background:#6fae7a}
+.road{position:absolute;left:50%;top:-10%;transform:translateX(-50%);width:58%;height:130%;background:repeating-linear-gradient(90deg,#4a4f57 0%,#4a4f57 100%);box-shadow:0 0 0 3px #ffffff22 inset}
+.road:before,.road:after{content:"";position:absolute;top:0;bottom:0;width:6px;background:#e9edf2aa}
+.road:before{left:0}.road:after{right:0}
+.lane{position:absolute;left:50%;top:0;bottom:0;width:3px;transform:translateX(-50%);background:repeating-linear-gradient(180deg,#f4f6f8 0 22px,transparent 22px 46px)}
+.hud{position:absolute;top:0;left:0;right:0;padding:58px 16px 0;display:flex;flex-direction:column;gap:8px;z-index:10;pointer-events:none}
+.hud-top{display:flex;gap:8px}
+.hud-pill{background:#0b0c0fbb;backdrop-filter:blur(10px);border:1px solid #ffffff1c;border-radius:14px;padding:8px 12px;color:#fff;min-width:0}
+.hud-pill .k{font-size:10px;color:#b9c0cb;letter-spacing:.05em}
+.hud-pill .v{font-size:18px;font-weight:700;line-height:1.2;margin-top:2px}
+.hud-pill .v small{font-size:11px;font-weight:500;color:#b9c0cb}
+.hud-pill.growp{flex:1}
+.hud-pill.theme{text-align:right}
+.treeline{position:absolute;left:0;top:0;bottom:0;width:21%;display:flex;flex-direction:column;justify-content:space-around;align-items:center}
+.treeline.r{left:auto;right:0}
+.tree{width:30px;height:30px;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 35% 30%,#8fd18f,#2f7d43);box-shadow:0 3px 0 #1e5c31}
+.shop{width:40px;height:30px;border-radius:5px;background:linear-gradient(180deg,#ffd9a0,#e8965a);box-shadow:0 3px 0 #b46a35;position:relative}
+.shop:after{content:"";position:absolute;left:4px;right:4px;top:6px;height:8px;background:#7fd0ffaa;border-radius:2px}
+.car{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:46px;height:78px;z-index:12}
+.car .body{position:absolute;inset:0;border-radius:14px 14px 12px 12px;background:linear-gradient(180deg,#ff6b5e,#d63a2f);box-shadow:0 6px 14px #0007,0 0 0 2px #ffffff30 inset}
+.car .win{position:absolute;left:7px;right:7px;top:12px;height:24px;border-radius:8px;background:#26404f;box-shadow:0 0 0 2px #ffffff22 inset}
+.car .light{position:absolute;top:3px;width:9px;height:6px;border-radius:3px;background:#fff3b0}
+.car .light.l{left:7px}.car .light.r{right:7px}
+.ocar{position:absolute;width:42px;height:70px;border-radius:12px;box-shadow:0 6px 12px #0006,0 0 0 2px #ffffff22 inset}
+.ocar:before{content:"";position:absolute;left:6px;right:6px;top:10px;height:20px;border-radius:6px;background:#ffffff30}
+.ocar.blue{background:linear-gradient(180deg,#5aa9ff,#2f6fd0)}
+.ocar.yellow{background:linear-gradient(180deg,#ffd25a,#d69a1f)}
+.touch-hint{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:11;display:flex;pointer-events:none}
+.touch-half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:22px;gap:6px;background:linear-gradient(0deg,#0b0c0f66,transparent);color:#fff;font-size:12px}
+.touch-half .arw{font-size:26px;line-height:1}
+.pause-btn{position:absolute;right:16px;bottom:18px;z-index:13;width:44px;height:44px;border-radius:50%;border:0;background:#0b0c0faa;color:#fff;display:grid;place-items:center;cursor:pointer}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40}
+.banner{position:absolute;top:120px;left:0;right:0;z-index:30;display:flex;justify-content:center;pointer-events:none}
+.banner .in{background:#0b0c0fcc;backdrop-filter:blur(10px);border:1px solid #ffffff22;border-radius:999px;padding:10px 20px;color:#fff;text-align:center;box-shadow:0 10px 30px #0007}
+.banner .in .k{font-size:10px;color:#ffb454;letter-spacing:.1em}
+.banner .in .v{font-size:16px;font-weight:700;margin-top:2px}
+.crash{position:absolute;top:44%;left:0;right:0;z-index:31;display:flex;justify-content:center;pointer-events:none}
+.crash .in{background:#ff5f57e6;color:#fff;font-weight:800;font-size:22px;padding:12px 24px;border-radius:18px;box-shadow:0 10px 30px #0008;transform:rotate(-4deg)}
+/* ============ 右侧标注 ============ */
+.specs{display:flex;flex-direction:column;gap:18px;padding-top:4px}
+.spec{border:1px solid var(--line);border-radius:var(--r-l);background:linear-gradient(180deg,#14161bcc,#10121699);padding:22px 24px;cursor:pointer;transition:border-color .15s ease, transform .15s ease}
+.spec:hover{border-color:#39414f;transform:translateY(-1px)}
+.spec.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.spec header{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.spec .no{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);letter-spacing:.06em}
+.spec h3{margin:0;font-size:16px}
+.spec .tags{margin-left:auto;display:flex;gap:6px}
+.tag{font-size:11px;padding:3px 9px;border-radius:999px;background:#ffffff0d;color:var(--text-2);border:1px solid var(--line)}
+.tag.warn{color:var(--warn);border-color:#4a3c14;background:#2a2208}
+.tag.danger{color:var(--danger);border-color:#4a2422;background:#2a1210}
+.spec dl{margin:0;display:grid;grid-template-columns:64px 1fr;gap:8px 14px;font-size:13px}
+.spec dt{color:var(--text-3)}
+.spec dd{margin:0;color:var(--text-2);line-height:1.65}
+.spec dd b{color:var(--text);font-weight:600}
+.kbd{font:12px/1 ui-monospace,Menlo,monospace;background:#ffffff12;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--text-2)}
+.foot{max-width:1180px;margin:0 auto;padding:0 32px 60px;color:var(--text-3);font-size:12px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ic-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4 7h9M18 7h2M4 12h3M12 12h8M4 17h8M17 17h3"/><circle cx="15.5" cy="7" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9.5" cy="12" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="14.5" cy="17" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
+  <symbol id="ic-chev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></symbol>
+  <symbol id="ic-car" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 15l1.6-5.2A2 2 0 017.5 8.4h9a2 2 0 011.9 1.4L20 15M4 15h16M4 15v3h3v-3M17 15v3h3v-3M6.5 12.2h11"/></symbol>
+  <symbol id="ic-flag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M6 21V4M6 5h10l-2 3.5L16 12H6"/></symbol>
+  <symbol id="ic-wifi" viewBox="0 0 24 16"><path fill="currentColor" d="M12 12.6a1.6 1.6 0 110 3.2 1.6 1.6 0 010-3.2zm0-4.4c1.7 0 3.2.6 4.4 1.7l-1.5 1.6A4.6 4.6 0 0012 10.3c-1.1 0-2.1.4-2.9 1.2l-1.5-1.6A6.5 6.5 0 0112 8.2zm0-4.6c3 0 5.8 1.1 7.9 3l-1.5 1.6A9.4 9.4 0 0012 5.6c-2.5 0-4.7.9-6.4 2.6L4.1 6.6a11.3 11.3 0 017.9-3z"/></symbol>
+  <symbol id="ic-batt" viewBox="0 0 28 14"><rect x="1" y="1" width="22" height="12" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="3" y="3" width="15" height="8" rx="2" fill="currentColor"/><path fill="currentColor" opacity=".45" d="M25 4.4c1.3.4 2 1.4 2 2.6s-.7 2.2-2 2.6V4.4z"/></symbol>
+</svg>
+
+<header class="top">
+  <div>
+    <h1>兜风 JoyRide · 界面设计稿</h1>
+    <p>俯视 2D 无限漫游，没输赢，主打开车看风景。左边能真点：开始 → 转向 → 撞击 → 换主题 → 暂停。7 屏覆盖全部状态。</p>
+  </div>
+  <span class="badge"><i class="dot"></i> 1 / 7</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="right"><svg><use href="#ic-wifi"/></svg><svg><use href="#ic-batt"/></svg></span>
+      </div>
+
+      <div class="screens" id="live">
+
+        <!-- S01 标题页 -->
+        <section class="screen active" id="s01">
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg,#0e2a33 0%,#12463f 45%,#2f7d43 100%)"></div>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;gap:8px;text-align:center;z-index:2">
+            <div style="width:96px;height:96px;border-radius:28px;background:linear-gradient(160deg,#ffb454,#ff7a45);display:grid;place-items:center;box-shadow:0 18px 40px #0007;margin-bottom:22px">
+              <svg style="width:52px;height:52px;color:#20160a"><use href="#ic-car"/></svg>
+            </div>
+            <h1 style="font-size:40px;margin:0;font-weight:800;letter-spacing:2px;color:#fff">兜风</h1>
+            <p style="margin:0 0 34px;color:#d9e6dc;font-size:14px">没有终点，就开着看风景吧</p>
+            <div style="width:100%;max-width:300px;display:flex;flex-direction:column;gap:12px">
+              <button class="btn" data-go="s02">开始兜风</button>
+              <button class="btn ghost" data-go="s02">继续上次</button>
+              <div style="display:flex;align-items:center;justify-content:center;gap:8px;color:#cfe0d3;font-size:13px;margin-top:6px">
+                <svg style="width:16px;height:16px"><use href="#ic-flag"/></svg>
+                最高里程 <b style="color:#ffb454">12.8 km</b>
+              </div>
+              <button class="btn subtle" data-go="s06" style="margin-top:4px">设置</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- S02 主游戏 -->
+        <section class="screen" id="s02">
+          <div class="game" id="gameScene">
+            <div class="treeline">
+              <div class="tree"></div><div class="shop"></div><div class="tree"></div><div class="tree"></div><div class="shop"></div>
+            </div>
+            <div class="treeline r">
+              <div class="tree"></div><div class="tree"></div><div class="shop"></div><div class="tree"></div><div class="tree"></div>
+            </div>
+            <div class="road"><div class="lane"></div></div>
+            <div class="ocar blue" style="left:34%;top:26%"></div>
+            <div class="ocar yellow" style="left:62%;top:38%"></div>
+            <div class="car">
+              <div class="body"></div><div class="win"></div>
+              <div class="light l"></div><div class="light r"></div>
+            </div>
+            <div class="hud">
+              <div class="hud-top">
+                <div class="hud-pill growp"><div class="k">里程</div><div class="v">3.26 <small>km</small></div></div>
+                <div class="hud-pill"><div class="k">时速</div><div class="v">62 <small>km/h</small></div></div>
+                <div class="hud-pill theme"><div class="k">当前</div><div class="v" style="font-size:14px">海滨公路</div></div>
+              </div>
+              <div class="hud-top">
+                <div class="hud-pill" style="padding:6px 12px"><div class="k">本次碰撞</div><div class="v" style="font-size:15px">2 次</div></div>
+              </div>
+            </div>
+            <div class="touch-hint">
+              <div class="touch-half"><span class="arw">◀</span><span>按住左转</span></div>
+              <div class="touch-half"><span>按住右转</span><span class="arw">▶</span></div>
+            </div>
+            <button class="pause-btn" data-go="s03"><svg style="width:20px;height:20px"><use href="#ic-pause"/></svg></button>
+            <div class="flash" id="flash"></div>
+          </div>
+        </section>
+
+        <!-- S03 碰撞反馈（叠加态） -->
+        <section class="screen" id="s04">
+          <div class="game" style="filter:saturate(.85)">
+            <div class="treeline"><div class="tree"></div><div class="tree"></div><div class="tree"></div></div>
+            <div class="treeline r"><div class="tree"></div><div class="shop"></div><div class="tree"></div></div>
+            <div class="road"><div class="lane"></div></div>
+            <div class="car" style="top:56%"><div class="body"></div><div class="win"></div><div class="light l"></div><div class="light r"></div></div>
+            <div class="hud">
+              <div class="hud-top">
+                <div class="hud-pill growp"><div class="k">里程</div><div class="v">3.26 <small>km</small></div></div>
+                <div class="hud-pill"><div class="k">时速</div><div class="v" style="color:#ff8a80">18 <small>km/h</small></div></div>
+                <div class="hud-pill theme"><div class="k">当前</div><div class="v" style="font-size:14px">海滨公路</div></div>
+              </div>
+            </div>
+            <div class="crash"><div class="in">哎哟！撞到树了</div></div>
+            <div style="position:absolute;left:0;right:0;bottom:24px;text-align:center;color:#fff;font-size:12px;z-index:12;text-shadow:0 1px 4px #000">减速一下，继续开就好 · 不会结束</div>
+          </div>
+        </section>
+
+        <!-- S05 主题切换横幅 -->
+        <section class="screen" id="s05">
+          <div class="game" style="background:#2b3a55">
+            <div class="treeline"><div class="tree" style="background:radial-gradient(circle at 35% 30%,#cfe8ff,#5b7fa8)"></div><div class="tree" style="background:radial-gradient(circle at 35% 30%,#cfe8ff,#5b7fa8)"></div></div>
+            <div class="treeline r"><div class="shop" style="background:linear-gradient(180deg,#7c6bff,#4a3fb0)"></div><div class="shop" style="background:linear-gradient(180deg,#7c6bff,#4a3fb0)"></div></div>
+            <div class="road" style="background:repeating-linear-gradient(90deg,#3a3f4a 0%,#3a3f4a 100%)"><div class="lane"></div></div>
+            <div class="car" style="top:56%"><div class="body"></div><div class="win"></div><div class="light l"></div><div class="light r"></div></div>
+            <div class="hud">
+              <div class="hud-top">
+                <div class="hud-pill growp"><div class="k">里程</div><div class="v">5.00 <small>km</small></div></div>
+                <div class="hud-pill"><div class="k">时速</div><div class="v">58 <small>km/h</small></div></div>
+                <div class="hud-pill theme"><div class="k">当前</div><div class="v" style="font-size:14px">城市夜景</div></div>
+              </div>
+            </div>
+            <div class="banner"><div class="in"><div class="k">新风景</div><div class="v">进入 城市夜景</div></div></div>
+          </div>
+        </section>
+
+        <!-- S03 暂停面板 -->
+        <section class="screen" id="s03">
+          <div class="game" style="filter:blur(3px) brightness(.6)">
+            <div class="treeline"><div class="tree"></div><div class="tree"></div></div>
+            <div class="treeline r"><div class="tree"></div><div class="tree"></div></div>
+            <div class="road"><div class="lane"></div></div>
+            <div class="car" style="top:56%"><div class="body"></div><div class="win"></div><div class="light l"></div><div class="light r"></div></div>
+          </div>
+          <div class="sheet-mask on"></div>
+          <div style="position:absolute;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:24px">
+            <div style="width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:24px;padding:24px 20px 20px;box-shadow:0 30px 60px #000a">
+              <h4 style="margin:0 0 4px;font-size:20px;text-align:center">歇会儿</h4>
+              <p style="margin:0 0 20px;color:var(--text-2);font-size:13px;text-align:center">本次已开 3.26 km · 碰撞 2 次</p>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <button class="btn" data-go="s02">继续兜风</button>
+                <button class="btn ghost" data-go="s02">重新出发</button>
+                <button class="btn ghost" data-go="s06">设置</button>
+                <button class="btn danger" data-go="s07">退出</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- S06 设置 -->
+        <section class="screen" id="s06">
+          <div class="nav">
+            <div class="lead"><button class="icon-btn" data-go="s01"><svg style="width:22px;height:22px"><use href="#ic-back"/></svg></button></div>
+            <h2>设置</h2>
+          </div>
+          <div class="body">
+            <div class="card" style="text-align:center;margin-bottom:14px">
+              <div class="hint">最高里程</div>
+              <div style="font-size:34px;font-weight:800;color:var(--accent);margin:4px 0">12.8 <span style="font-size:14px">km</span></div>
+              <div class="hint">累计里程 86.4 km · 累计碰撞 231 次</div>
+            </div>
+            <p class="label">操作</p>
+            <div class="row"><div class="grow"><div class="t">转向灵敏度</div><div class="s">左 / 右半屏按住转向</div></div><div class="chev" style="font-size:13px;color:var(--text-2)">中</div></div>
+            <div class="row"><div class="grow"><div class="t">显示 HUD</div><div class="s">里程 / 时速 / 主题 / 碰撞数</div></div><div class="chev">◉ 开</div></div>
+            <div class="row"><div class="grow"><div class="t">首次操作提示</div><div class="s">进入游戏时显示左右转向提示</div></div><div class="chev">◉ 开</div></div>
+            <p class="label" style="margin-top:18px">存档</p>
+            <div class="card">
+              <p class="hint" style="margin:0">覆盖安装不会丢记录；<b style="color:var(--warn)">卸载重装会清空</b>最高里程。游戏为纯单机，不联网。</p>
+            </div>
+            <p class="hint" style="margin-top:18px;text-align:center">兜风 JoyRide · v1.0 · 为看风景而造</p>
+          </div>
+        </section>
+
+        <!-- S07 退出二次确认 -->
+        <section class="screen" id="s07">
+          <div class="game" style="filter:blur(4px) brightness(.5)">
+            <div class="road"><div class="lane"></div></div>
+            <div class="car" style="top:56%"><div class="body"></div><div class="win"></div></div>
+          </div>
+          <div style="position:absolute;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:24px">
+            <div style="width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:24px;padding:24px 20px 20px">
+              <h4 style="margin:0 0 8px;font-size:18px;text-align:center">要结束这次兜风吗？</h4>
+              <p style="margin:0 0 20px;color:var(--text-2);font-size:13px;text-align:center">本次 3.26 km 会计入累计里程，最高里程已自动保存。</p>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <button class="btn ghost" data-go="s01">结束并回标题</button>
+                <button class="btn" data-go="s02">继续开一会儿</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+      <div class="flash" style="display:none"></div>
+    </div>
+    <p class="hint" style="text-align:center">点右侧标注卡片可以跳到对应屏幕</p>
+  </div>
+
+  <div class="specs">
+    <article class="spec" data-screen-link="s01">
+      <header><span class="no">S01</span><h3>标题页</h3><span class="tags"><span class="tag">启动首屏</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>大图标、标题「兜风」、副标语、开始/继续按钮、最高里程、设置入口</dd>
+        <dt>状态</dt><dd>首次进入「继续上次」<b>禁用</b>（无存档）；有存档时显示上次里程</dd>
+        <dt>交互</dt><dd>开始/继续 → S02 游戏；设置 → S06</dd>
+        <dt>注意</dt><dd>背景用主题色渐变换气氛，不加载任何图片</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s02">
+      <header><span class="no">S02</span><h3>主游戏 · 正常态</h3><span class="tags"><span class="tag">核心</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>俯视道路（含车道虚线/路肩）、玩家车、路旁树/商铺、别的车、HUD（里程/时速/主题/碰撞数）、左右半屏触摸提示、暂停按钮</dd>
+        <dt>状态</dt><dd>车自动前进，场景持续向下滚动；按住左/右半屏转向，松开回正；首次显示触摸提示，几秒后淡出</dd>
+        <dt>交互</dt><dd>触摸左右转向；点暂停 → S03；撞到东西 → S04；跨主题阈值 → S05</dd>
+        <dt>注意</dt><dd>HUD 不挡触摸区；触摸提示层 pointer-events:none，不拦截转向手势</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s04">
+      <header><span class="no">S04</span><h3>碰撞反馈</h3><span class="tags"><span class="tag warn">瞬时状态</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>车速骤降（62→18）、红色「哎哟！撞到树了」提示、碰撞数 +1、镜头抖动 + 白闪</dd>
+        <dt>状态</dt><dd>撞击后短暂（约 0.6s）减速再恢复；<b>游戏绝不结束</b>，提示文案明确写出</dd>
+        <dt>交互</dt><dd>无需操作，自动恢复；可继续转向</dd>
+        <dt>注意</dt><dd>三种障碍分别提示「撞到树/商铺/别的车」；抖动幅度克制，避免眩晕</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s05">
+      <header><span class="no">S05</span><h3>主题切换横幅</h3><span class="tags"><span class="tag">瞬时状态</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>顶部滑入横幅「新风景 · 进入 城市夜景」；场景配色/元素整体切换</dd>
+        <dt>状态</dt><dd>每跨约 2 km 轮换一次主题：海滨 → 山间 → 城市夜景 → 森林 → 循环</dd>
+        <dt>交互</dt><dd>无需操作，横幅数秒后淡出；切换过程不打断驾驶</dd>
+        <dt>注意</dt><dd>4 套主题靠配色 + 元素区分（海/山/夜景霓虹/森林），无贴图也能看出差异</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s03">
+      <header><span class="no">S03</span><h3>暂停面板</h3><span class="tags"><span class="tag">遮罩</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>模糊背景 + 本次里程/碰撞数、继续/重新出发/设置/退出</dd>
+        <dt>状态</dt><dd>暂停时里程不增长；退出为<b>弱化的危险按钮</b>，不与「继续」同视觉重量</dd>
+        <dt>交互</dt><dd>继续 → S02；重新出发 → 里程清零并回 S02；退出 → S07 二次确认</dd>
+        <dt>注意</dt><dd>切后台自动暂停，回前台不瞬移</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s06">
+      <header><span class="no">S06</span><h3>设置</h3></header>
+      <dl>
+        <dt>元素</dt><dd>最高/累计里程、累计碰撞、转向灵敏度、HUD 开关、操作提示开关、存档说明、版本</dd>
+        <dt>状态</dt><dd>开关即点即存；无存档时最高里程显示 0</dd>
+        <dt>交互</dt><dd>返回 → S01；各开关即时生效</dd>
+        <dt>注意</dt><dd>明确写「覆盖安装不丢、卸载重装清空」，补偿单机无云存档的局限</dd>
+      </dl>
+    </article>
+
+    <article class="spec" data-screen-link="s07">
+      <header><span class="no">S07</span><h3>退出二次确认</h3><span class="tags"><span class="tag danger">破坏性操作</span></span></header>
+      <dl>
+        <dt>元素</dt><dd>说明本次里程已计入、两个按钮（结束回标题 / 继续开一会儿）</dd>
+        <dt>状态</dt><dd>默认焦点在<b>「继续开一会儿」</b>，防误触退出</dd>
+        <dt>交互</dt><dd>结束 → S01；继续 → S02</dd>
+        <dt>注意</dt><dd>按钮顺序把「继续」放下面主按钮位，降低误退概率</dd>
+      </dl>
+    </article>
+
+    <article class="spec" style="cursor:default">
+      <header><span class="no">说明</span><h3>关于这份设计稿</h3></header>
+      <dl>
+        <dt>覆盖</dt><dd>正常(S02)、瞬时(S04/S05)、空/禁用(S01 首次)、遮罩(S03)、破坏性确认(S07)、设置(S06)</dd>
+        <dt>技术</dt><dd>纯 CSS + 内联 SVG 模拟俯视画面，仅用于确认布局与交互，真机用 SwiftUI Canvas 绘制</dd>
+      </dl>
+    </article>
+  </div>
+</div>
+
+<p class="foot">单文件设计稿 · 无外部依赖 · 图标为内联 SVG · 7 屏全部可点</p>
+
+<script>
+const live = document.getElementById('live');
+function show(id){
+  const target = document.getElementById(id);
+  if(!target) return;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('[data-screen-link]').forEach(el =>
+    el.classList.toggle('on', el.dataset.screenLink === id));
+  live.scrollTop = 0;
+  const badge = document.querySelector('.badge');
+  if (badge) {
+    const total = document.querySelectorAll('.screen').length;
+    const idx = [...document.querySelectorAll('.screen')].findIndex(s => s.id === id) + 1;
+    badge.innerHTML = '<i class="dot"></i> ' + String(idx).padStart(2,'0') + ' / ' + total;
+  }
+  // 进入碰撞屏时闪一下白光，模拟撞击
+  if (id === 's04') {
+    const f = target.querySelector('.flash');
+    if (f) { f.style.transition='none'; f.style.opacity='.55'; requestAnimationFrame(()=>{ f.style.transition='opacity .4s'; f.style.opacity='0'; }); }
+  }
+}
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { show(go.dataset.go); return; }
+  const link = e.target.closest('[data-screen-link]');
+  if (link) { show(link.dataset.screenLink); return; }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { show('s01'); }
+});
+</script>
+</body>
+</html>
