@@ -56,6 +56,13 @@ struct PromptTemplatesView: View {
             }
 
             Section {
+                NavigationLink(destination: PromptJSONView()) {
+                    Label("用 JSON 整包应用提示词（含任务 / 输出规则 / 读懂TA / 人设示例）", systemImage: "curlybraces")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+            }
+
+            Section {
                 Button("恢复默认模板") {
                     store.update { $0.promptTemplates = .default }
                 }

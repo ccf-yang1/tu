@@ -349,6 +349,8 @@ struct AppConfig: Codable, Equatable {
     var personas: [Persona]
     var objects: [ObjectProfile] = []
     var promptTemplates: PromptTemplates
+    /// v2.16：JSON 导入的提示词包（nil = 使用内置默认；字段级局部覆盖）
+    var promptPack: PromptPack? = nil
     var replySettings: ReplySettings
     var general: GeneralSettings
     /// 用户手动删除过的预设人设名称（墓碑）：避免每次启动 normalize 时又把删掉的预设补回来
@@ -360,7 +362,7 @@ struct AppConfig: Codable, Equatable {
     static let translateTargets = ["English", "日本語", "한국어", "繁體中文", "中文"]
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, models, personas, objects, promptTemplates, replySettings, general, deletedPresetNames, presetSeedingVersion
+        case schemaVersion, models, personas, objects, promptTemplates, promptPack, replySettings, general, deletedPresetNames, presetSeedingVersion
     }
 
     init(
@@ -369,6 +371,7 @@ struct AppConfig: Codable, Equatable {
         personas: [Persona],
         objects: [ObjectProfile] = [],
         promptTemplates: PromptTemplates,
+        promptPack: PromptPack? = nil,
         replySettings: ReplySettings,
         general: GeneralSettings
     ) {
@@ -377,6 +380,7 @@ struct AppConfig: Codable, Equatable {
         self.personas = personas
         self.objects = objects
         self.promptTemplates = promptTemplates
+        self.promptPack = promptPack
         self.replySettings = replySettings
         self.general = general
     }
@@ -389,6 +393,7 @@ struct AppConfig: Codable, Equatable {
         personas = try c.decodeIfPresent([Persona].self, forKey: .personas) ?? []
         objects = try c.decodeIfPresent([ObjectProfile].self, forKey: .objects) ?? []
         promptTemplates = try c.decodeIfPresent(PromptTemplates.self, forKey: .promptTemplates) ?? .default
+        promptPack = (try? c.decodeIfPresent(PromptPack.self, forKey: .promptPack)) ?? nil
         replySettings = try c.decodeIfPresent(ReplySettings.self, forKey: .replySettings) ?? ReplySettings()
         general = try c.decodeIfPresent(GeneralSettings.self, forKey: .general) ?? GeneralSettings()
         deletedPresetNames = try c.decodeIfPresent([String].self, forKey: .deletedPresetNames) ?? []

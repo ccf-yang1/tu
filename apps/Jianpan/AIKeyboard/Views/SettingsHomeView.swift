@@ -29,6 +29,9 @@ struct SettingsHomeView: View {
                 NavigationLink(destination: PromptTemplatesView()) {
                     row(title: "提示语模板", detail: "系统提示与变量拼装模板", systemImage: "text.badge.checkmark")
                 }
+                NavigationLink(destination: PromptJSONView()) {
+                    row(title: "JSON 应用提示词", detail: "粘贴提示词 JSON，一键更新模板、规则与人设示例", systemImage: "curlybraces")
+                }
                 NavigationLink(destination: ContextDataView()) {
                     row(title: "上下文与数据", detail: "剪贴板、上下文条数、洞察开关、超时", systemImage: "externaldrive")
                 }
