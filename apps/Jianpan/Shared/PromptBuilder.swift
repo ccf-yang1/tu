@@ -95,6 +95,66 @@ enum PromptBuilder {
         ]
     }
 
+    /// 「读懂TA」：独立的分析请求，不套用人设回复逻辑、不生成人设话术。
+    /// 只帮用户理解：这句话的潜在含义、对方的心理表达、对方想要什么，以及可参考的回复思路。
+    static func buildInsightMessages(
+        config: AppConfig,
+        object: ObjectProfile? = nil,
+        input: String,
+        contextMessages: [String],
+        variation: Int = 0
+    ) -> [ChatMessage] {
+        let obj = object ?? config.object(id: nil)
+        let cleanInput = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        var seen: [String] = []
+        for item in contextMessages {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed != cleanInput, !seen.contains(trimmed) else { continue }
+            seen.append(trimmed)
+        }
+
+        let systemText = """
+        你是一个客观、敏锐的聊天分析师。你的任务不是替用户回复，也不是模仿任何人设说话，而是帮用户读懂对方消息背后的意思，让用户参考后自己决定怎么回复。
+        只基于给出的消息分析，信息不足时明确写「不确定」，不要编造原文没有的事实，不要臆测对方身份；建议以把话说清楚、尊重对方、平等沟通为原则，不写操控、冷暴力、PUA 或套话。
+        """
+
+        let relationship = obj.relation.isEmpty ? "朋友" : obj.relation
+        let intimacy = Int((obj.intimacy * 100).rounded())
+        let name = obj.name.isEmpty ? "对方" : obj.name
+        let contextBlock = seen.isEmpty ? "（无）" : seen.joined(separator: "\n")
+
+        var userText = """
+        【对话对象】\(name) · 关系 \(relationship) · 亲密度 \(intimacy)%
+        【之前的对话】
+        \(contextBlock)
+        【需要分析的对方消息】
+        \(cleanInput)
+
+        如果【需要分析的对方消息】里包含多条带序号的消息（复制顺序可能从早到晚，也可能从晚到早），请先按对话逻辑判断哪条是对方最后发出的最新消息，重点分析这条最新消息，同时结合前面的消息理解上下文。
+        请从以下四个角度给出分析，每个角度用 1-2 句具体说明，不要写空泛套话：
+        1. 潜在含义：这句话表面说了什么、背后真正想表达什么；
+        2. 对方心理：对方现在的情绪与心理状态、为什么这样说、在意什么；
+        3. 对方想要：对方真正想要的回应、态度或行动是什么；
+        4. 回复参考：给用户 1-2 句「可以往哪个方向接」的参考思路（给方向，不是替用户写好的固定话术）。
+        """
+        if variation > 0 {
+            userText += "\n\n【重新分析】第 \(variation) 轮：换一个角度补充观察，不要重复上一轮的表达。"
+        }
+        userText += "\n\n" + insightOutputFormatRule()
+        return [
+            ChatMessage(role: "system", content: systemText),
+            ChatMessage(role: "user", content: userText)
+        ]
+    }
+
+    static func insightOutputFormatRule() -> String {
+        [
+            "【输出格式（必须严格遵守）】",
+            "只输出一行完整 JSON，不要换行，不要 [ ]，不要 ``` 代码块，不要任何解释或编号。",
+            "JSON 结构固定为：{\"t\":\"insight\",\"emotion\":\"对方情绪，≤12字\",\"meaning\":\"潜在含义，1-2句\",\"psychology\":\"对方心理，1-2句\",\"wants\":\"对方想要什么，1-2句\",\"advice\":\"回复参考思路，1-2句，给方向不给固定话术\"}"
+        ].joined(separator: "\n")
+    }
+
     /// NDJSON 输出协议（§5.2）
     static func outputFormatRule(tab: KeyboardTab, count: Int, includeInsight: Bool) -> String {
         let n = max(1, count)

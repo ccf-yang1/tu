@@ -18,6 +18,8 @@ enum GenerationState {
 
 struct GenerateRequest {
     let tab: KeyboardTab
+    /// reply = 按人设生成回复 / 改写 / 译文；analyze = 「读懂TA」只做分析
+    let kind: AIRequestKind
     let input: String
     let context: [String]
     let persona: Persona
@@ -34,6 +36,8 @@ final class AICoordinator {
 
     private(set) var tab: KeyboardTab = .reply
     private(set) var state: GenerationState = .idle
+    /// 当前（或最近一次）请求的类型：UI 据此区分「人设回复」与「读懂TA 分析」
+    private(set) var kind: AIRequestKind = .reply
 
     private struct Shown {
         let tab: KeyboardTab
@@ -64,6 +68,7 @@ final class AICoordinator {
     func setTab(_ newTab: KeyboardTab) {
         guard tab != newTab else { return }
         tab = newTab
+        kind = .reply
         variation = 0
         task?.cancel()
         task = nil
@@ -74,6 +79,7 @@ final class AICoordinator {
     /// 回到空态（例如没有输入内容时进入 AI 态）
     func showIdle(tab newTab: KeyboardTab) {
         tab = newTab
+        kind = .reply
         task?.cancel()
         task = nil
         runID = UUID()
@@ -86,6 +92,7 @@ final class AICoordinator {
     func handle(_ trigger: Trigger, request req: GenerateRequest) {
         let fingerprint = Self.fingerprint(request: req)
         let now = Date()
+        kind = req.kind
 
         // 仅「重新进入同一个 tab」允许回显上次结果（3 分钟内且输入/场景/人设没变）
         if trigger == .reenterTab,
@@ -113,7 +120,8 @@ final class AICoordinator {
         runID = token
         task?.cancel()
         receivedCount = 0
-        state = .streaming(insight: nil, replies: [], progress: Progress.understanding)
+        let startProgress = req.kind == .analyze ? Progress.analyzing : Progress.understanding
+        state = .streaming(insight: nil, replies: [], progress: startProgress)
         onChange?()
 
         let variationUsed = variation
@@ -143,6 +151,8 @@ final class AICoordinator {
 
     private enum Progress {
         static let understanding = "正在读懂这句话…"
+        static let analyzing = "正在分析潜在含义与心理…"
+        static let analyzingDone = "正在整理分析…"
         static let composing = "正在组织回复…"
         static let streaming = "还在生成…"
         static let fallback = "正在准备结果…"
@@ -150,17 +160,28 @@ final class AICoordinator {
 
     private func run(req: GenerateRequest, token: UUID, variation: Int, fingerprint: String) async {
         let cfg = req.config
-        let messages = PromptBuilder.buildMessages(
-            tab: req.tab,
-            config: cfg,
-            persona: req.persona,
-            object: req.object,
-            input: req.input,
-            contextMessages: req.context,
-            sourceLanguage: "自动检测",
-            targetLanguage: req.translateTarget,
-            variation: variation
-        )
+        let messages: [ChatMessage]
+        if req.kind == .analyze {
+            messages = PromptBuilder.buildInsightMessages(
+                config: cfg,
+                object: req.object,
+                input: req.input,
+                contextMessages: req.context,
+                variation: variation
+            )
+        } else {
+            messages = PromptBuilder.buildMessages(
+                tab: req.tab,
+                config: cfg,
+                persona: req.persona,
+                object: req.object,
+                input: req.input,
+                contextMessages: req.context,
+                sourceLanguage: "自动检测",
+                targetLanguage: req.translateTarget,
+                variation: variation
+            )
+        }
         let temperature: Double = variation > 0 ? 0.95 : 0.8
 
         var attempt = 0
@@ -229,7 +250,7 @@ final class AICoordinator {
             return
         }
 
-        let expected = max(1, cfg.replySettings.resultCount)
+        let expected = expectedCount(for: req)
         let tail = parser.finish(expectedCount: expected)
         if !tail.events.isEmpty {
             apply(events: tail.events)
@@ -256,7 +277,7 @@ final class AICoordinator {
             filterReasoning: cfg.promptTemplates.filterReasoning
         )
         guard !Task.isCancelled, runID == token else { return }
-        let expected = max(1, cfg.replySettings.resultCount)
+        let expected = expectedCount(for: req)
         let parsedAll = NDJSONParser.parseAll(raw, expectedCount: expected)
         if !parsedAll.events.isEmpty {
             finishWith(result: NDJSONParser.result(from: parsedAll.events), req: req, fingerprint: fingerprint)
@@ -307,7 +328,9 @@ final class AICoordinator {
             }
         }
         let progress: String
-        if insight == nil {
+        if kind == .analyze {
+            progress = insight == nil ? Progress.analyzing : Progress.analyzingDone
+        } else if insight == nil {
             progress = Progress.understanding
         } else if replies.isEmpty {
             progress = Progress.composing
@@ -326,12 +349,18 @@ final class AICoordinator {
 
     private func finishWith(result: ReplyResult, req: GenerateRequest, fingerprint: String) {
         var result = result
-        result.replies = NDJSONParser.normalizeReplies(
-            result.replies,
-            expectedCount: max(1, req.config.replySettings.resultCount)
-        )
+        if req.kind == .analyze {
+            // 读懂TA 只展示分析卡，不产出人设回复
+            result.replies = []
+        } else {
+            result.replies = NDJSONParser.normalizeReplies(
+                result.replies,
+                expectedCount: max(1, req.config.replySettings.resultCount)
+            )
+        }
         let hasInsight = !(result.insight?.isEmpty ?? true)
-        if result.replies.isEmpty && !hasInsight {
+        let hasUsable = req.kind == .analyze ? hasInsight : (!result.replies.isEmpty || hasInsight)
+        if !hasUsable {
             state = .failed(message: "模型返回为空，稍后重试", canRetry: false, showDiag: false)
             onChange?()
             return
@@ -354,10 +383,15 @@ final class AICoordinator {
 
     // MARK: - Helpers
 
+    private func expectedCount(for req: GenerateRequest) -> Int {
+        req.kind == .analyze ? 1 : max(1, req.config.replySettings.resultCount)
+    }
+
     static func fingerprint(request req: GenerateRequest) -> String {
         let obj = req.object
         return [
             req.tab.rawValue,
+            req.kind.rawValue,
             TabTask.prompt(tab: req.tab),
             req.config.promptTemplates.replyTemplate,
             req.config.promptTemplates.rewriteTemplate,

@@ -99,16 +99,72 @@ struct ObjectProfile: Codable, Identifiable, Equatable {
     var lastUsedAt: Double = 0
 }
 
+enum AIRequestKind: String {
+    /// 按人设生成可直接发送的回复 / 改写 / 译文
+    case reply
+    /// 「读懂TA」：只分析对方的潜在含义、心理和诉求，不套用人设语气
+    case analyze
+}
+
 /// v2：帮我回的洞察（对应 IPA 的 psychological_analysis / strategy）
+/// v2.12 起新增「读懂TA」专用字段：meaning / psychology / wants
 struct AnalysisInsight: Codable, Equatable {
     var emotion: String = ""
     var subtext: String = ""
     var advice: String = ""
+    /// 潜在含义 / 潜台词（读懂TA）
+    var meaning: String = ""
+    /// 对方的心理表达（为什么这样说、在意什么）
+    var psychology: String = ""
+    /// 对方真正想要什么 / 期待你怎么回应
+    var wants: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case emotion, subtext, advice, meaning, psychology, wants
+    }
+
+    init(
+        emotion: String = "",
+        subtext: String = "",
+        advice: String = "",
+        meaning: String = "",
+        psychology: String = "",
+        wants: String = ""
+    ) {
+        self.emotion = emotion
+        self.subtext = subtext
+        self.advice = advice
+        self.meaning = meaning
+        self.psychology = psychology
+        self.wants = wants
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        emotion = try c.decodeIfPresent(String.self, forKey: .emotion) ?? ""
+        subtext = try c.decodeIfPresent(String.self, forKey: .subtext) ?? ""
+        advice = try c.decodeIfPresent(String.self, forKey: .advice) ?? ""
+        meaning = try c.decodeIfPresent(String.self, forKey: .meaning) ?? ""
+        psychology = try c.decodeIfPresent(String.self, forKey: .psychology) ?? ""
+        wants = try c.decodeIfPresent(String.self, forKey: .wants) ?? ""
+    }
+
+    private func trimmed(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var isEmpty: Bool {
-        emotion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && subtext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && advice.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        trimmed(emotion).isEmpty
+            && trimmed(subtext).isEmpty
+            && trimmed(advice).isEmpty
+            && trimmed(meaning).isEmpty
+            && trimmed(psychology).isEmpty
+            && trimmed(wants).isEmpty
+    }
+
+    /// 兼容旧字段：分析内容优先用 meaning，其次 subtext
+    var resolvedMeaning: String {
+        trimmed(meaning).isEmpty ? subtext : meaning
     }
 }
 

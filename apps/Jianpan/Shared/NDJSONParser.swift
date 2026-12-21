@@ -79,10 +79,23 @@ final class NDJSONParser {
         let kind = (obj["t"] as? String) ?? (obj["type"] as? String)
         switch kind {
         case "insight":
+            func str(_ keys: [String]) -> String {
+                for key in keys {
+                    if let value = (obj[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+                        return value
+                    }
+                }
+                return ""
+            }
+            let meaning = str(["meaning", "potentialMeaning", "潜在含义"])
+            let subtext = str(["subtext", "潜台词"])
             let item = AnalysisInsight(
-                emotion: (obj["emotion"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-                subtext: (obj["subtext"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-                advice: (obj["advice"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                emotion: str(["emotion", "情绪"]),
+                subtext: subtext.isEmpty ? meaning : subtext,
+                advice: str(["advice", "回复参考", "建议"]),
+                meaning: meaning.isEmpty ? subtext : meaning,
+                psychology: str(["psychology", "mind", "心理", "对方心理"]),
+                wants: str(["wants", "want", "对方想要", "诉求"])
             )
             return item.isEmpty ? nil : .insight(item)
         case "reply":
